@@ -8,7 +8,7 @@ import { isVariantCard, getVariantRealType } from "@/card/card-types"
 import { getStandardCardById } from "@/card"
 import React, { useState, useEffect, useRef } from "react"
 import Image from "next/image"
-import { getCardImageUrl } from "@/lib/utils"
+import { getCardImageUrl, getStaticCardImageUrl } from "@/lib/utils"
 import { CardMarkdown } from "@/components/ui/card-markdown"
 import { getCardRuleSetId } from "@/lib/ruleset"
 import { formatRhodesSubclassDomainRecommendation } from "@/lib/rulesets/rhodes-island/card-display"
@@ -98,6 +98,8 @@ export function ImageCard({ card, onClick, isSelected, showSource = true, priori
     const [_imageLoaded, setImageLoaded] = useState(false)
     const [imageError, setImageError] = useState(false)
     const [imageSrc, setImageSrc] = useState<string | null>(null)
+    const staticSrc = getStaticCardImageUrl(card)
+    const resolvedImageSrc = imageError ? getCardImageUrl(card, true) : staticSrc || imageSrc
     const [cardScale, setCardScale] = useState('scale(1)')
     const cardRef = useRef<HTMLDivElement | null>(null)
 
@@ -123,7 +125,7 @@ export function ImageCard({ card, onClick, isSelected, showSource = true, priori
             }
         };
 
-        loadImageUrl();
+        if (!staticSrc) loadImageUrl();
 
         // 100ms后恢复正常大小
         const timer = setTimeout(() => {
@@ -131,7 +133,7 @@ export function ImageCard({ card, onClick, isSelected, showSource = true, priori
         }, 100);
 
         return () => clearTimeout(timer);
-    }, [card]); // 移除 imageError 依赖，避免无限循环
+    }, [card, staticSrc]); // 移除 imageError 依赖，避免无限循环
 
     // 当图片加载失败时，获取备用图片URL
     useEffect(() => {
@@ -275,9 +277,9 @@ export function ImageCard({ card, onClick, isSelected, showSource = true, priori
                         ? "aspect-square"
                         : "aspect-[1.4]"
             }`}>
-                {imageSrc && (
+                {resolvedImageSrc && (
                     <Image
-                        src={imageSrc}
+                        src={resolvedImageSrc}
                         alt={displayName}
                         width={300}
                         height={420}

@@ -19,8 +19,6 @@ vi.mock("@/card/stores/unified-card-store", () => ({
 
 vi.mock("@/lib/official-image-pack", () => ({
   getOfficialImageUrl: (...args: unknown[]) => getOfficialImageUrlMock(...args),
-  isBuiltinCard: (card: { id?: string } | undefined) =>
-    typeof card?.id === "string" && card.id.startsWith("builtin-"),
 }))
 
 import { getCardImageUrlAsync } from "@/lib/utils"
@@ -35,6 +33,7 @@ describe("getCardImageUrlAsync", () => {
 
     const url = await getCardImageUrlAsync({
       id: "builtin-bard",
+      source: "builtin",
       imageUrl: "/builtin-cards/profession/bard.webp",
     } as never)
 
@@ -47,6 +46,7 @@ describe("getCardImageUrlAsync", () => {
 
     const url = await getCardImageUrlAsync({
       id: "builtin-bard",
+      source: "builtin",
       imageUrl: "/builtin-cards/profession/bard.webp",
     } as never)
 

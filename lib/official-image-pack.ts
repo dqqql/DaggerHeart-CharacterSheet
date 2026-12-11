@@ -1,6 +1,6 @@
 "use client"
 
-import JSZip from "jszip"
+import type JSZip from "jszip"
 
 import builtinCardPack from "@/data/cards/builtin-base.json"
 import { CardSource, type StandardCard } from "@/card/card-types"
@@ -91,6 +91,7 @@ const builtinCardIds = new Set(
 const officialImageCache = new Map<string, string>()
 const officialImageCacheOrder: string[] = []
 const failedOfficialImages = new Set<string>()
+const inFlightOfficialImageReads = new Map<string, Promise<string | null>>()
 
 function normalizeZipPath(path: string): string {
   return path.replace(/\\/g, "/").replace(/^\.\//, "")
@@ -328,6 +329,10 @@ export async function getOfficialImageUrl(cardId: string): Promise<string | null
     return null
   }
 
+  const existingRead = inFlightOfficialImageReads.get(cardId)
+  if (existingRead) return existingRead
+
+  const read = (async (): Promise<string | null> => {
   try {
     const record = await db.officialImages.get(cardId)
     if (!record) {
@@ -344,6 +349,13 @@ export async function getOfficialImageUrl(cardId: string): Promise<string | null
     failedOfficialImages.add(cardId)
     return null
   }
+  })()
+  inFlightOfficialImageReads.set(cardId, read)
+  try {
+    return await read
+  } finally {
+    if (inFlightOfficialImageReads.get(cardId) === read) inFlightOfficialImageReads.delete(cardId)
+  }
 }
 
 export async function importOfficialImagePack(
@@ -357,7 +369,8 @@ export async function importOfficialImagePack(
   const reportProgress = createOfficialImagePackProgressReporter(options.onProgress)
 
   reportProgress("loading-zip", 0, 0)
-  const zip = await JSZip.loadAsync(file)
+  const JSZipModule = await import("jszip")
+  const zip = await JSZipModule.default.loadAsync(file)
   reportProgress("validating", 0, 0)
   const manifestPath = findOfficialImagePackManifestPath(zip)
 

@@ -17,6 +17,7 @@ interface PendingRevokeEntry {
 }
 
 const pendingRevokes = new Map<string, PendingRevokeEntry>();
+const inFlightImageReads = new Map<string, Promise<string | null>>();
 
 function cancelPendingRevoke(cardId: string) {
   const pending = pendingRevokes.get(cardId);
@@ -133,28 +134,10 @@ export function createImageServiceActions<T extends UnifiedCardState>(
         return null;
       }
 
-      // Check if already loading (deduplication)
-      if (loadingImages.has(cardId)) {
-        // Wait for existing load to complete
-        return new Promise((resolve) => {
-          const checkInterval = setInterval(() => {
-            const currentState = get() as any;
-            if (currentState.imageService.cache.has(cardId)) {
-              clearInterval(checkInterval);
-              resolve(currentState.imageService.cache.get(cardId));
-            } else if (currentState.imageService.failedImages.has(cardId)) {
-              clearInterval(checkInterval);
-              resolve(null);
-            }
-          }, 50);
+      const existingRead = inFlightImageReads.get(cardId);
+      if (existingRead) return existingRead;
 
-          // Timeout after 5 seconds
-          setTimeout(() => {
-            clearInterval(checkInterval);
-            resolve(null);
-          }, 5000);
-        });
-      }
+      const read = (async (): Promise<string | null> => {
 
       // Mark as loading
       set((state: any) => ({
@@ -212,6 +195,13 @@ export function createImageServiceActions<T extends UnifiedCardState>(
         }));
 
         return null;
+      }
+      })();
+      inFlightImageReads.set(cardId, read);
+      try {
+        return await read;
+      } finally {
+        if (inFlightImageReads.get(cardId) === read) inFlightImageReads.delete(cardId);
       }
     },
 

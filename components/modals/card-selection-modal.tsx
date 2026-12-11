@@ -11,7 +11,9 @@ import { useInfiniteScroll } from "@/hooks/use-infinite-scroll"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Search, X } from "lucide-react"
-import { CustomCardCreatorModal } from "./custom-card-creator-modal"
+import dynamic from "next/dynamic"
+
+const CustomCardCreatorModal = dynamic(() => import("./custom-card-creator-modal").then((mod) => mod.CustomCardCreatorModal), { ssr: false })
 import { getActiveCharacterId } from "@/lib/multi-character-storage"
 
 interface CardSelectionModalProps {
@@ -248,7 +250,7 @@ export function CardSelectionModal({
       </div>
     </BaseCardModal>
 
-    <CustomCardCreatorModal
+    {customCardModalOpen && <CustomCardCreatorModal
       isOpen={customCardModalOpen}
       onClose={() => setCustomCardModalOpen(false)}
       onCreate={(card) => {
@@ -257,7 +259,7 @@ export function CardSelectionModal({
         onClose()
       }}
       characterId={getActiveCharacterId() || "default"}
-    />
+    />}
   </>
   )
 }

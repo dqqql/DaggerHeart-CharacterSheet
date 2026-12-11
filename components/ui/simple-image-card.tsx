@@ -5,7 +5,7 @@ import Image from "next/image"
 
 import { CardType, StandardCard, getVariantRealType, isVariantCard } from "@/card/card-types"
 import { getCardTypeName } from "@/card/card-ui-config"
-import { getCardImageUrl, getCardImageUrlAsync } from "@/lib/utils"
+import { getCardImageUrl, getCardImageUrlAsync, getStaticCardImageUrl } from "@/lib/utils"
 import { formatRhodesSubclassDomainRecommendation } from "@/lib/rulesets/rhodes-island/card-display"
 import { getCardRuleSetId } from "@/lib/ruleset"
 
@@ -37,13 +37,11 @@ export function SimpleImageCard({
 }: SimpleImageCardProps) {
   const [imageError, setImageError] = useState(false)
   const [imageSrc, setImageSrc] = useState<string | null>(null)
+  const staticSrc = imageOverrideSrc || getStaticCardImageUrl(card)
+  const resolvedImageSrc = imageError ? getCardImageUrl(card, true) : staticSrc || imageSrc
 
   React.useEffect(() => {
-    if (imageOverrideSrc) {
-      setImageError(false)
-      setImageSrc(imageOverrideSrc)
-      return
-    }
+    if (staticSrc) return
 
     setImageError(false)
 
@@ -53,10 +51,10 @@ export function SimpleImageCard({
     }
 
     loadImageUrl()
-  }, [card, imageOverrideSrc])
+  }, [card, staticSrc])
 
   React.useEffect(() => {
-    if (imageOverrideSrc) {
+    if (staticSrc) {
       return
     }
 
@@ -64,7 +62,7 @@ export function SimpleImageCard({
       const url = getCardImageUrl(card, true)
       setImageSrc(url)
     }
-  }, [imageError, card, imageSrc, imageOverrideSrc])
+  }, [imageError, card, imageSrc, staticSrc])
 
   if (!card) {
     console.warn("[SimpleImageCard] Card prop is null or undefined.")
@@ -92,9 +90,9 @@ export function SimpleImageCard({
       onClick={() => onClick(cardId)}
     >
       <div className={`relative w-full overflow-hidden ${isRhodesIslandDomainIcon ? "flex items-center justify-center" : ""} ${hasRhodesIslandDomainCardFace ? "aspect-[5/7]" : "aspect-[1.4]"}`}>
-        {imageSrc && (
+        {resolvedImageSrc && (
           <Image
-            src={imageSrc}
+            src={resolvedImageSrc}
             alt={displayName}
             width={300}
             height={420}

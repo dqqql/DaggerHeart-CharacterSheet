@@ -1,5 +1,4 @@
 import { useCallback } from "react"
-import { exportCharacterCode } from "@/lib/character-code"
 import { exportCharacterData } from "@/lib/storage"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 import { useSheetStore } from "@/lib/sheet-store"
@@ -109,7 +108,8 @@ export function useExportHandlers({
     }
   }, [])
 
-  const handleExportCharacterCode = useCallback(() => {
+  const handleExportCharacterCode = useCallback(async () => {
+    const { exportCharacterCode } = await import("@/lib/character-code")
     return exportCharacterCode(useSheetStore.getState().sheetData)
   }, [])
 

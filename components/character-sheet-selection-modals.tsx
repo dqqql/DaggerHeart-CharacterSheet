@@ -1,7 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { forwardRef, useEffect, useImperativeHandle, useState } from "react"
+import { forwardRef, useImperativeHandle, useState } from "react"
 import { CardType } from "@/card"
 import type { RuleSetId } from "@/lib/sheet-data"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
@@ -96,24 +96,6 @@ export const CharacterSheetSelectionModals = forwardRef<
   const [armorOpen, setArmorOpen] = useState(false)
   const [genericRequest, setGenericRequest] =
     useState<GenericSelectionRequest | null>(null)
-
-  useEffect(() => {
-    const preload = () => {
-      void loadWeaponSelectionModal()
-      void loadArmorSelectionModal()
-      void loadGenericCardSelectionModal()
-    }
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: IdleRequestCallback) => number
-      cancelIdleCallback?: (handle: number) => void
-    }
-    if (idleWindow.requestIdleCallback) {
-      const idleId = idleWindow.requestIdleCallback(preload)
-      return () => idleWindow.cancelIdleCallback?.(idleId)
-    }
-    const timeoutId = window.setTimeout(preload, 1200)
-    return () => window.clearTimeout(timeoutId)
-  }, [])
 
   useImperativeHandle(ref, () => ({
     openWeapon: (field, slotType) => setWeaponRequest({ field, slotType }),

@@ -303,6 +303,7 @@ export default function Home() {
     ruleSetId: state.sheetData.ruleSetId,
     pageVisibility: state.sheetData.pageVisibility,
   })))
+  const notebookOpen = useSheetStore((state) => state.sheetData.notebook?.isOpen ?? false)
 
   // 钉住卡牌状态
   const { pinnedCards } = usePinnedCardsStore();
@@ -427,6 +428,12 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
+    if (isClient && !isLoading && typeof performance !== 'undefined' && !performance.getEntriesByName('sheet-editable', 'mark').length) {
+      performance.mark('sheet-editable')
+    }
+  }, [isClient, isLoading])
+
+  useEffect(() => {
     const ruleSetId = navigationData.ruleSetId
     document.body.dataset.ruleset = ruleSetId
     return () => {
@@ -435,26 +442,6 @@ export default function Home() {
       }
     }
   }, [navigationData.ruleSetId])
-
-  useEffect(() => {
-    const preloadDeferredTools = () => {
-      void loadCharacterManagementModal()
-      void loadCharacterCodeExportModal()
-      void loadSealDiceExportModal()
-      void loadZootExportModal()
-      void loadDholExportModal()
-    }
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: IdleRequestCallback) => number
-      cancelIdleCallback?: (handle: number) => void
-    }
-    if (idleWindow.requestIdleCallback) {
-      const idleId = idleWindow.requestIdleCallback(preloadDeferredTools)
-      return () => idleWindow.cancelIdleCallback?.(idleId)
-    }
-    const timeoutId = window.setTimeout(preloadDeferredTools, 1200)
-    return () => window.clearTimeout(timeoutId)
-  }, [])
 
   // 移动设备检测
   // Detect mobile layout changes.
@@ -1318,7 +1305,7 @@ export default function Home() {
       ))}
 
       {/* 悬浮笔记本 */}
-      <FloatingNotebook />
+      {notebookOpen && <FloatingNotebook />}
     </main>
   )
 }

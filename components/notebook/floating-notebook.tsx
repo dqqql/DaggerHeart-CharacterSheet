@@ -22,7 +22,8 @@ const defaultNotebookData: NotebookData = {
 const MAX_LINES_PER_PAGE = 10
 
 export function FloatingNotebook() {
-  const { sheetData, setSheetData } = useSheetStore()
+  const sheetData = useSheetStore((state) => state.sheetData)
+  const setSheetData = useSheetStore((state) => state.setSheetData)
   const notebook = sheetData.notebook || defaultNotebookData
 
   // 拖拽状态

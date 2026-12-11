@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 interface CharacterCodeExportModalProps {
   isOpen: boolean
   onClose: () => void
-  getCharacterCode: () => string
+  getCharacterCode: () => string | Promise<string>
 }
 
 export function CharacterCodeExportModal({
@@ -24,19 +24,16 @@ export function CharacterCodeExportModal({
 }: CharacterCodeExportModalProps) {
   const [copySuccess, setCopySuccess] = useState(false)
 
-  const { code, error } = useMemo(() => {
-    if (!isOpen) {
-      return { code: "", error: null as string | null }
-    }
-
-    try {
-      return { code: getCharacterCode(), error: null as string | null }
-    } catch (cause) {
-      return {
-        code: "",
-        error: cause instanceof Error ? cause.message : "角色码生成失败。",
-      }
-    }
+  const [code, setCode] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    let active = true
+    Promise.resolve().then(getCharacterCode).then(
+      (value) => { if (active) { setCode(value); setError(null) } },
+      (cause) => { if (active) setError(cause instanceof Error ? cause.message : "角色码生成失败。") },
+    )
+    return () => { active = false }
   }, [getCharacterCode, isOpen])
 
   const handleCopy = async () => {

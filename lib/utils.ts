@@ -2,7 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { StandardCard } from "@/card/card-types";
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store";
-import { getOfficialImageUrl, isBuiltinCard } from "@/lib/official-image-pack";
+import { CardSource } from "@/card/card-types";
 import { getCardRuleSetId } from "@/lib/ruleset";
 
 export function cn(...inputs: ClassValue[]) {
@@ -91,6 +91,13 @@ export function getCardImageUrl(
   return `${basePath}/image${normalizedUrl}`;
 }
 
+export function getStaticCardImageUrl(card: StandardCard | undefined): string | null {
+  if (!card) return null;
+  if (getCardRuleSetId(card) === 'rhodes-island') return getCardImageUrl(card);
+  if ((card as StandardCard & { source?: CardSource }).source === CardSource.BUILTIN || card.hasLocalImage) return null;
+  return getCardImageUrl(card);
+}
+
 /**
  * Get card image URL (async version with IndexedDB support)
  * @param card - Card to get image for
@@ -115,8 +122,9 @@ export async function getCardImageUrlAsync(
   }
 
   // 原版内置卡优先使用用户导入的官方图片包。
-  if (isBuiltinCard(card) && card.id) {
+  if ((card as StandardCard & { source?: CardSource }).source === CardSource.BUILTIN && card.id) {
     try {
+      const { getOfficialImageUrl } = await import("@/lib/official-image-pack");
       const blobUrl = await getOfficialImageUrl(card.id);
       if (blobUrl) return blobUrl;
     } catch (error) {
