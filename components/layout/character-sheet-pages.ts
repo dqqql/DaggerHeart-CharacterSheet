@@ -1,12 +1,38 @@
+import { createElement, lazy, Suspense, useState, type ComponentType } from "react"
 import { isEmptyCard } from "@/card/card-types"
 import CharacterSheet from "@/components/character-sheet"
-import { CharacterSheetPageFour, CharacterSheetPageFive } from "@/components/character-sheet-page-card-print"
-import CharacterSheetPageAdventureNotes from "@/components/character-sheet-page-adventure-notes"
-import ArmorTemplatePage from "@/components/character-sheet-page-iknis"
-import CharacterSheetPageThree from "@/components/character-sheet-page-ranger-companion"
-import CharacterSheetPageRhodesRelationships from "@/components/character-sheet-page-rhodes-relationships"
-import CharacterSheetPageTwo from "@/components/character-sheet-page-two"
-import type { PageDefinition } from "@/lib/page-registry"
+import { getVisiblePages, type PageDefinition } from "@/lib/page-registry"
+import type { SheetData } from "@/lib/sheet-data"
+
+function lazyPage(load: () => Promise<{ default: ComponentType }>) {
+  let LoadedPage: ComponentType | undefined
+  const preload = async () => {
+    const module = await load()
+    LoadedPage = module.default
+    return module
+  }
+  const LazyPage = lazy(preload)
+
+  return Object.assign(function SheetPage() {
+    const [preloaded] = useState(() => LoadedPage)
+    if (preloaded) return createElement(preloaded)
+    return createElement(
+      Suspense,
+      { fallback: createElement("div", { role: "status" }, "正在加载页面...") },
+      createElement(LazyPage),
+    )
+  }, { preload })
+}
+
+export async function preloadVisibleSheetPages(sheetData: SheetData) {
+  await Promise.all(getVisiblePages(sheetData).map(({ component }) => {
+    if ("preload" in component && typeof component.preload === "function") {
+      return component.preload()
+    }
+  }))
+}
+
+const loadCardPrintPages = () => import("@/components/character-sheet-page-card-print")
 
 export const CHARACTER_SHEET_PAGES = [
   {
@@ -21,7 +47,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "page2",
     label: "第二页",
-    component: CharacterSheetPageTwo,
+    component: lazyPage(() => import("@/components/character-sheet-page-two")),
     printClass: "page-two",
     visibility: { type: "always" },
     printOrder: 2,
@@ -30,7 +56,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "rhodes-relationships",
     label: "关系与问题",
-    component: CharacterSheetPageRhodesRelationships,
+    component: lazyPage(() => import("@/components/character-sheet-page-rhodes-relationships")),
     printClass: "page-rhodes-relationships",
     ruleSetIds: ["rhodes-island"],
     visibility: { type: "config", configKey: "relationshipQuestions" },
@@ -40,7 +66,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "page3",
     label: "游侠伙伴",
-    component: CharacterSheetPageThree,
+    component: lazyPage(() => import("@/components/character-sheet-page-ranger-companion")),
     printClass: "page-three",
     ruleSetIds: ["daggerheart"],
     visibility: { type: "config", configKey: "rangerCompanion" },
@@ -50,7 +76,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "page4",
     label: "主板扩展",
-    component: ArmorTemplatePage,
+    component: lazyPage(() => import("@/components/character-sheet-page-iknis")),
     printClass: "page-iknis",
     ruleSetIds: ["daggerheart"],
     visibility: { type: "config", configKey: "armorTemplate" },
@@ -60,7 +86,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "adventure-notes",
     label: "冒险笔记",
-    component: CharacterSheetPageAdventureNotes,
+    component: lazyPage(() => import("@/components/character-sheet-page-adventure-notes")),
     printClass: "page-adventure-notes",
     ruleSetIds: ["daggerheart"],
     visibility: { type: "config", configKey: "adventureNotes" },
@@ -70,7 +96,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "focused-cards",
     label: "配置卡组",
-    component: CharacterSheetPageFour,
+    component: lazyPage(() => loadCardPrintPages().then(mod => ({ default: mod.CharacterSheetPageFour }))),
     printClass: "page-four",
     visibility: {
       type: "data",
@@ -83,7 +109,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "inventory-cards",
     label: "宝库卡组",
-    component: CharacterSheetPageFive,
+    component: lazyPage(() => loadCardPrintPages().then(mod => ({ default: mod.CharacterSheetPageFive }))),
     printClass: "page-five",
     visibility: {
       type: "data",

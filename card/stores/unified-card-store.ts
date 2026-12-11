@@ -12,6 +12,17 @@ import {
   ExtendedStandardCard
 } from './store-types';
 import { createStoreActions } from './store-actions';
+import type { RuleSetId } from '@/lib/sheet-data';
+
+let homeRuleSet: RuleSetId | undefined;
+
+/** Restrict home boot to the ruleset of the restored character. Other routes load both packs. */
+export function scopeCardStoreToHomeRuleSet(ruleSetId: RuleSetId) {
+  homeRuleSet = ruleSetId;
+  return () => {
+    if (homeRuleSet === ruleSetId) homeRuleSet = undefined;
+  };
+}
 
 // Create the unified store
 export const useUnifiedCardStore = create<UnifiedCardStore>()(
@@ -53,7 +64,7 @@ export const useUnifiedCardStore = create<UnifiedCardStore>()(
         },
 
         // Actions (created from store-actions.ts)
-        ...createStoreActions(set, get)
+        ...createStoreActions(set, get, () => homeRuleSet)
       }),
       {
         name: 'unified-card-storage',

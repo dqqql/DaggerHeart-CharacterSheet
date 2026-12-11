@@ -1,4 +1,5 @@
 import { BUILTIN_BATCH_ID } from "@/card/stores/store-types"
+import { RULE_SET_METADATA } from "@/lib/rulesets/metadata"
 import { armorItems } from "@/data/list/armor"
 import type { SheetData } from "@/lib/sheet-data"
 import type {
@@ -48,33 +49,7 @@ function formatDaggerheartDomainFilterOptions(values: Iterable<string>) {
 }
 
 export const daggerheartRuleSet = {
-  id: "daggerheart",
-  label: "原版匕首之心",
-  capabilities: {
-    mixedAncestry: true,
-    ancestryExperience: false,
-    secondaryWeapon: true,
-    inventoryWeapons: true,
-    managedPrimaryWeapon: false,
-    extendedCardTypes: true,
-    guide: true,
-    gmPanel: true,
-    characterCode: true,
-    officialImagePack: true,
-    printPreview: true,
-    keyboardPageNavigation: true,
-    zootExport: false,
-  },
-  labels: {
-    subclass: "子职业",
-    cardLibrary: "匕首之心卡库",
-    exportPreview: "DAGGERHEART · 导出预览",
-  },
-  layout: {
-    inventoryRows: 5,
-    professionFeaturePlacement: "left",
-    hiddenFocusedCardSlots: [],
-  },
+  ...RULE_SET_METADATA["daggerheart"],
   normalizeSheetData: identity,
   prepareForExport: identity,
   getDerivedStatSources: getEmptyDerivedStatSources,

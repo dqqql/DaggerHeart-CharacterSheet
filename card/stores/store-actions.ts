@@ -34,8 +34,7 @@ import type { RuleSetId } from '../../lib/sheet-data';
 import { getCardRuleSetId } from '../../lib/ruleset';
 import { isVariantCard } from '../card-types';
 import { normalizeImportMetadata } from '../import-metadata-normalizer';
-import builtinCardPackJson from '../../data/cards/builtin-base.json';
-import { rhodesIslandCards } from '../../data/rhodes-island';
+import builtinMetadata from '../../data/cards/builtin-metadata.json';
 import { CardTypeValidator } from '../type-validators';
 import { preprocessVariantFormat } from '../variant-format-preprocessor';
 import { createImageServiceActions } from './image-service/actions';
@@ -43,6 +42,27 @@ import { createImageServiceActions } from './image-service/actions';
 // Type for Zustand's set and get functions
 type SetFunction = (partial: Partial<UnifiedCardState> | ((state: UnifiedCardState) => Partial<UnifiedCardState>)) => void;
 type GetFunction = () => UnifiedCardState & UnifiedCardActions;
+
+const builtinLoaders = {
+  daggerheart: () => import('../../data/cards/builtin-daggerheart.compiled.json'),
+  'rhodes-island': () => import('../../data/cards/builtin-rhodes-island.compiled.json'),
+} satisfies Record<RuleSetId, () => Promise<unknown>>;
+const builtinRuleSets: RuleSetId[] = ['daggerheart', 'rhodes-island'];
+const { variantTypes: builtinVariantTypes, ...builtinCustomFields } = builtinMetadata.customFieldDefinitions;
+
+interface BuiltinPayload {
+  schemaVersion: number;
+  ruleSetId: RuleSetId;
+  cards: ExtendedStandardCard[];
+  cardIdsByType: Record<string, string[]>;
+}
+
+const builtinSummaries = Object.values(builtinMetadata.summaries);
+const fullBuiltinSummary = {
+  cardCount: builtinSummaries.reduce((total, summary) => total + summary.cardCount, 0),
+  cardTypes: [...new Set(builtinSummaries.flatMap(summary => summary.cardTypes))],
+  size: builtinSummaries.reduce((total, summary) => total + summary.size - 1, 1),
+};
 
 const NORMALIZATION_WARNING_PATTERNS = [
   /^profession\[\d+\]\.名称:/,
@@ -202,8 +222,18 @@ function createBatchPlaceholder(
   return placeholder;
 }
 
-export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedCardActions => {
+export const createStoreActions = (
+  set: SetFunction,
+  get: GetFunction,
+  getActiveRuleSet: () => RuleSetId | undefined = () => undefined,
+): UnifiedCardActions => {
   let initializationPromise: Promise<{ initialized: boolean; migrationResult?: any }> | null = null;
+  let initializingRuleSets: readonly RuleSetId[] = [];
+  const readyRuleSets = new Set<RuleSetId>();
+  const builtinPayloads = new Map<RuleSetId, BuiltinPayload>();
+  let customCardsLoaded = false;
+  let backgroundSetup: ReturnType<typeof setTimeout> | undefined;
+  let imageSetupStarted = false;
   const storedBatchSizes = new Map<string, number>();
   let storageSizesLoaded = false;
   let storedIndexSize = 0;
@@ -234,52 +264,57 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
   ...createImageServiceActions(set as any, get as any),
   // System lifecycle
   initializeSystem: () => {
-    const state = get();
-    if (state.initialized) {
+    const activeRuleSet = getActiveRuleSet();
+    const requestedRuleSets = activeRuleSet ? [activeRuleSet] : builtinRuleSets;
+    if (initializationPromise) {
+      if (requestedRuleSets.every(id => initializingRuleSets.includes(id))) {
+        return initializationPromise;
+      }
+      return initializationPromise.then(() => get().initializeSystem());
+    }
+    if (requestedRuleSets.every(id => readyRuleSets.has(id))) {
+      if (!get().initialized) set({ initialized: true, error: null });
       return Promise.resolve({ initialized: true });
     }
-    if (initializationPromise) {
-      return initializationPromise;
-    }
 
-    set({ loading: true, error: null });
+    initializingRuleSets = requestedRuleSets;
+    set({ initialized: false, loading: true, error: null });
 
     initializationPromise = (async () => {
       try {
-        // Check for legacy data migration
-        const migrationResult = await get()._migrateLegacyData();
-
-        // Load all cards using unified loading function (builtin first, then custom)
+        const firstBoot = !customCardsLoaded;
+        const migrationResult = firstBoot ? await get()._migrateLegacyData() : null;
         await get()._loadAllCards();
+        customCardsLoaded = true;
 
-        // Validate and compute initial aggregations
         get()._recomputeAggregations();
-
-        // 重建类型 Map（确保所有卡牌都被正确分类）
         get()._rebuildCardsByType();
-
-        // Rebuild subclass count index
         get()._rebuildSubclassIndex();
 
-        // 现在所有卡牌都已加载完毕，统一进行图片预处理
-        get()._preprocessCardImages();
-
-        // Initialize image service
-        await get().initializeImageService();
-
-        // Persist metadata and custom changes; builtin payload comes from the bundle.
-        get()._syncToLocalStorage();
-
-        const computedStats = get()._computeStats();
-        set({
-          initialized: true,
-          loading: false,
-          stats: computedStats
-        });
+        requestedRuleSets.forEach(id => readyRuleSets.add(id));
+        set({ initialized: true, loading: false, stats: null });
         if (typeof performance !== 'undefined' && !performance.getEntriesByName('card-store-ready', 'mark').length) {
           performance.mark('card-store-ready');
         }
 
+        if (backgroundSetup === undefined) {
+          backgroundSetup = setTimeout(() => {
+            backgroundSetup = undefined;
+            try {
+              get()._syncToLocalStorage();
+              set({ stats: get()._computeStats() });
+              if (!imageSetupStarted) {
+                imageSetupStarted = true;
+                get()._preprocessCardImages();
+                void get().initializeImageService().catch(error => {
+                  console.error('[UnifiedCardStore] Image setup failed:', error);
+                });
+              }
+            } catch (error) {
+              console.error('[UnifiedCardStore] Background setup failed:', error);
+            }
+          }, 0);
+        }
         return { initialized: true, migrationResult };
       } catch (error) {
         console.error('[UnifiedCardStore] Initialization failed:', error);
@@ -290,6 +325,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
         return { initialized: false };
       } finally {
         initializationPromise = null;
+        initializingRuleSets = [];
       }
     })();
 
@@ -297,6 +333,13 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
   },
 
   resetSystem: async () => {
+    await initializationPromise;
+    clearTimeout(backgroundSetup);
+    backgroundSetup = undefined;
+    imageSetupStarted = false;
+    readyRuleSets.clear();
+    builtinPayloads.clear();
+    customCardsLoaded = false;
     // Clear IndexedDB images table first
     try {
       await get().clearAllBatchImages();
@@ -459,7 +502,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
         };
       }
 
-      const builtinKnownDefinitions = ((builtinCardPackJson as any).customFieldDefinitions ?? {}) as Record<string, unknown>;
+      const builtinKnownDefinitions: Record<string, unknown> = builtinMetadata.customFieldDefinitions;
       const existingCustomFieldDefinitions = get().getAggregatedCustomFields();
       const existingVariantTypes = get().getAggregatedVariantTypes();
       const normalizedMetadata = normalizeImportMetadata(processedData, {
@@ -1357,8 +1400,21 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
       newCardsByType.set(type as CardType, []);
     });
 
+    const indexedBuiltinCards = new Set<string>();
+    for (const [ruleSetId, payload] of builtinPayloads) {
+      for (const [type, ids] of Object.entries(payload.cardIdsByType)) {
+        const present = ids.filter(id => state.cards.get(id)?.batchId === BUILTIN_BATCH_ID);
+        present.forEach(id => indexedBuiltinCards.add(id));
+        const typeIds = newCardsByType.get(type as CardType) ?? [];
+        newCardsByType.set(type as CardType, [...typeIds, ...present]);
+        newCardsByRuleSetAndType.set(createRuleSetTypeKey(ruleSetId, type as CardType), present);
+      }
+    }
+
     // 遍历所有卡牌，按类型分组卡牌ID
-    for (const card of state.cards.values()) {
+    const unindexedCards = state.cards.size === indexedBuiltinCards.size ? [] : state.cards.values();
+    for (const card of unindexedCards) {
+      if (indexedBuiltinCards.has(card.id)) continue;
       const type = card.type as CardType;
       const typeCardIds = newCardsByType.get(type) || [];
       typeCardIds.push(card.id);
@@ -1575,6 +1631,18 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
       loadStorageSizes();
       const existingIndex = localStorage.getItem(STORAGE_KEYS.INDEX);
       let nextIndex = state.index;
+      const builtin = nextIndex.batches[BUILTIN_BATCH_ID];
+      if (builtin && builtinPayloads.size > 0) {
+        // The persisted index represents the entire builtin batch in every route.
+        nextIndex = {
+          ...nextIndex,
+          batches: {
+            ...nextIndex.batches,
+            [BUILTIN_BATCH_ID]: { ...builtin, ...fullBuiltinSummary },
+          },
+          totalCards: nextIndex.totalCards - builtin.cardCount + fullBuiltinSummary.cardCount,
+        };
+      }
       if (existingIndex) {
         try {
           const previous = JSON.parse(existingIndex) as CustomCardIndex;
@@ -1640,21 +1708,8 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
   },
 
   _loadAllCards: async () => {
-    console.log('[UnifiedCardStore] Starting unified card loading...');
-    
-    try {
-      // STEP 1: Load builtin cards first (ensures UI display order)
-      await get()._seedBuiltinCards();
-      
-      // STEP 2: Load custom cards from localStorage (skip builtin)
-      get()._loadCustomCardsFromStorage();
-      
-      console.log('[UnifiedCardStore] Unified card loading completed');
-      
-    } catch (error) {
-      console.error('[UnifiedCardStore] Unified card loading failed:', error);
-      throw error;
-    }
+    await get()._seedBuiltinCards();
+    if (!customCardsLoaded) get()._loadCustomCardsFromStorage();
   },
 
   _loadCustomCardsFromStorage: () => {
@@ -1679,23 +1734,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
       let customBatchCount = 0;
       let customCardCount = 0;
 
-      // Detect orphaned batch keys (keys in localStorage but not in index)
-      const orphanedKeys: string[] = [];
-      const indexBatchIds = new Set(Object.keys(index.batches));
-      
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith(STORAGE_KEYS.BATCH_PREFIX)) {
-          const batchId = key.replace(STORAGE_KEYS.BATCH_PREFIX, '');
-          if (!indexBatchIds.has(batchId)) {
-            orphanedKeys.push(key);
-            console.warn(`[UnifiedCardStore] Found orphaned batch key: ${key} (batch ID: ${batchId})`);
-          }
-        }
-      }
-      
-      if (orphanedKeys.length > 0) {
-        console.warn(`[UnifiedCardStore] Detected ${orphanedKeys.length} orphaned batch keys. Run cleanupOrphanedData() to remove them.`);
-      }
+      // Builtin metadata comes from the compiled pack and may be absent from a legacy index.
 
       const normalizedIndex: CustomCardIndex = {
         ...index,
@@ -1779,10 +1818,12 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
         }
       }
 
-      // Update store state (preserve existing index but ensure it's consistent)
-      const newIndex = normalizedIndex;
+      const builtin = batches.get(BUILTIN_BATCH_ID);
+      if (builtin) normalizedIndex.batches[BUILTIN_BATCH_ID] = createBatchIndexEntry(builtin);
+      normalizedIndex.totalCards = cards.size;
+      normalizedIndex.totalBatches = batches.size;
       set({
-        index: newIndex,
+        index: normalizedIndex,
         batches,
         cards,
         cacheValid: false
@@ -1798,42 +1839,36 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
 
 
   _seedBuiltinCards: async () => {
-    console.log('[UnifiedCardStore] Starting builtin cards seeding...');
-    
-    try {
-      const state = get();
-      
-      // Check for saved disabled status in localStorage
-      let savedDisabledStatus = false;
-      let previousBuiltinEntry: BatchIndexEntry | undefined;
-      const indexStr = localStorage.getItem('daggerheart_custom_cards_index');
-      
-      if (indexStr) {
+    const activeRuleSet = getActiveRuleSet();
+    const requested = initializingRuleSets.length > 0
+      ? initializingRuleSets
+      : activeRuleSet ? [activeRuleSet] : builtinRuleSets;
+    const missing = requested.filter(id => !builtinPayloads.has(id));
+    if (!missing.length) return;
+
+    const payloads = await Promise.all(missing.map(async id => {
+      const { default: data } = await builtinLoaders[id]();
+      const payload = data as unknown as BuiltinPayload;
+      if (payload.schemaVersion !== 1 || payload.ruleSetId !== id) {
+        throw new Error(`Unsupported builtin card payload for ${id}`);
+      }
+      return payload;
+    }));
+
+    let previousEntry = get().index.batches[BUILTIN_BATCH_ID];
+    if (!get().batches.has(BUILTIN_BATCH_ID) && !isServer) {
+      const storedIndex = localStorage.getItem(STORAGE_KEYS.INDEX);
+      if (storedIndex) {
         try {
-          const index = JSON.parse(indexStr);
-          previousBuiltinEntry = index.batches?.[BUILTIN_BATCH_ID];
-          savedDisabledStatus = previousBuiltinEntry?.disabled || false;
-          console.log(`[UnifiedCardStore] Restoring builtin batch disabled status: ${savedDisabledStatus}`);
+          previousEntry = (JSON.parse(storedIndex) as CustomCardIndex).batches[BUILTIN_BATCH_ID];
         } catch (error) {
           console.error('[UnifiedCardStore] Error reading builtin batch status:', error);
         }
       }
-      
-      // Remove any existing builtin batch
-      if (state.batches.has(BUILTIN_BATCH_ID)) {
-        console.log('[UnifiedCardStore] Removing existing builtin batch');
-        get().removeBatch(BUILTIN_BATCH_ID);
-      }
-      
-      console.log('[UnifiedCardStore] Importing builtin cards...');
-      await get()._importBuiltinCards(builtinCardPackJson, savedDisabledStatus, previousBuiltinEntry);
-      
-      console.log('[UnifiedCardStore] Builtin cards seeding completed');
-      
-    } catch (error) {
-      console.error('[UnifiedCardStore] Failed to seed builtin cards:', error);
-      throw error;
     }
+
+    await get()._importBuiltinCards(payloads, previousEntry?.disabled, previousEntry);
+    for (const payload of payloads) builtinPayloads.set(payload.ruleSetId, payload);
   },
 
 
@@ -1869,107 +1904,61 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
   },
 
 
-  _importBuiltinCards: async (jsonCardPack: any, previousDisabledStatus?: boolean, previousBuiltinEntry?: BatchIndexEntry) => {
-    console.log('[UnifiedCardStore] Importing builtin cards from JSON...');
-
-    try {
-      // Convert JSON to ImportData format
-      const importData: ImportData = {
-        name: jsonCardPack.name,
-        version: jsonCardPack.version,
-        description: jsonCardPack.description,
-        customFieldDefinitions: jsonCardPack.customFieldDefinitions,
-        variantTypes: jsonCardPack.variantTypes,
-        ...jsonCardPack
-      };
-
-      // Convert import data
-      const convertResult = await get()._convertImportData(importData);
-      if (!convertResult.success) {
-        throw new Error(`Builtin cards conversion failed: ${convertResult.errors?.join(', ')}`);
-      }
-
-      const allBuiltinCards: ExtendedStandardCard[] = [
-        ...convertResult.cards.map(card => ({ ...card, ruleset: 'daggerheart' as const })),
-        ...(rhodesIslandCards as ExtendedStandardCard[]),
-      ];
-
-      // Use provided disabled status (already resolved in caller)
-      const savedDisabledStatus = previousDisabledStatus || false;
-
-      if (savedDisabledStatus) {
-        console.log(`[UnifiedCardStore] Applying builtin batch disabled status: ${savedDisabledStatus}`);
-      }
-
-      // Create builtin batch
-      const importTime = previousBuiltinEntry?.importTime ?? new Date().toISOString();
-      const batchInfo = normalizeBatchInfo({
-        id: BUILTIN_BATCH_ID,
-        name: jsonCardPack.name,
-        fileName: 'builtin-base.json',
+  _importBuiltinCards: async (incoming: BuiltinPayload[], disabled = false, previousEntry?: BatchIndexEntry) => {
+    const state = get();
+    const payloads = [...builtinPayloads.values(), ...incoming];
+    const cardIds = payloads.flatMap(payload => payload.cards.map(card => card.id));
+    const loadedSummaries = payloads.map(payload => builtinMetadata.summaries[payload.ruleSetId]);
+    const importTime = previousEntry?.importTime ?? new Date().toISOString();
+    const batchInfo = normalizeBatchInfo({
+      id: BUILTIN_BATCH_ID,
+      name: builtinMetadata.name,
+      fileName: 'builtin-base.json',
+      importTime,
+      lastUpdatedAt: previousEntry?.lastUpdatedAt ?? importTime,
+      version: builtinMetadata.version,
+      description: builtinMetadata.description,
+      cardCount: cardIds.length,
+      cardTypes: [...new Set(loadedSummaries.flatMap(summary => summary.cardTypes))],
+      size: loadedSummaries.reduce((total, summary) => total + summary.size - 1, 1),
+      isSystemBatch: true,
+      disabled,
+      sourceKind: 'builtin',
+      healthStatus: previousEntry?.healthStatus,
+      healthMessages: previousEntry?.healthMessages,
+      activityLog: previousEntry?.activityLog ?? getDefaultActivityLog({
         importTime,
-        lastUpdatedAt: previousBuiltinEntry?.lastUpdatedAt ?? importTime,
-        version: jsonCardPack.version,
-        description: jsonCardPack.description,
-        cardCount: allBuiltinCards.length,
-        cardTypes: [...new Set(allBuiltinCards.map(card => card.type))],
-        size: JSON.stringify(allBuiltinCards).length,
-        isSystemBatch: true,
-        disabled: savedDisabledStatus,
-        sourceKind: 'builtin',
-        healthStatus: previousBuiltinEntry?.healthStatus,
-        healthMessages: previousBuiltinEntry?.healthMessages ?? [],
-        activityLog: previousBuiltinEntry?.activityLog,
-        loadError: undefined,
-        cardIds: allBuiltinCards.map(card => card.id),
-        customFieldDefinitions: jsonCardPack.customFieldDefinitions,
-        variantTypes: jsonCardPack.customFieldDefinitions?.variantTypes,
-        imageCount: 0,
-        totalImageSize: 0
-      });
+        cardCount: fullBuiltinSummary.cardCount,
+        healthMessages: previousEntry?.healthMessages,
+      }),
+      cardIds,
+      customFieldDefinitions: builtinCustomFields,
+      variantTypes: builtinVariantTypes as unknown as VariantTypesForBatch,
+      imageCount: 0,
+      totalImageSize: 0,
+    });
 
-      // Update store state
-      const state = get();
-      const newBatches = new Map(state.batches);
-      const newCards = new Map(state.cards);
-
-      // Add batch
-      newBatches.set(BUILTIN_BATCH_ID, batchInfo);
-
-      // Add cards with builtin source
-      allBuiltinCards.forEach(card => {
-        newCards.set(card.id, {
-          ...card,
-          batchId: BUILTIN_BATCH_ID,
-          source: CardSource.BUILTIN
-        });
-      });
-
-      // Update index to include builtin batch
-      const newIndex = { ...state.index };
-      newIndex.batches[BUILTIN_BATCH_ID] = createBatchIndexEntry(batchInfo);
-
-      newIndex.totalCards = newCards.size;
-      newIndex.totalBatches = newBatches.size;
-      newIndex.lastUpdate = new Date().toISOString();
-
-      set({
-        batches: newBatches,
-        cards: newCards,
-        index: newIndex,
-        cacheValid: false
-      });
-
-      // NOTE: Do NOT call _syncToLocalStorage here - will be called at end of _loadAllCards
-      // NOTE: Do NOT call _rebuildCardsByType here - will be called in initializeSystem
-      // NOTE: Do NOT call _preprocessCardImages here - will be called in initializeSystem
-
-      console.log(`[UnifiedCardStore] Successfully imported ${allBuiltinCards.length} builtin cards`);
-
-    } catch (error) {
-      console.error('[UnifiedCardStore] Failed to import builtin cards:', error);
-      throw error;
+    const batches = new Map(state.batches).set(BUILTIN_BATCH_ID, batchInfo);
+    const cards = new Map(state.cards);
+    for (const payload of incoming) {
+      for (const card of payload.cards) {
+        if (!cards.has(card.id)) {
+          cards.set(card.id, { ...card, batchId: BUILTIN_BATCH_ID, source: CardSource.BUILTIN });
+        }
+      }
     }
+
+    set({
+      batches,
+      cards,
+      index: {
+        batches: { ...state.index.batches, [BUILTIN_BATCH_ID]: createBatchIndexEntry(batchInfo) },
+        totalCards: cards.size,
+        totalBatches: batches.size,
+        lastUpdate: new Date().toISOString(),
+      },
+      cacheValid: false,
+    });
   },
 
   _convertImportData: async (importData: ImportData) => {
@@ -2080,7 +2069,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
       const builtinFields: CustomFieldNamesStore = {};
 
       // Get builtin fields
-      const builtinCustomFields = (builtinCardPackJson as any).customFieldDefinitions;
+      const builtinCustomFields = builtinMetadata.customFieldDefinitions;
       if (builtinCustomFields) {
         for (const [category, names] of Object.entries(builtinCustomFields)) {
           if (Array.isArray(names) && category !== 'variantTypes') {

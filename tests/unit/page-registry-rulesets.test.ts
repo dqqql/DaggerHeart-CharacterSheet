@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { CHARACTER_SHEET_PAGES } from "@/components/layout/character-sheet-pages"
+import { CardType } from "@/card/card-types"
+import { CHARACTER_SHEET_PAGES, preloadVisibleSheetPages } from "@/components/layout/character-sheet-pages"
 import { defaultSheetData } from "@/lib/default-sheet-data"
 import {
   clearRegistry,
@@ -9,6 +10,20 @@ import {
   resolveVisibleTabValue,
 } from "@/lib/page-registry"
 import type { RuleSetId, SheetData } from "@/lib/sheet-data"
+
+const loadedPages = vi.hoisted(() => new Set<string>())
+vi.mock("@/components/character-sheet-page-two", () => {
+  loadedPages.add("page2")
+  return { default: () => null }
+})
+vi.mock("@/components/character-sheet-page-rhodes-relationships", () => {
+  loadedPages.add("rhodes-relationships")
+  return { default: () => null }
+})
+vi.mock("@/components/character-sheet-page-card-print", () => {
+  loadedPages.add("card-print")
+  return { CharacterSheetPageFour: () => null, CharacterSheetPageFive: () => null }
+})
 
 function sheetDataFor(ruleSetId: RuleSetId): SheetData {
   return {
@@ -61,5 +76,18 @@ describe("page registry ruleset policies", () => {
     const daggerheartPages = getTabPages(sheetDataFor("daggerheart"))
 
     expect(resolveVisibleTabValue(selectedTab, daggerheartPages)).toBe("page1")
+  })
+
+  it("loads only visible pages when preparing print content for the current ruleset", async () => {
+    expect(loadedPages.size).toBe(0)
+
+    const daggerheart = sheetDataFor("daggerheart")
+    await preloadVisibleSheetPages({ ...daggerheart, pageVisibility: defaultSheetData.pageVisibility })
+    expect([...loadedPages]).toEqual(["page2"])
+
+    const rhodes = sheetDataFor("rhodes-island")
+    const printableCard = { ...rhodes.cards[0], id: "fixture", name: "fixture", type: CardType.Domain }
+    await preloadVisibleSheetPages({ ...rhodes, inventory_cards: [printableCard] })
+    expect(loadedPages).toEqual(new Set(["page2", "rhodes-relationships", "card-print"]))
   })
 })

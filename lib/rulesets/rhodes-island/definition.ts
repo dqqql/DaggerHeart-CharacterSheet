@@ -1,4 +1,5 @@
 import { BUILTIN_BATCH_ID } from "@/card/stores/store-types"
+import { RULE_SET_METADATA } from "@/lib/rulesets/metadata"
 import { armorItems } from "@/data/list/rhodes-island-armor"
 import {
   applyRhodesIslandAutomation,
@@ -27,33 +28,7 @@ function getRhodesIslandBatchOptions(
 }
 
 export const rhodesIslandRuleSet: RuleSetModule = {
-  id: "rhodes-island",
-  label: "共赴明日：罗德岛旅记",
-  capabilities: {
-    mixedAncestry: false,
-    ancestryExperience: true,
-    secondaryWeapon: false,
-    inventoryWeapons: false,
-    managedPrimaryWeapon: true,
-    extendedCardTypes: false,
-    guide: false,
-    gmPanel: false,
-    characterCode: false,
-    officialImagePack: false,
-    printPreview: false,
-    keyboardPageNavigation: true,
-    zootExport: true,
-  },
-  labels: {
-    subclass: "分支",
-    cardLibrary: "罗德岛离线卡库",
-    exportPreview: "罗德岛终端 · 导出预览",
-  },
-  layout: {
-    inventoryRows: 4,
-    professionFeaturePlacement: "right",
-    hiddenFocusedCardSlots: [3],
-  },
+  ...RULE_SET_METADATA["rhodes-island"],
   normalizeSheetData: applyRhodesIslandAutomation,
   prepareForExport: withRhodesIslandDefaultAncestryExperience,
   getDerivedStatSources: getRhodesDerivedStatSources,

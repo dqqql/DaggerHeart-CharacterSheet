@@ -1,5 +1,5 @@
 import catalogJson from "./catalog.json"
-import cardsJson from "./cards.json"
+import builtinPayload from "../cards/builtin-rhodes-island.compiled.json"
 import manifestJson from "./manifest.json"
 
 export const RHODES_ISLAND_RULESET = "rhodes-island" as const
@@ -63,7 +63,7 @@ export type RhodesIslandCatalog = {
 }
 
 export const rhodesIslandCatalog = catalogJson as unknown as RhodesIslandCatalog
-export const rhodesIslandCards = cardsJson
+export const rhodesIslandCards = builtinPayload.cards
 export const rhodesIslandManifest = manifestJson
 
 export const rhodesIslandProfessionById = new Map(rhodesIslandCatalog.professions.map((item) => [item.id, item]))

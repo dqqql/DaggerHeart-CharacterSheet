@@ -1,4 +1,4 @@
-import { rhodesIslandCatalog } from "@/data/rhodes-island"
+import rules from "@/data/rhodes-island/rules.compiled.json"
 import type { SheetData } from "@/lib/sheet-data"
 
 export type RhodesIslandRecommendedExperience = {
@@ -6,13 +6,16 @@ export type RhodesIslandRecommendedExperience = {
   value: number
 }
 
+const { experiencesByAncestryId } = rules
+
 export function getRhodesIslandRecommendedExperiences(
   ancestryId: string | undefined,
 ): RhodesIslandRecommendedExperience[] {
   if (!ancestryId) return []
 
-  const ancestry = rhodesIslandCatalog.ancestries.find((item) => item.id === ancestryId)
-  return ancestry?.recommendedExperiences ?? []
+  return Object.hasOwn(experiencesByAncestryId, ancestryId)
+    ? experiencesByAncestryId[ancestryId as keyof typeof experiencesByAncestryId]
+    : []
 }
 
 /**
