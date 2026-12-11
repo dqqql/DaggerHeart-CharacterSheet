@@ -3,12 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defaultSheetData } from "@/lib/default-sheet-data"
 import {
   addCharacterToMetadataList,
+  CHARACTER_ARCHIVE_SCHEMA_VERSION,
+  CHARACTER_DATA_PREFIX,
+  CHARACTER_LIST_KEY,
+  CHARACTER_LIST_SCHEMA_VERSION,
   createNewCharacter,
   getActiveCharacterId,
   getActiveCharacterRecord,
   getCharactersForRuleSet,
   loadCharacterById,
   loadCharacterList,
+  recoverCharacterListFromDataKeys,
   saveCharacterById,
   safeCleanupForTesting,
   setActiveCharacterId,
@@ -47,10 +52,7 @@ describe("multi-character storage", () => {
     expect(savedMetadata?.lastModified).toBe("2026-05-31T12:34:56.000Z")
   })
 
-  it("does not rewrite persisted data after migration has already stabilized", () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date("2026-06-01T08:00:00.000Z"))
-
+  it("loads the current archive and list without cloning or serializing them again", () => {
     const metadata = addCharacterToMetadataList("读取测试存档")
     expect(metadata).not.toBeNull()
 
@@ -59,22 +61,27 @@ describe("multi-character storage", () => {
       name: "当前格式角色",
     })
 
-    vi.setSystemTime(new Date("2026-06-01T08:30:00.000Z"))
-    loadCharacterById(metadata!.id)
+    const persisted = JSON.parse(localStorage.getItem(CHARACTER_DATA_PREFIX + metadata!.id)!)
+    expect(persisted.schemaVersion).toBe(CHARACTER_ARCHIVE_SCHEMA_VERSION)
 
-    vi.setSystemTime(new Date("2026-06-01T09:30:00.000Z"))
-
+    const write = vi.spyOn(localStorage, "setItem")
+    const serialize = vi.spyOn(JSON, "stringify")
+    const clone = vi.spyOn(globalThis, "structuredClone")
     const loaded = loadCharacterById(metadata!.id)
-    const savedMetadata = loadCharacterList().characters.find(
-      (character) => character.id === metadata!.id,
-    )
+    const list = loadCharacterList()
 
+    expect(write).not.toHaveBeenCalled()
+    expect(serialize).not.toHaveBeenCalled()
+    expect(clone).not.toHaveBeenCalled()
     expect(loaded?.name).toBe("当前格式角色")
-    expect(savedMetadata?.lastModified).toBe("2026-06-01T08:30:00.000Z")
+    expect(loaded).not.toHaveProperty("schemaVersion")
+    expect(list.schemaVersion).toBe(CHARACTER_LIST_SCHEMA_VERSION)
   })
 
-  it("migrates historical metadata and payloads to daggerheart", () => {
-    localStorage.setItem("dh_character_list", JSON.stringify({
+  it.each([undefined, 0])("migrates legacy metadata and payloads at version %s once", (schemaVersion) => {
+    const archiveKey = CHARACTER_DATA_PREFIX + "legacy-1"
+    localStorage.setItem(CHARACTER_LIST_KEY, JSON.stringify({
+      schemaVersion,
       characters: [{
         id: "legacy-1",
         saveName: "旧存档",
@@ -85,14 +92,29 @@ describe("multi-character storage", () => {
       activeCharacterId: "legacy-1",
       lastUpdated: "2026-01-01T00:00:00.000Z",
     }))
-    localStorage.setItem("dh_character_legacy-1", JSON.stringify({
+    localStorage.setItem(archiveKey, JSON.stringify({
       ...defaultSheetData,
+      schemaVersion,
       ruleSetId: undefined,
+      hope: [true, false, true, false],
+      includePageThreeInExport: true,
       name: "旧角色",
     }))
 
-    expect(loadCharacterList().characters[0].ruleSetId).toBe("daggerheart")
-    expect(loadCharacterById("legacy-1")?.ruleSetId).toBe("daggerheart")
+    const list = loadCharacterList()
+    expect(list.schemaVersion).toBe(CHARACTER_LIST_SCHEMA_VERSION)
+    expect(list.characters[0].ruleSetId).toBe("daggerheart")
+    const migrated = loadCharacterById("legacy-1")
+    expect(migrated?.ruleSetId).toBe("daggerheart")
+    expect(migrated?.hope).toBe(3)
+    expect(migrated).not.toHaveProperty("includePageThreeInExport")
+    expect(JSON.parse(localStorage.getItem(archiveKey)!).schemaVersion).toBe(CHARACTER_ARCHIVE_SCHEMA_VERSION)
+    expect(JSON.parse(localStorage.getItem(CHARACTER_LIST_KEY)!).schemaVersion).toBe(CHARACTER_LIST_SCHEMA_VERSION)
+
+    const write = vi.spyOn(localStorage, "setItem")
+    loadCharacterById("legacy-1")
+    loadCharacterList()
+    expect(write).not.toHaveBeenCalled()
   })
 
   it("keeps a ten-save limit independently for each ruleset", () => {
@@ -105,6 +127,20 @@ describe("multi-character storage", () => {
     expect(addCharacterToMetadataList("R10", "rhodes-island")).toBeNull()
     expect(getCharactersForRuleSet("daggerheart")).toHaveLength(10)
     expect(getCharactersForRuleSet("rhodes-island")).toHaveLength(10)
+  })
+
+  it("rebuilds an unreadable list from a versioned archive", () => {
+    const metadata = addCharacterToMetadataList("存档")!
+    saveCharacterById(metadata.id, createNewCharacter("恢复的角色"))
+    localStorage.setItem(CHARACTER_LIST_KEY, "{")
+
+    expect(recoverCharacterListFromDataKeys()).toMatchObject({
+      schemaVersion: CHARACTER_LIST_SCHEMA_VERSION,
+      activeCharacterId: metadata.id,
+      characters: [{ id: metadata.id, saveName: "恢复的角色" }],
+    })
+    expect(loadCharacterList().schemaVersion).toBe(CHARACTER_LIST_SCHEMA_VERSION)
+    expect(loadCharacterById(metadata.id)?.name).toBe("恢复的角色")
   })
 
   it("remembers an active save per ruleset", () => {
