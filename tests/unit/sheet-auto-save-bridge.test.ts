@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { SheetData } from "@/lib/sheet-data"
 import { defaultSheetData } from "@/lib/default-sheet-data"
-import { subscribeToSheetAutoSave } from "@/lib/sheet-auto-save-bridge"
+import { activateSheetArchive, subscribeToSheetAutoSave } from "@/lib/sheet-auto-save-bridge"
 
 type TestState = {
   sheetData: SheetData
@@ -33,6 +33,7 @@ describe("sheet auto-save bridge", () => {
 
   it("debounces edits without requiring a React subscription", () => {
     vi.useFakeTimers()
+    activateSheetArchive("character-1")
     const initialData = { ...defaultSheetData, name: "A" }
     const store = createTestStore({
       sheetData: initialData,
@@ -41,7 +42,6 @@ describe("sheet auto-save bridge", () => {
     const save = vi.fn()
     const unsubscribe = subscribeToSheetAutoSave({
       store,
-      resolveCharacterId: () => "character-1",
       save,
     })
 
@@ -55,13 +55,14 @@ describe("sheet auto-save bridge", () => {
     expect(save).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
     expect(save).toHaveBeenCalledOnce()
-    expect(save).toHaveBeenCalledWith("character-1", secondEdit)
+    expect(save).toHaveBeenCalledWith("character-1", secondEdit, false)
 
     unsubscribe()
   })
 
-  it("cancels pending writes and skips whole-sheet replacements", () => {
+  it("discards stale snapshots after archive activation and skips the loaded sheet", () => {
     vi.useFakeTimers()
+    activateSheetArchive("character-1")
     const initialData = { ...defaultSheetData, name: "Old" }
     const store = createTestStore({
       sheetData: initialData,
@@ -70,7 +71,6 @@ describe("sheet auto-save bridge", () => {
     const save = vi.fn()
     const unsubscribe = subscribeToSheetAutoSave({
       store,
-      resolveCharacterId: () => "character-1",
       save,
     })
 
@@ -78,6 +78,8 @@ describe("sheet auto-save bridge", () => {
       sheetData: { ...initialData, name: "Unsaved edit" },
       sheetDataGeneration: 0,
     })
+    // Activate the same ID again to verify the epoch, independent of the ID.
+    activateSheetArchive("character-1")
     store.setState({
       sheetData: { ...defaultSheetData, name: "Loaded character" },
       sheetDataGeneration: 1,

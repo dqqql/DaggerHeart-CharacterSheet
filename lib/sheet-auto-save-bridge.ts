@@ -15,65 +15,143 @@ interface SheetStoreSubscription {
   ) => () => void
 }
 
+let activeArchive: { characterId: string | null; generation: number } = {
+  characterId: null,
+  generation: 0,
+}
+
+const pendingQueues = new Set<(characterId?: string) => void>()
+
+export function flushPendingSheetSaves(characterId?: string): void {
+  pendingQueues.forEach(flush => flush(characterId))
+}
+
+export function activateSheetArchive(characterId: string | null): void {
+  activeArchive = { characterId, generation: activeArchive.generation + 1 }
+}
+
+export function deactivateSheetArchive(characterId: string): void {
+  if (activeArchive.characterId === characterId) {
+    activateSheetArchive(null)
+  }
+}
+
 interface SheetAutoSaveBridgeOptions {
   store: SheetStoreSubscription
-  resolveCharacterId: (sheetData: SheetData) => string | null
   shouldSave?: () => boolean
-  save: (characterId: string, sheetData: SheetData) => void
+  save: (characterId: string, sheetData: SheetData, isReplacement: boolean) => void
   delay?: number
   onError?: (error: unknown, characterId: string) => void
 }
 
-/**
- * 将自动保存放在 React 视觉树之外。整份数据替换表示正在加载或切换角色：
- * 此时取消旧防抖任务且不写盘；普通编辑才会启动新的防抖任务。
- */
 export function subscribeToSheetAutoSave({
   store,
-  resolveCharacterId,
   shouldSave = () => true,
   save,
   delay = 300,
   onError,
 }: SheetAutoSaveBridgeOptions): () => void {
+  let observedArchiveGeneration = activeArchive.generation
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let pending: {
+    characterId: string
+    archiveGeneration: number
+    sheetGeneration: number
+    data: SheetData
+    isReplacement: boolean
+  } | undefined
 
-  const cancelPendingSave = () => {
+  const cancelTimer = () => {
     if (timeout !== undefined) {
       clearTimeout(timeout)
       timeout = undefined
     }
   }
 
+  const flush = (characterId?: string) => {
+    if (!pending || (characterId !== undefined && pending.characterId !== characterId)) {
+      return
+    }
+    cancelTimer()
+    const snapshot = pending
+    pending = undefined
+    if (
+      snapshot.characterId !== activeArchive.characterId ||
+      snapshot.archiveGeneration !== activeArchive.generation ||
+      snapshot.sheetGeneration !== store.getState().sheetDataGeneration
+    ) {
+      return
+    }
+
+    try {
+      save(snapshot.characterId, snapshot.data, snapshot.isReplacement)
+    } catch (error) {
+      pending ??= snapshot
+      onError?.(error, snapshot.characterId)
+      throw error
+    }
+  }
+
+  const flushOnEvent = () => {
+    try {
+      flush()
+    } catch {
+      // Keep the snapshot for a later flush. The failed write has already been reported.
+    }
+  }
+
+  const flushWhenHidden = () => {
+    if (document.visibilityState === "hidden") {
+      flushOnEvent()
+    }
+  }
+
   const unsubscribe = store.subscribe((state, previousState) => {
-    if (state.sheetDataGeneration !== previousState.sheetDataGeneration) {
-      cancelPendingSave()
+    const isReplacement = state.sheetDataGeneration !== previousState.sheetDataGeneration
+    const archiveChanged = observedArchiveGeneration !== activeArchive.generation
+    if (isReplacement) {
+      observedArchiveGeneration = activeArchive.generation
+    }
+    if (
+      archiveChanged ||
+      state.sheetData === previousState.sheetData ||
+      !shouldSave() ||
+      !activeArchive.characterId
+    ) {
       return
     }
 
-    if (state.sheetData === previousState.sheetData || !shouldSave()) {
-      return
+    pending = {
+      characterId: activeArchive.characterId,
+      archiveGeneration: activeArchive.generation,
+      sheetGeneration: state.sheetDataGeneration,
+      data: state.sheetData,
+      isReplacement: isReplacement || (pending?.isReplacement ?? false),
     }
+    cancelTimer()
 
-    const characterId = resolveCharacterId(state.sheetData)
-    if (!characterId) {
-      return
+    // A replacement in the same archive is an import. Switches advance the archive
+    // generation before replacing the sheet, so loading a different save skips this write.
+    if (isReplacement) {
+      flushOnEvent()
+    } else {
+      timeout = setTimeout(flushOnEvent, delay)
     }
-
-    const snapshot = state.sheetData
-    cancelPendingSave()
-    timeout = setTimeout(() => {
-      timeout = undefined
-      try {
-        save(characterId, snapshot)
-      } catch (error) {
-        onError?.(error, characterId)
-      }
-    }, delay)
   })
 
+  pendingQueues.add(flush)
+  document.addEventListener("visibilitychange", flushWhenHidden)
+  window.addEventListener("pagehide", flushOnEvent)
+  window.addEventListener("beforeunload", flushOnEvent)
+  window.addEventListener("beforeprint", flushOnEvent)
+
   return () => {
-    cancelPendingSave()
     unsubscribe()
+    flushOnEvent()
+    pendingQueues.delete(flush)
+    document.removeEventListener("visibilitychange", flushWhenHidden)
+    window.removeEventListener("pagehide", flushOnEvent)
+    window.removeEventListener("beforeunload", flushOnEvent)
+    window.removeEventListener("beforeprint", flushOnEvent)
   }
 }

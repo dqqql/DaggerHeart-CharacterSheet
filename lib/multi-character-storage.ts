@@ -8,6 +8,11 @@ import {
 } from "./sheet-data";
 import { createDefaultSheetData } from "./default-sheet-data";
 import { migrateSheetData } from "./sheet-data-migration";
+import {
+  activateSheetArchive,
+  deactivateSheetArchive,
+  flushPendingSheetSaves,
+} from "./sheet-auto-save-bridge";
 
 // ===== 多角色系统存储键 =====
 export const CHARACTER_LIST_KEY = "dh_character_list";       // 角色元数据列表
@@ -22,9 +27,14 @@ const LEGACY_PERSISTENT_FORM_DATA_KEY = "persistentFormData";
 
 // ===== 常量 =====
 export const MAX_CHARACTERS = 10;
+export const CHARACTER_ARCHIVE_SCHEMA_VERSION = 1;
+export const CHARACTER_LIST_SCHEMA_VERSION = 1;
 
-function emptyCharacterList(): CharacterList {
+type VersionedCharacterList = CharacterList & { schemaVersion: number };
+
+function emptyCharacterList(): VersionedCharacterList {
   return {
+    schemaVersion: CHARACTER_LIST_SCHEMA_VERSION,
     characters: [],
     activeCharacterId: null,
     activeCharacterIds: {},
@@ -33,7 +43,7 @@ function emptyCharacterList(): CharacterList {
   };
 }
 
-function normalizeCharacterList(value: Record<string, unknown>): CharacterList {
+function normalizeCharacterList(value: Record<string, unknown>): VersionedCharacterList {
   const rawCharacters = Array.isArray(value.characters) ? value.characters : [];
   const characters = rawCharacters
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
@@ -61,6 +71,7 @@ function normalizeCharacterList(value: Record<string, unknown>): CharacterList {
   };
 
   return {
+    schemaVersion: CHARACTER_LIST_SCHEMA_VERSION,
     characters,
     activeCharacterId: legacyActiveId,
     activeCharacterIds,
@@ -87,7 +98,7 @@ export function generateCharacterId(): string {
 }
 
 // ===== 角色列表管理 =====
-export function loadCharacterList(): CharacterList {
+export function loadCharacterList(): VersionedCharacterList {
   try {
     const stored = localStorage.getItem(CHARACTER_LIST_KEY);
     if (!stored) {
@@ -101,10 +112,27 @@ export function loadCharacterList(): CharacterList {
       return emptyCharacterList();
     }
 
-    const normalized = normalizeCharacterList(parsed);
-    if (JSON.stringify(normalized) !== JSON.stringify(parsed)) {
-      saveCharacterList(normalized);
+    if (
+      parsed.schemaVersion === CHARACTER_LIST_SCHEMA_VERSION &&
+      parsed.activeRuleSetId === normalizeRuleSetId(parsed.activeRuleSetId) &&
+      parsed.activeCharacterIds && typeof parsed.activeCharacterIds === "object" &&
+      (parsed.activeCharacterId === null || typeof parsed.activeCharacterId === "string") &&
+      typeof parsed.lastUpdated === "string" &&
+      parsed.characters.every((character: CharacterMetadata | null) =>
+        character &&
+        typeof character.id === "string" &&
+        typeof character.saveName === "string" &&
+        typeof character.lastModified === "string" &&
+        typeof character.createdAt === "string" &&
+        Number.isFinite(character.order) &&
+        character.ruleSetId === normalizeRuleSetId(character.ruleSetId)
+      )
+    ) {
+      return parsed;
     }
+
+    const normalized = normalizeCharacterList(parsed);
+    saveCharacterList(normalized);
     return normalized;
   } catch (error) {
     console.error('[CharacterList] Load failed (Fast Fail):', error);
@@ -115,7 +143,10 @@ export function loadCharacterList(): CharacterList {
 export function saveCharacterList(list: CharacterList): void {
   try {
     list.lastUpdated = new Date().toISOString();
-    localStorage.setItem(CHARACTER_LIST_KEY, JSON.stringify(list));
+    localStorage.setItem(CHARACTER_LIST_KEY, JSON.stringify({
+      ...list,
+      schemaVersion: CHARACTER_LIST_SCHEMA_VERSION,
+    }));
   } catch (error) {
     console.error('[CharacterList] Save failed (Fast Fail):', error);
     throw error; // 快速失败
@@ -178,6 +209,7 @@ export function updateCharacterInMetadataList(
 }
 
 export function removeCharacterFromMetadataList(characterId: string): void {
+  flushPendingSheetSaves(characterId);
   // 1. 先删除元数据（确保 UI 一致性优先）
   const list = loadCharacterList();
   const removedRuleSetId = list.characters.find(char => char.id === characterId)?.ruleSetId;
@@ -209,22 +241,36 @@ export function removeCharacterFromMetadataList(characterId: string): void {
 
 // ===== 单个角色数据管理 =====
 export function saveCharacterById(id: string, data: SheetData): string {
+  flushPendingSheetSaves(id);
+  // Explicit saves may contain legacy data. The migrator can mutate nested fields.
+  const copy = typeof structuredClone === "function"
+    ? structuredClone(data)
+    : JSON.parse(JSON.stringify(data));
+  return writeCharacterRecord(id, migrateSheetData(copy));
+}
+
+/** Persist an edit to the current sheet, whose schema was normalized on load or import. */
+export function saveEditedCharacterById(id: string, data: SheetData): string {
+  return writeCharacterRecord(id, data);
+}
+
+function writeCharacterRecord(id: string, data: SheetData): string {
   try {
     const key = CHARACTER_DATA_PREFIX + id;
     const lastModified = new Date().toISOString();
-    // 保存入口只补规则身份；结构迁移仍统一在读取/导入阶段执行，保持既有时序。
-    const normalizedData: SheetData = {
+    const record = {
       ...data,
       ruleSetId: normalizeRuleSetId(data.ruleSetId),
+      schemaVersion: CHARACTER_ARCHIVE_SCHEMA_VERSION,
     };
-    localStorage.setItem(key, JSON.stringify(normalizedData));
+    // The HTML import modal still adds this compatibility field to the live sheet.
+    delete record.includePageThreeInExport;
 
-    // 不再同步更新元数据中的角色名称
-    // 只更新最后修改时间
     const list = loadCharacterList();
     const index = list.characters.findIndex(char => char.id === id);
+    localStorage.setItem(key, JSON.stringify(record));
     if (index !== -1) {
-      list.characters[index].ruleSetId = normalizedData.ruleSetId;
+      list.characters[index].ruleSetId = record.ruleSetId;
       list.characters[index].lastModified = lastModified;
       saveCharacterList(list);
     }
@@ -252,7 +298,7 @@ function getStoredCharacterRecord(
   }
 
   const parsed = JSON.parse(stored);
-  if (!parsed || typeof parsed !== "object") {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     console.error(`[Character] Invalid data structure for ${id}`);
     return null;
   }
@@ -262,60 +308,30 @@ function getStoredCharacterRecord(
   };
 }
 
-function cloneCharacterRecord<T>(value: T): T {
-  if (typeof structuredClone === "function") {
-    return structuredClone(value);
-  }
-
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function stableSerializeCharacterRecord(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(stableSerializeCharacterRecord).join(",")}]`;
-  }
-
-  if (value && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).sort(([left], [right]) =>
-      left.localeCompare(right)
-    );
-
-    return `{${entries
-      .map(
-        ([key, nestedValue]) =>
-          `${JSON.stringify(key)}:${stableSerializeCharacterRecord(nestedValue)}`
-      )
-      .join(",")}}`;
-  }
-
-  return JSON.stringify(value);
-}
-
 export function loadCharacterById(id: string): SheetData | null {
   try {
+    flushPendingSheetSaves(id);
     const characterRecord = getStoredCharacterRecord(id);
     if (!characterRecord) {
       return null;
     }
 
-    const parsedRecord = characterRecord.parsed;
-    const originalSerialized = stableSerializeCharacterRecord(parsedRecord);
-
-    console.log(`[Migration] Applying migrations for character ${id}`);
-    const metadataRuleSetId = loadCharacterList().characters.find(character => character.id === id)?.ruleSetId;
-    const migratedData = migrateSheetData({
-      ...cloneCharacterRecord(parsedRecord),
-      ...(metadataRuleSetId && parsedRecord.ruleSetId === undefined
-        ? { ruleSetId: metadataRuleSetId }
-        : {}),
-    });
-    const migratedSerialized = stableSerializeCharacterRecord(migratedData);
-
-    if (migratedSerialized !== originalSerialized) {
-      console.log(`[Migration] Saving migrated data for character ${id}`);
-      saveCharacterById(id, migratedData);
+    const { parsed } = characterRecord;
+    const schemaVersion = parsed.schemaVersion;
+    delete parsed.schemaVersion;
+    if (
+      schemaVersion === CHARACTER_ARCHIVE_SCHEMA_VERSION &&
+      parsed.ruleSetId === normalizeRuleSetId(parsed.ruleSetId)
+    ) {
+      return parsed as unknown as SheetData;
     }
 
+    console.log(`[Migration] Applying migrations for character ${id}`);
+    if (parsed.ruleSetId === undefined) {
+      parsed.ruleSetId = loadCharacterList().characters.find(character => character.id === id)?.ruleSetId;
+    }
+    const migratedData = migrateSheetData(parsed);
+    writeCharacterRecord(id, migratedData);
     return migratedData;
   } catch (error) {
     console.error(`[Character] Load failed for ${id} (Fast Fail):`, error);
@@ -325,6 +341,7 @@ export function loadCharacterById(id: string): SheetData | null {
 
 export function loadCharacterDisplayNameById(id: string): string | null {
   try {
+    flushPendingSheetSaves(id);
     const characterRecord = getStoredCharacterRecord(id, { logMissing: false });
     if (!characterRecord) {
       return null;
@@ -342,8 +359,10 @@ export function loadCharacterDisplayNameById(id: string): string | null {
 
 export function deleteCharacterById(id: string): boolean {
   try {
+    flushPendingSheetSaves(id);
     const key = CHARACTER_DATA_PREFIX + id;
     localStorage.removeItem(key);
+    deactivateSheetArchive(id);
     return true;
   } catch (error) {
     console.error(`[Character] Delete failed for ${id} (Fast Fail):`, error);
@@ -354,6 +373,7 @@ export function deleteCharacterById(id: string): boolean {
 // ===== 活动角色管理 =====
 export function setActiveCharacterId(id: string | null, requestedRuleSetId?: RuleSetId): void {
   try {
+    flushPendingSheetSaves();
     if (id === null) {
       localStorage.removeItem(ACTIVE_CHARACTER_ID_KEY);
     } else {
@@ -375,6 +395,7 @@ export function setActiveCharacterId(id: string | null, requestedRuleSetId?: Rul
     saveCharacterList(list);
     const record: ActiveCharacterRecord = { ruleSetId, characterId: id };
     localStorage.setItem(ACTIVE_CHARACTER_RECORD_KEY, JSON.stringify(record));
+    activateSheetArchive(id);
   } catch (error) {
     console.error('[ActiveCharacter] Set failed (Fast Fail):', error);
     throw error;
@@ -434,6 +455,7 @@ export interface RuleSetSwitchResult {
 
 /** Select the target ruleset's last active save, or create its first blank save. */
 export function switchToRuleSet(ruleSetId: RuleSetId): RuleSetSwitchResult {
+  flushPendingSheetSaves();
   const list = loadCharacterList();
   const candidates = list.characters.filter(character => character.ruleSetId === ruleSetId);
   let characterId = getActiveCharacterId(ruleSetId);
@@ -579,6 +601,7 @@ export function migrateToMultiCharacterStorage(): void {
 
 // ===== 安全清理函数 =====
 export function safeCleanupForTesting(): void {
+  activateSheetArchive(null);
   console.log('[SafeCleanup] Starting safe cleanup for testing...');
 
   // 只清理角色系统相关的键
@@ -652,7 +675,7 @@ export function getAllCharacterStorageKeys(): string[] {
  * This is a recovery path for cases where dh_character_list is missing or
  * corrupted while individual dh_character_<id> saves are still present.
  */
-export function recoverCharacterListFromDataKeys(): CharacterList | null {
+export function recoverCharacterListFromDataKeys(): VersionedCharacterList | null {
   try {
     const recoveredCharacters: CharacterMetadata[] = [];
 
@@ -713,7 +736,8 @@ export function recoverCharacterListFromDataKeys(): CharacterList | null {
       ? activeId
       : recoveredCharacters[0].id;
 
-    const recoveredList: CharacterList = {
+    const recoveredList: VersionedCharacterList = {
+      schemaVersion: CHARACTER_LIST_SCHEMA_VERSION,
       characters: recoveredCharacters,
       activeCharacterId: recoveredActiveId,
       activeCharacterIds: {

@@ -5,6 +5,7 @@ import {
   loadCharacterList,
   loadCharacterById,
   saveCharacterById,
+  saveEditedCharacterById,
   setActiveCharacterId,
   getActiveCharacterId,
   getActiveCharacterRecord,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/multi-character-storage'
 import { CharacterMetadata, RuleSetId, SheetData } from '@/lib/sheet-data'
 import { useTextModeStore } from '@/lib/text-mode-store'
+import { flushPendingSheetSaves } from '@/lib/sheet-auto-save-bridge'
 
 interface UseCharacterManagementProps {
   isClient: boolean
@@ -132,11 +134,12 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
   const switchToCharacter = useCallback((characterId: string) => {
     try {
       console.log(`[CharacterManagement] Switching to character: ${characterId}`)
+      flushPendingSheetSaves()
       const characterData = loadCharacterById(characterId)
 
       if (characterData) {
-        setCurrentCharacterId(characterId)
         setActiveCharacterId(characterId)
+        setCurrentCharacterId(characterId)
         replaceSheetData(characterData)
         console.log(`[CharacterManagement] Successfully switched to character: ${characterId}`)
       } else {
@@ -157,6 +160,7 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
         return false
       }
 
+      flushPendingSheetSaves()
       console.log(`[CharacterManagement] Creating new save: ${saveName}`)
       const newCharacterData = createNewCharacter("", activeRuleSetId) // 空白角色名，用户后续填写
       const metadata = addCharacterToMetadataList(saveName, activeRuleSetId) // 使用存档名
@@ -197,6 +201,7 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
         return false
       }
 
+      flushPendingSheetSaves()
       console.log(`[CharacterManagement] Deleting character: ${characterId}`)
       removeCharacterFromMetadataList(characterId)
 
@@ -224,6 +229,7 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
         return false
       }
 
+      flushPendingSheetSaves()
       console.log(`[CharacterManagement] Duplicating character: ${characterId}`)
       const sourceData = loadCharacterById(characterId)
       
@@ -312,8 +318,10 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
   }, [characterList.length, createNewCharacterHandler, setCurrentTabValue])
 
   // 自动保存只透传给统一持久化入口，避免每个防抖周期都刷新顶层列表状态
-  const persistCharacterData = useCallback((characterId: string, data: SheetData) => {
-    return saveCharacterById(characterId, data)
+  const persistCharacterData = useCallback((characterId: string, data: SheetData, isEdit = false) => {
+    return isEdit
+      ? saveEditedCharacterById(characterId, data)
+      : saveCharacterById(characterId, data)
   }, [])
 
   return {
