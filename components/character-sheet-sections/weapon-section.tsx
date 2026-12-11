@@ -1,9 +1,9 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { memo, useState } from "react"
 import { ContentEditableField } from "@/components/ui/content-editable-field"
-import { useSheetStore } from "@/lib/sheet-store"
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 
 interface WeaponSectionProps {
@@ -46,14 +46,15 @@ function getWeaponFields(fieldPrefix: string): WeaponFieldSet {
       }
 }
 
-export function WeaponSection({
+export const WeaponSection = memo(function WeaponSection({
   isPrimary = false,
   fieldPrefix,
   onOpenWeaponModal,
 }: WeaponSectionProps) {
-  const { sheetData: formData, setSheetData } = useSheetStore()
   const [isEditingName, setIsEditingName] = useState(false)
   const weaponFields = getWeaponFields(fieldPrefix)
+  const formData = useSheetFields("ruleSetId", weaponFields.name, weaponFields.trait, weaponFields.damage, weaponFields.feature)
+  const setSheetData = useSheetStore(state => state.setSheetData)
   const ruleSet = getRuleSetModule(formData.ruleSetId)
   const isManagedPrimaryWeapon = ruleSet.capabilities.managedPrimaryWeapon && isPrimary
 
@@ -90,6 +91,7 @@ export function WeaponSection({
   }
 
   const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === "Enter") {
       handleNameSubmit()
     }
@@ -175,4 +177,4 @@ export function WeaponSection({
       </div>
     </div>
   )
-}
+})

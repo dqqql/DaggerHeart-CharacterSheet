@@ -1,7 +1,6 @@
 import {
-  calculateArmorValueBreakdown,
-  calculateDamageThresholdBreakdown,
-  calculateEvasionBreakdown,
+  calculateCombatBreakdowns,
+  COMBAT_STAT_FIELDS,
 } from "@/lib/domain-card-derived-stats"
 import { parseToNumber } from "@/lib/number-utils"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
@@ -80,25 +79,96 @@ export function getExplicitlyClearedDerivedFields(
   return clearedFields
 }
 
+export function equalSheetValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true
+  if (!left || !right || typeof left !== "object" || typeof right !== "object") return false
+  if (Array.isArray(left) && Array.isArray(right)) {
+    if (left.length !== right.length) return false
+  } else if (Object.getPrototypeOf(left) !== Object.prototype || Object.getPrototypeOf(right) !== Object.prototype) {
+    return false
+  }
+
+  const leftEntries = Object.entries(left)
+  return leftEntries.length === Object.keys(right).length && leftEntries.every(
+    ([key, value]) => Object.hasOwn(right, key) && equalSheetValue(value, (right as Record<string, unknown>)[key]),
+  )
+}
+
+function reuseUnchangedNormalizedFields(normalized: SheetData, before: SheetData, previous: SheetData): SheetData {
+  if (normalized === before) return normalized
+
+  // Ruleset automation may rebuild equipment and cards with the same values.
+  // Share their original references so independent section selectors stay stable.
+  const result = { ...normalized }
+  for (const key of Object.keys(normalized) as (keyof SheetData)[]) {
+    if (normalized[key] !== before[key] && equalSheetValue(normalized[key], previous[key])) {
+      Object.assign(result, { [key]: previous[key] })
+    }
+  }
+  return result
+}
+
+// The edit path runs after initialization. Replacement still normalizes the entire sheet.
+const FINALIZATION_FIELDS = new Set<keyof SheetData>([
+  ...COMBAT_STAT_FIELDS,
+  "evasion", "armorValue", "armorMax", "minorThreshold", "majorThreshold",
+  "armorFeature", "armorBonus",
+  "profession", "professionRef", "subclass", "subclassRef",
+  "ancestry1", "ancestry1Ref", "ancestry2", "ancestry2Ref", "mixedAncestryEnabled",
+  "community", "communityRef", "multiclassSelection", "rulesetAutomationVersions",
+])
+
+export function finalizeSheetEdit(
+  updates: Partial<SheetData>,
+  oldData: SheetData,
+  explicitlyClearedFields: Set<DerivedCombatField>,
+): SheetData {
+  const nextData = { ...oldData, ...updates }
+  return explicitlyClearedFields.size > 0
+    || (Object.keys(updates) as (keyof SheetData)[]).some(key => {
+      // Attribute checkboxes and spellcasting flags do not affect combat totals.
+      if (key === "agility" || key === "strength") return updates[key]?.value !== oldData[key]?.value
+      return FINALIZATION_FIELDS.has(key)
+    })
+    ? finalizeSheetData(nextData, oldData, explicitlyClearedFields)
+    : nextData
+}
+
+let cachedCombat: { data: SheetData; breakdowns: ReturnType<typeof calculateCombatBreakdowns> } | undefined
+
+export function getSheetCombatBreakdowns(data: SheetData) {
+  const previous = cachedCombat
+  if (previous?.data === data) return previous.breakdowns
+
+  const breakdowns = previous && COMBAT_STAT_FIELDS.every(key => {
+    if (key === "agility" || key === "strength") return data[key]?.value === previous.data[key]?.value
+    return Object.is(data[key], previous.data[key])
+  })
+    ? previous.breakdowns
+    : calculateCombatBreakdowns(data)
+
+  cachedCombat = { data, breakdowns }
+  return breakdowns
+}
+
 export function syncDerivedCombatStats(
   data: SheetData,
   explicitlyClearedFields: Set<DerivedCombatField> = new Set(),
 ): SheetData {
   const nextData = { ...data }
 
-  const evasionBreakdown = calculateEvasionBreakdown(nextData)
-  nextData.evasion = explicitlyClearedFields.has("evasion") ? "" : evasionBreakdown.display
+  const breakdowns = getSheetCombatBreakdowns(data)
+  nextData.evasion = explicitlyClearedFields.has("evasion") ? "" : breakdowns.evasion.display
 
-  const armorValueBreakdown = calculateArmorValueBreakdown(nextData)
   nextData.armorValue = explicitlyClearedFields.has("armorValue")
     ? ""
-    : armorValueBreakdown.display
+    : breakdowns.armor.display
   nextData.armorMax = explicitlyClearedFields.has("armorValue")
     ? parseToNumber(data.armorValue ?? "", 0)
-    : parseToNumber(armorValueBreakdown.display, 0)
+    : parseToNumber(breakdowns.armor.display, 0)
 
   if (nextData.armorThreshold) {
-    const thresholdBreakdown = calculateDamageThresholdBreakdown(nextData)
+    const thresholdBreakdown = breakdowns.thresholds
     nextData.minorThreshold = explicitlyClearedFields.has("minorThreshold")
       ? ""
       : thresholdBreakdown.minor.display
@@ -124,5 +194,6 @@ export function finalizeSheetData(
 ): SheetData {
   const withSubclass = syncSubclassSpellcasting(newData, oldData)
   const withRuleSet = getRuleSetModule(withSubclass.ruleSetId).normalizeSheetData(withSubclass)
-  return syncDerivedCombatStats(withRuleSet, explicitlyClearedFields)
+  const normalized = reuseUnchangedNormalizedFields(withRuleSet, withSubclass, oldData)
+  return syncDerivedCombatStats(normalized, explicitlyClearedFields)
 }

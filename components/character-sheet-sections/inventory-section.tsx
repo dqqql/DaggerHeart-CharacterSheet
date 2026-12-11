@@ -1,12 +1,15 @@
 "use client"
 
-import { useSheetStore } from "@/lib/sheet-store";
+import { memo } from "react"
+
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store";
 import { useAutoResizeFont } from "@/hooks/use-auto-resize-font"
 import { RHODES_ISLAND_STARTING_INVENTORY } from "@/data/rhodes-island/starting-inventory"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 
-export function InventorySection() {
-  const { sheetData: formData, setSheetData } = useSheetStore();
+export const InventorySection = memo(function InventorySection() {
+  const formData = useSheetFields("ruleSetId", "inventory")
+  const setSheetData = useSheetStore(state => state.setSheetData)
   const ruleSet = getRuleSetModule(formData.ruleSetId)
   
   const { getElementProps } = useAutoResizeFont({
@@ -41,7 +44,7 @@ export function InventorySection() {
         newInventory[1] = "一瓶次级治疗药水或一瓶次级耐力药水（二选一）";
 
         // 第三行：检查聚焦卡组第一张（职业卡）的起始物品
-        const firstCard = formData.cards?.[0];
+        const firstCard = useSheetStore.getState().sheetData.cards?.[0];
         if (firstCard && firstCard.type === "profession" && firstCard.professionSpecial?.["起始物品"]) {
           newInventory[2] = firstCard.professionSpecial["起始物品"];
         }
@@ -84,4 +87,4 @@ export function InventorySection() {
       </div>
     </div>
   )
-}
+})

@@ -1,17 +1,20 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { memo, useState } from "react"
 import { useAutoResizeFont } from "@/hooks/use-auto-resize-font"
-import { useSheetStore } from "@/lib/sheet-store"
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store"
 import { ContentEditableField } from "@/components/ui/content-editable-field"
 
 interface ArmorSectionProps {
   onOpenArmorModal: () => void;
 }
 
-export function ArmorSection({ onOpenArmorModal }: ArmorSectionProps) {
-  const { sheetData: formData, setSheetData, updateArmorThresholdWithDamage, updateArmorBaseScore } = useSheetStore()
+export const ArmorSection = memo(function ArmorSection({ onOpenArmorModal }: ArmorSectionProps) {
+  const formData = useSheetFields("armorName", "armorBaseScore", "armorThreshold", "armorFeature")
+  const setSheetData = useSheetStore(state => state.setSheetData)
+  const updateArmorThresholdWithDamage = useSheetStore(state => state.updateArmorThresholdWithDamage)
+  const updateArmorBaseScore = useSheetStore(state => state.updateArmorBaseScore)
   const [isEditingName, setIsEditingName] = useState(false)
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -61,6 +64,7 @@ export function ArmorSection({ onOpenArmorModal }: ArmorSectionProps) {
   }
 
   const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter') {
       handleNameSubmit()
     }
@@ -145,4 +149,4 @@ export function ArmorSection({ onOpenArmorModal }: ArmorSectionProps) {
       </div>
     </div>
   )
-}
+})

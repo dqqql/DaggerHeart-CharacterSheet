@@ -150,4 +150,4 @@ const ProfessionDescriptionSection: React.FC<ProfessionDescriptionSectionProps> 
     );
 };
 
-export default ProfessionDescriptionSection;
+export default React.memo(ProfessionDescriptionSection);

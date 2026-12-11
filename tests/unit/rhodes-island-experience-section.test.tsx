@@ -1,33 +1,24 @@
 import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import { rhodesIslandCatalog } from "@/data/rhodes-island"
 import { ExperienceSection } from "@/components/character-sheet-sections/experience-section"
 
-const setSheetData = vi.fn()
-
-vi.mock("@/lib/sheet-store", () => ({
-  useSheetStore: () => ({
-    sheetData: {
-      ruleSetId: "rhodes-island",
-      ancestry1Ref: {
-        id: rhodesIslandCatalog.ancestries[0].id,
-        name: rhodesIslandCatalog.ancestries[0].name,
-      },
-      ancestryExperience: [""],
-      ancestryExperienceValues: ["2"],
-      experience: ["", "", "", "", ""],
-      experienceValues: ["", "", "", "", ""],
-      cards: [],
-    },
-    setSheetData,
-    updateExperience: vi.fn(),
-    updateExperienceValues: vi.fn(),
-  }),
-}))
+import { createDefaultSheetData } from "@/lib/default-sheet-data"
+import { useSheetStore } from "@/lib/sheet-store"
 
 describe("Rhodes Island ancestry experience field", () => {
-  beforeEach(() => setSheetData.mockClear())
+  beforeEach(() => {
+    const ancestry = rhodesIslandCatalog.ancestries[0]
+    useSheetStore.setState({
+      sheetData: {
+        ...createDefaultSheetData("rhodes-island"),
+        ancestry1Ref: { id: ancestry.id, name: ancestry.name },
+        ancestryExperience: [""],
+        ancestryExperienceValues: ["2"],
+      },
+    })
+  })
 
   it("uses the first recommended experience as a gray input hint", () => {
     render(<ExperienceSection />)
@@ -46,6 +37,6 @@ describe("Rhodes Island ancestry experience field", () => {
     expect(screen.queryByLabelText("查看推荐经历")).not.toBeInTheDocument()
 
     fireEvent.change(input, { target: { value: "玩家自定义经历" } })
-    expect(setSheetData).toHaveBeenCalledWith({ ancestryExperience: ["玩家自定义经历"] })
+    expect(useSheetStore.getState().sheetData.ancestryExperience).toEqual(["玩家自定义经历"])
   })
 })

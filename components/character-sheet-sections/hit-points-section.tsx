@@ -1,60 +1,49 @@
 "use client"
 
-import type React from "react"
-import { useSheetStore, useSafeSheetData } from "@/lib/sheet-store"
+import { memo, useMemo } from "react"
+import { useSheetFields, useSheetStore, useSheetThresholdBreakdown } from "@/lib/sheet-store"
 import {
   calculateHpMaxBreakdown,
   calculateStressMaxBreakdown,
-  calculateDamageThresholdBreakdown,
-  getDisplayedHpMax,
-  getDisplayedStressMax,
   convertDisplayedDamageThresholdToManualModifier,
   convertDisplayedHpMaxToStoredBase,
   convertDisplayedStressMaxToStoredBase,
 } from "@/lib/domain-card-derived-stats"
+import type { SheetData } from "@/lib/sheet-data"
+import { useComposedInput } from "./use-composed-input"
 import { StatSourcePopover } from "@/components/ui/stat-source-popover"
 
-export function HitPointsSection() {
+export const HitPointsSection = memo(function HitPointsSection() {
   const setSheetData = useSheetStore((state) => state.setSheetData)
-  const safeFormData = useSafeSheetData()
-  const thresholdBreakdown = calculateDamageThresholdBreakdown(safeFormData)
-  const hpMaxBreakdown = calculateHpMaxBreakdown(safeFormData)
-  const stressMaxBreakdown = calculateStressMaxBreakdown(safeFormData)
+  const formData = useSheetFields("hp", "stress", "minorThreshold", "majorThreshold")
+  const resourceInputs = useSheetFields("hpMax", "stressMax", "cards", "ruleSetId", "subclassRef", "level", "selectedModule")
+  const thresholdBreakdown = useSheetThresholdBreakdown()
+  const hpMaxBreakdown = useMemo(() => calculateHpMaxBreakdown(resourceInputs), [resourceInputs])
+  const stressMaxBreakdown = useMemo(() => calculateStressMaxBreakdown(resourceInputs), [resourceInputs])
   const displayedHpMax = hpMaxBreakdown.total
-  const minDisplayedHpMax = getDisplayedHpMax({ ...safeFormData, hpMax: 0 })
+  const minDisplayedHpMax = displayedHpMax - hpMaxBreakdown.sources[0].value
   const displayedStressMax = stressMaxBreakdown.total
-  const minDisplayedStressMax = getDisplayedStressMax({ ...safeFormData, stressMax: 0 })
+  const minDisplayedStressMax = displayedStressMax - stressMaxBreakdown.sources[0].value
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-
-    if (name === "minorThreshold") {
-      setSheetData((prev) => ({
-        ...prev,
-        minorThreshold: value,
-        minorThresholdManualModifier: convertDisplayedDamageThresholdToManualModifier(safeFormData, "minor", value),
-      }))
-      return
-    }
-
-    if (name === "majorThreshold") {
-      setSheetData((prev) => ({
-        ...prev,
-        majorThreshold: value,
-        majorThresholdManualModifier: convertDisplayedDamageThresholdToManualModifier(safeFormData, "major", value),
-      }))
-      return
-    }
-
-    setSheetData((prev) => ({ ...prev, [name]: value }))
-  }
+  const minorInput = useComposedInput(formData.minorThreshold ?? "", value => {
+    setSheetData(prev => ({
+      minorThreshold: value,
+      minorThresholdManualModifier: convertDisplayedDamageThresholdToManualModifier(prev, "minor", value),
+    }))
+  })
+  const majorInput = useComposedInput(formData.majorThreshold ?? "", value => {
+    setSheetData(prev => ({
+      majorThreshold: value,
+      majorThresholdManualModifier: convertDisplayedDamageThresholdToManualModifier(prev, "major", value),
+    }))
+  })
 
   const handleMaxChange = (field: "hp" | "stress", value: string) => {
     const maxField = `${field}Max` as "hpMax" | "stressMax"
     const currentField = field
 
     if (value === "") {
-      setSheetData((prev) => ({ ...prev, [maxField]: undefined }))
+      setSheetData({ [maxField]: undefined })
       return
     }
 
@@ -68,8 +57,8 @@ export function HitPointsSection() {
         field === "hp"
           ? convertDisplayedHpMaxToStoredBase(prev, intValue)
           : convertDisplayedStressMaxToStoredBase(prev, intValue)
-      const newSheetData = { ...prev, [maxField]: nextMaxValue }
-      const currentArray = (newSheetData[currentField] as boolean[]) || []
+      const updates: Partial<SheetData> = { [maxField]: nextMaxValue }
+      const currentArray = prev[currentField] || []
       const checkedCount = currentArray.filter(Boolean).length
       const cappedMax = intValue
 
@@ -78,12 +67,15 @@ export function HitPointsSection() {
         for (let i = 0; i < cappedMax; i++) {
           newArray[i] = true
         }
-        newSheetData[currentField] = newArray
+        updates[currentField] = newArray
       }
 
-      return newSheetData
+      return updates
     })
   }
+
+  const hpMaxInput = useComposedInput(String(displayedHpMax), value => handleMaxChange("hp", value))
+  const stressMaxInput = useComposedInput(String(displayedStressMax), value => handleMaxChange("stress", value))
 
   const handleIncreaseMax = (field: "hp" | "stress") => {
     const currentMax = field === "hp" ? displayedHpMax : displayedStressMax
@@ -100,8 +92,8 @@ export function HitPointsSection() {
     }
   }
 
-  const renderBoxes = (field: "hp" | "stress", max: number, total: number) => {
-    const fieldArray = Array.isArray(safeFormData[field]) ? (safeFormData[field] as boolean[]) : Array(total).fill(false)
+  const renderBoxes = (field: "hp" | "stress", total: number) => {
+    const fieldArray = Array.isArray(formData[field]) ? (formData[field] as boolean[]) : Array(total).fill(false)
     const effectiveMax = field === "hp" ? displayedHpMax : displayedStressMax
 
     const handleClick = (index: number) => {
@@ -118,7 +110,7 @@ export function HitPointsSection() {
         }
       }
 
-      setSheetData((prev) => ({ ...prev, [field]: newFieldData }))
+      setSheetData({ [field]: newFieldData })
     }
 
     return (
@@ -159,8 +151,7 @@ export function HitPointsSection() {
         <input
           type="text"
           name="minorThreshold"
-          value={safeFormData.minorThreshold || ""}
-          onChange={handleInputChange}
+          {...minorInput}
           className="w-10 text-center text-m border border-gray-400 rounded mx-1 print-empty-hide"
         />
         <div className="bg-gray-800 text-white text-[10px] p-1 text-center rounded-md flex-1">
@@ -177,8 +168,7 @@ export function HitPointsSection() {
         <input
           type="text"
           name="majorThreshold"
-          value={safeFormData.majorThreshold || ""}
-          onChange={handleInputChange}
+          {...majorInput}
           className="w-10 text-center text-m border border-gray-400 rounded mx-1 print-empty-hide"
         />
         <div className="bg-gray-800 text-white text-[10px] p-1 text-center rounded-md flex-1">
@@ -205,9 +195,9 @@ export function HitPointsSection() {
                 sources={hpMaxBreakdown.sources}
               />
             </span>
-            {safeFormData.cards?.[0]?.professionSpecial?.["起始生命"] && (
+            {resourceInputs.cards?.[0]?.professionSpecial?.["起始生命"] && (
               <span className="text-[10px] text-gray-600 ml-1">
-                (职业初始: {safeFormData.cards?.[0]?.professionSpecial?.["起始生命"] ?? "未知"})
+                (职业初始: {resourceInputs.cards?.[0]?.professionSpecial?.["起始生命"] ?? "未知"})
               </span>
             )}
           </span>
@@ -236,15 +226,14 @@ export function HitPointsSection() {
               type="text"
               inputMode="numeric"
               pattern="[0-9]*"
-              value={displayedHpMax}
-              onChange={(e) => handleMaxChange("hp", e.target.value)}
+              {...hpMaxInput}
               onFocus={(e) => e.target.select()}
               placeholder="6"
               className="w-8 text-center border border-gray-400 rounded text-xs print:hidden"
             />
           </div>
         </div>
-        {renderBoxes("hp", Number(safeFormData.hpMax || safeFormData.cards?.[0]?.professionSpecial?.["起始生命"] || 6), 18)}
+        {renderBoxes("hp", 18)}
 
         <div className="flex items-center justify-between group">
           <span className="inline-flex items-center gap-1 font-bold mr-2 text-xs">
@@ -280,16 +269,15 @@ export function HitPointsSection() {
               type="text"
               inputMode="numeric"
               pattern="[0-9]*"
-              value={displayedStressMax}
-              onChange={(e) => handleMaxChange("stress", e.target.value)}
+              {...stressMaxInput}
               onFocus={(e) => e.target.select()}
               placeholder="6"
               className="w-8 text-center border border-gray-400 rounded text-xs print:hidden"
             />
           </div>
         </div>
-        {renderBoxes("stress", displayedStressMax, 18)}
+        {renderBoxes("stress", 18)}
       </div>
     </div>
   )
-}
+})
