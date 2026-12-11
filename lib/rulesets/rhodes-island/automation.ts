@@ -1,4 +1,4 @@
-import catalogJson from "@/data/rhodes-island/catalog.json"
+import rules from "@/data/rhodes-island/rules.compiled.json"
 import {
   RHODES_ISLAND_LEGACY_STARTING_INVENTORY,
   RHODES_ISLAND_STARTING_INVENTORY,
@@ -46,10 +46,10 @@ interface RhodesProfession {
   hopeFeature: string
 }
 
-const catalog = catalogJson as unknown as {
+const catalog: {
   branches: RhodesBranch[]
   professions: RhodesProfession[]
-}
+} = rules
 
 export function getRhodesBranch(branchId: string | undefined): RhodesBranch | undefined {
   return branchId ? catalog.branches.find(branch => branch.id === branchId) : undefined

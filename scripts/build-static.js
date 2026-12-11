@@ -47,6 +47,7 @@ function removeRootTextFiles() {
 }
 
 function buildStatic({ local = false } = {}) {
+  run(process.execPath, [path.join(__dirname, "precompile-builtin-cards.mjs")])
   run(process.execPath, [path.join(__dirname, "optimize-images.js")])
   run(process.execPath, [nextCli, "build"], local ? { env: { LOCAL_BUILD: "true" } } : {})
   removeRootTextFiles()

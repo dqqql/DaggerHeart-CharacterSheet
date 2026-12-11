@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useRef } from "react"
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import dynamic from "next/dynamic"
 import type { StandardCard } from "@/card/card-types"
 import { CardDrawer } from "@/components/card-drawer"
@@ -17,10 +17,9 @@ import { PinnedCardWindow } from "@/components/ui/pinned-card-window"
 import { useTextModeStore } from "@/lib/text-mode-store"
 import { useDualPageStore } from "@/lib/dual-page-store"
 import { registerPages, getTabPages, resolveVisibleTabValue } from "@/lib/page-registry"
-import { CHARACTER_SHEET_PAGES } from "@/components/layout/character-sheet-pages"
+import { CHARACTER_SHEET_PAGES, preloadVisibleSheetPages } from "@/components/layout/character-sheet-pages"
 import { PageDisplay } from "@/components/layout/page-display"
 import { BottomDock } from "@/components/layout/bottom-dock"
-import { PrintPageRenderer } from "@/components/print/print-page-renderer"
 import { SaveSwitcher } from "@/components/ui/save-switcher"
 import { Button } from "@/components/ui/button"
 import { AnnouncementModal } from "@/components/modals/announcement-modal"
@@ -34,8 +33,8 @@ import {
 } from "@/lib/official-image-pack"
 import { useOfficialImagePackStore } from "@/lib/official-image-pack-store"
 import { CardSystemInitializer } from "@/components/card-system-initializer"
-import { RULE_SET_LABELS } from "@/lib/ruleset"
-import { getRuleSetModule } from "@/lib/rulesets/registry"
+import { scopeCardStoreToHomeRuleSet, useUnifiedCardStore } from "@/card/stores/unified-card-store"
+import { RULE_SET_LABELS, RULE_SET_METADATA } from "@/lib/rulesets/metadata"
 import { RULE_SET_IDS } from "@/lib/sheet-data"
 import { validateJSONCharacterData } from "@/lib/character-data-validator"
 import { defaultSheetData } from "@/lib/default-sheet-data"
@@ -137,7 +136,26 @@ function getOfficialImagePackProgressView(progress: OfficialImagePackImportProgr
 import { useCharacterManagement } from "@/hooks/use-character-management"
 import { useExportHandlers } from "@/hooks/use-export-handlers"
 import { useSheetAutoSave } from "@/hooks/use-sheet-auto-save"
-import PrintHelper from "./print-helper"
+
+const loadPrintHelper = () => import("./print-helper")
+const loadPrintPageRenderer = () => import("@/components/print/print-page-renderer")
+  .then(mod => ({ default: mod.PrintPageRenderer }))
+const PrintHelper = lazy(loadPrintHelper)
+const PrintPageRenderer = lazy(loadPrintPageRenderer)
+
+async function withPrintPages(handler: () => Promise<void>) {
+  try {
+    await Promise.all([
+      preloadVisibleSheetPages(useSheetStore.getState().sheetData),
+      loadPrintHelper(),
+      loadPrintPageRenderer(),
+    ])
+    await handler()
+  } catch (error) {
+    console.error("[App] Failed to load print pages:", error)
+    showFadeNotification({ message: "无法加载打印页面，请重试。", type: "error" })
+  }
+}
 
 const CharacterCreationGuide = dynamic(
   () =>
@@ -384,7 +402,7 @@ export default function Home() {
   const announcements = useMemo(() => getAnnouncements(), [])
   const latestAnnouncementId = useMemo(() => getLatestAnnouncementId(), [])
   const hasOfficialImagePack = !!officialImagePackMetadata?.available
-  const ruleSet = getRuleSetModule(activeRuleSetId)
+  const ruleSet = RULE_SET_METADATA[activeRuleSetId]
   const nextRuleSetId = RULE_SET_IDS.find(id => id !== ruleSet.id) || ruleSet.id
   const hasCardImages = !ruleSet.capabilities.officialImagePack || hasOfficialImagePack
   const officialImagePackProgressView = officialImagePackImportProgress
@@ -410,6 +428,13 @@ export default function Home() {
     handleQuickExportHTML,
     handleQuickExportJSON,
   } = useExportHandlers({ setIsPrintingAll })
+
+  useLayoutEffect(() => {
+    if (!isClient || isLoading) return
+    const releaseScope = scopeCardStoreToHomeRuleSet(navigationData.ruleSetId)
+    void useUnifiedCardStore.getState().initializeSystem()
+    return releaseScope
+  }, [isClient, isLoading, navigationData.ruleSetId])
 
   // 客户端挂载检测
   // Client-only initialization
@@ -908,7 +933,7 @@ export default function Home() {
       console.log('[App] 用户选择跳过图片加载等待，页面将立即显示')
     }
 
-    return (
+    const preview = (
       <PrintProvider containerRef={printContainerRef}>
         <PrintReadyChecker onSkipWaiting={handleSkipWaiting}>
           <ExportPreviewShell ruleSetId={activeRuleSetId}>
@@ -966,6 +991,12 @@ export default function Home() {
           </ExportPreviewShell>
         </PrintReadyChecker>
       </PrintProvider>
+    )
+
+    return (
+      <Suspense fallback={<div role="status">正在准备打印预览...</div>}>
+        {preview}
+      </Suspense>
     )
   }
 
@@ -1193,14 +1224,14 @@ export default function Home() {
         onToggleCardDrawer={() => setIsCardDrawerOpen(!isCardDrawerOpen)}
         onToggleGuide={toggleGuide}
         onToggleNotebook={toggleNotebook}
-        onPrintAll={handlePrintAll}
+        onPrintAll={() => withPrintPages(handlePrintAll)}
         onOpenCharacterCodeExport={() => setCharacterCodeExportModalOpen(true)}
         onOpenSealDiceExport={() => setSealDiceExportModalOpen(true)}
         onOpenZootExport={() => setZootExportModalOpen(true)}
         onOpenDholExport={() => setDholExportModalOpen(true)}
-        onQuickExportJSON={handleQuickExportJSON}
-        onQuickExportPDF={handleQuickExportPDF}
-        onQuickExportHTML={handleQuickExportHTML}
+        onQuickExportJSON={() => withPrintPages(handleQuickExportJSON)}
+        onQuickExportPDF={() => withPrintPages(handleQuickExportPDF)}
+        onQuickExportHTML={() => withPrintPages(handleQuickExportHTML)}
         onOpenCharacterManagement={() => setCharacterManagementModalOpen(true)}
         onQuickCreateArchive={handleQuickCreateArchive}
         onQuickImportFromJSON={handleQuickImportFromJSON}
