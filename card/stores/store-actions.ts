@@ -204,6 +204,30 @@ function createBatchPlaceholder(
 
 export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedCardActions => {
   let initializationPromise: Promise<{ initialized: boolean; migrationResult?: any }> | null = null;
+  const storedBatchSizes = new Map<string, number>();
+  let storageSizesLoaded = false;
+  let storedIndexSize = 0;
+  const byteSize = (value: string) => new TextEncoder().encode(value).length;
+  const loadStorageSizes = () => {
+    if (storageSizesLoaded || isServer) return;
+    storedBatchSizes.clear();
+    const index = localStorage.getItem(STORAGE_KEYS.INDEX);
+    storedIndexSize = index ? byteSize(index) : 0;
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(STORAGE_KEYS.BATCH_PREFIX)) {
+        const value = localStorage.getItem(key);
+        if (value) storedBatchSizes.set(key, byteSize(value));
+      }
+    }
+    storageSizesLoaded = true;
+  };
+  if (!isServer && typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (!event.key || event.key === STORAGE_KEYS.INDEX || event.key.startsWith(STORAGE_KEYS.BATCH_PREFIX)) {
+        storageSizesLoaded = false;
+      }
+    });
+  }
 
   return ({
   // Image service actions
@@ -243,7 +267,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
         // Initialize image service
         await get().initializeImageService();
 
-        // 统一同步到 localStorage（避免数据不一致）
+        // Persist metadata and custom changes; builtin payload comes from the bundle.
         get()._syncToLocalStorage();
 
         const computedStats = get()._computeStats();
@@ -252,6 +276,9 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
           loading: false,
           stats: computedStats
         });
+        if (typeof performance !== 'undefined' && !performance.getEntriesByName('card-store-ready', 'mark').length) {
+          performance.mark('card-store-ready');
+        }
 
         return { initialized: true, migrationResult };
       } catch (error) {
@@ -292,6 +319,8 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
         // Remove all identified keys
         keysToRemove.forEach(key => {
           localStorage.removeItem(key);
+          storedBatchSizes.delete(key);
+          if (key === STORAGE_KEYS.INDEX) storedIndexSize = 0;
           console.log(`[UnifiedCardStore] Removed ${key} from localStorage during system reset`);
         });
 
@@ -659,6 +688,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
     if (typeof window !== 'undefined' && !isServer) {
       try {
         localStorage.removeItem(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
+        storedBatchSizes.delete(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
         console.log(`[UnifiedCardStore] Removed batch ${batchId} from localStorage`);
       } catch (error) {
         console.error(`[UnifiedCardStore] Failed to remove batch ${batchId} from localStorage:`, error);
@@ -697,6 +727,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
 
         try {
           localStorage.removeItem(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
+          storedBatchSizes.delete(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
           console.log(`[UnifiedCardStore] Removed custom batch ${batchId} from localStorage`);
         } catch (error) {
           console.error(`[UnifiedCardStore] Failed to remove batch ${batchId} from localStorage:`, error);
@@ -816,29 +847,11 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
       };
     }
 
-    // Calculate storage usage from localStorage
-    let totalSize = 0;
-    let indexSize = 0;
-    let batchesSize = 0;
-
     try {
-      const indexStr = localStorage.getItem(STORAGE_KEYS.INDEX);
-      if (indexStr) {
-        indexSize = new Blob([indexStr]).size;
-        totalSize += indexSize;
-      }
-
-      // Calculate batches size
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith(STORAGE_KEYS.BATCH_PREFIX)) {
-          const batchStr = localStorage.getItem(key);
-          if (batchStr) {
-            const batchSize = new Blob([batchStr]).size;
-            batchesSize += batchSize;
-            totalSize += batchSize;
-          }
-        }
-      }
+      loadStorageSizes();
+      const indexSize = storedIndexSize;
+      const batchesSize = [...storedBatchSizes.values()].reduce((sum, size) => sum + size, 0);
+      const totalSize = indexSize + batchesSize;
 
       const maxSize = get().config.maxStorageSize;
       const availableSpace = Math.max(0, maxSize - totalSize);
@@ -972,6 +985,7 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
               
               // Remove orphaned batch
               localStorage.removeItem(key);
+              storedBatchSizes.delete(key);
               removedKeys.push(key);
               console.log(`[UnifiedCardStore] Cleaned up orphaned batch: ${batchId}`);
             } catch (error) {
@@ -1558,11 +1572,34 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
     const state = get();
 
     try {
-      // Save index
-      localStorage.setItem(STORAGE_KEYS.INDEX, JSON.stringify(state.index));
+      loadStorageSizes();
+      const existingIndex = localStorage.getItem(STORAGE_KEYS.INDEX);
+      let nextIndex = state.index;
+      if (existingIndex) {
+        try {
+          const previous = JSON.parse(existingIndex) as CustomCardIndex;
+          const withoutTimestamp = (index: CustomCardIndex) => JSON.stringify({
+            batches: index.batches, totalCards: index.totalCards, totalBatches: index.totalBatches
+          });
+          if (withoutTimestamp(previous) === withoutTimestamp(nextIndex)) nextIndex = previous;
+        } catch { /* Replace invalid index. */ }
+      }
+      const indexPayload = JSON.stringify(nextIndex);
+      if (existingIndex !== indexPayload) {
+        localStorage.setItem(STORAGE_KEYS.INDEX, indexPayload);
+        storedIndexSize = byteSize(indexPayload);
+      }
+
+      // Retire legacy builtin payloads: metadata, including disabled status, lives in the index.
+      const builtinKey = `${STORAGE_KEYS.BATCH_PREFIX}${BUILTIN_BATCH_ID}`;
+      if (storedBatchSizes.has(builtinKey) || localStorage.getItem(builtinKey) !== null) {
+        localStorage.removeItem(builtinKey);
+        storedBatchSizes.delete(builtinKey);
+      }
 
       // Save batches individually (maintain compatibility)
       for (const [batchId, batch] of state.batches) {
+        if (batchId === BUILTIN_BATCH_ID) continue;
         // 从全局状态中获取卡牌数据
         const batchCards = batch.cardIds.map(cardId => state.cards.get(cardId)).filter(card => card !== undefined);
 
@@ -1590,10 +1627,12 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
           variantTypes: batch.variantTypes
         };
 
-        localStorage.setItem(
-          `${STORAGE_KEYS.BATCH_PREFIX}${batchId}`,
-          JSON.stringify(batchData)
-        );
+        const key = `${STORAGE_KEYS.BATCH_PREFIX}${batchId}`;
+        const payload = JSON.stringify(batchData);
+        if (localStorage.getItem(key) !== payload) {
+          localStorage.setItem(key, payload);
+          storedBatchSizes.set(key, byteSize(payload));
+        }
       }
     } catch (error) {
       console.error('[UnifiedCardStore] Error syncing to localStorage:', error);
@@ -1938,12 +1977,14 @@ export const createStoreActions = (set: SetFunction, get: GetFunction): UnifiedC
       const cards: ExtendedStandardCard[] = [];
 
       // Import converters dynamically to avoid circular dependencies
-      const { professionCardConverter } = await import('../profession-card/convert');
-      const { ancestryCardConverter } = await import('../ancestry-card/convert');
-      const { communityCardConverter } = await import('../community-card/convert');
-      const { subclassCardConverter } = await import('../subclass-card/convert');
-      const { domainCardConverter } = await import('../domain-card/convert');
-      const { variantCardConverter } = await import('../variant-card/convert');
+      const [
+        { professionCardConverter }, { ancestryCardConverter }, { communityCardConverter },
+        { subclassCardConverter }, { domainCardConverter }, { variantCardConverter }
+      ] = await Promise.all([
+        import('../profession-card/convert'), import('../ancestry-card/convert'),
+        import('../community-card/convert'), import('../subclass-card/convert'),
+        import('../domain-card/convert'), import('../variant-card/convert')
+      ]);
 
       // Convert each card type
       if (importData.profession) {

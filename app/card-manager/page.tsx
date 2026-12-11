@@ -391,11 +391,23 @@ export default function CardManagerPage() {
       return
     }
 
-    const interval = setInterval(() => {
-      refreshData()
-    }, 5000)
-
-    return () => clearInterval(interval)
+    const unsubscribe = useUnifiedCardStore.subscribe(
+      (state, previous) => {
+        if (state.batches !== previous.batches || state.index !== previous.index || state.initialized !== previous.initialized) {
+          void refreshData()
+        }
+      }
+    )
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key.startsWith('daggerheart_custom_cards_')) {
+        void refreshData()
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('storage', onStorage)
+    }
   }, [autoRefresh, isClient])
 
   useEffect(() => {
@@ -899,7 +911,7 @@ export default function CardManagerPage() {
                       checked={autoRefresh}
                       onCheckedChange={(checked) => setAutoRefresh(checked === true)}
                     />
-                    每 5 秒自动刷新
+                    自动刷新
                   </label>
                 </div>
               </div>
