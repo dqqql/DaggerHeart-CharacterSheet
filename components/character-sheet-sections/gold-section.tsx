@@ -1,10 +1,12 @@
 "use client"
 
+import { memo } from "react"
+
 import { useSheetStore, useSheetGold } from "@/lib/sheet-store";
 
-export function GoldSection() {
+export const GoldSection = memo(function GoldSection() {
   const gold = useSheetGold()
-  const { updateGold } = useSheetStore()
+  const updateGold = useSheetStore(state => state.updateGold)
 
   const handleCheckboxChange = (index: number) => {
     updateGold(index)
@@ -80,4 +82,4 @@ export function GoldSection() {
       </div>
     </div>
   )
-}
+})

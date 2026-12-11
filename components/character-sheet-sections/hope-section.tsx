@@ -1,13 +1,17 @@
 "use client"
 
-import { useSheetStore } from "@/lib/sheet-store";
+import { memo } from "react"
+
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store";
 import { StandardCard } from "@/card/card-types";
 import ReactMarkdown from 'react-markdown';
 import { highlightTextChanges } from "@/lib/text-change-highlighter";
 import { getRuleSetModule } from "@/lib/rulesets/registry";
 
-export function HopeSection() {
-  const { sheetData: formData, updateHope, setSheetData } = useSheetStore();
+export const HopeSection = memo(function HopeSection() {
+  const formData = useSheetFields("ruleSetId", "hope", "hopeMax", "professionRef", "cards", "selectedModule")
+  const updateHope = useSheetStore(state => state.updateHope)
+  const setSheetData = useSheetStore(state => state.setSheetData)
   const ruleSet = getRuleSetModule(formData.ruleSetId)
 
   // 获取当前值和最大值
@@ -152,4 +156,4 @@ export function HopeSection() {
       </div>
     </div>
   );
-}
+})

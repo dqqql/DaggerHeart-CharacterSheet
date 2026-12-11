@@ -2,13 +2,11 @@ import { normalizeRuleSetId, type SheetData } from "@/lib/sheet-data"
 import { safeEvaluateExpression } from "@/lib/number-utils"
 import {
   aggregatePresetEquipmentEffects,
-  getAttributeEquipmentModifier,
   getProfessionBaseEvasion,
   inferArmorSelection,
   type DerivedStatBreakdown,
   type DerivedStatSourceLine,
 } from "@/lib/preset-equipment"
-import type { CharacterAttributeKey } from "@/types/preset-equipment"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 
 export interface DamageThresholdBreakdown {
@@ -87,11 +85,31 @@ const BARE_BONES_THRESHOLDS: Record<number, { minor: number; major: number }> = 
   4: { minor: 15, major: 38 },
 }
 
-type RuleSetDerivedStatsInput = Partial<
-  Pick<
-    SheetData,
-    "ruleSetId" | "subclassRef" | "branchUpgradeCount" | "level" | "selectedModule" | "cards"
-  >
+const RULESET_STAT_FIELDS = [
+  "subclassRef", "branchUpgradeCount", "level", "selectedModule", "cards",
+] as const satisfies readonly (keyof SheetData)[]
+
+export const EQUIPMENT_STAT_FIELDS = [
+  "ruleSetId", "armorName", "armorBaseScore", "armorThreshold", "armorSelection",
+  "primaryWeaponName", "primaryWeaponTrait", "primaryWeaponDamage", "primaryWeaponFeature", "primaryWeaponSelection",
+  "secondaryWeaponName", "secondaryWeaponTrait", "secondaryWeaponDamage", "secondaryWeaponFeature", "secondaryWeaponSelection",
+] as const satisfies readonly (keyof SheetData)[]
+
+export const COMBAT_STAT_FIELDS = [
+  ...EQUIPMENT_STAT_FIELDS,
+  ...RULESET_STAT_FIELDS,
+  "agility", "strength", "proficiency", "domainCardAutomation",
+  "evasionManualModifier", "armorValueManualModifier", "minorThresholdManualModifier", "majorThresholdManualModifier",
+] as const satisfies readonly (keyof SheetData)[]
+
+type RuleSetDerivedStatsInput = Partial<Pick<SheetData, "ruleSetId" | (typeof RULESET_STAT_FIELDS)[number]>>
+type CombatContextInput = Omit<Pick<SheetData, (typeof EQUIPMENT_STAT_FIELDS)[number]>, "ruleSetId">
+  & RuleSetDerivedStatsInput
+type EvasionInput = CombatContextInput & Pick<SheetData, "cards" | "evasion" | "evasionManualModifier" | "agility">
+type ArmorInput = CombatContextInput & Pick<SheetData, "cards" | "armorValue" | "armorValueManualModifier" | "strength">
+type ThresholdInput = CombatContextInput & Pick<SheetData,
+  "cards" | "level" | "proficiency" | "strength" | "minorThreshold" | "majorThreshold"
+  | "minorThresholdManualModifier" | "majorThresholdManualModifier" | "domainCardAutomation"
 >
 
 function getRuleSetDerivedStatSources(data: RuleSetDerivedStatsInput) {
@@ -102,83 +120,60 @@ function getRuleSetDerivedStatSources(data: RuleSetDerivedStatsInput) {
   } as SheetData)
 }
 
-type EvasionInput = Pick<
-  SheetData,
-  | "cards"
-  | "evasion"
-  | "evasionManualModifier"
-  | "agility"
-  | "armorName"
-  | "armorBaseScore"
-  | "armorThreshold"
-  | "armorSelection"
-  | "primaryWeaponName"
-  | "primaryWeaponTrait"
-  | "primaryWeaponDamage"
-  | "primaryWeaponFeature"
-  | "primaryWeaponSelection"
-  | "secondaryWeaponName"
-  | "secondaryWeaponTrait"
-  | "secondaryWeaponDamage"
-  | "secondaryWeaponFeature"
-  | "secondaryWeaponSelection"
-> & RuleSetDerivedStatsInput
+function createCombatContext(data: CombatContextInput) {
+  const cardIds = new Set<string>()
+  const domainCardIds = new Set<string>()
+  const domainCounts = new Map<string, number>()
+  for (const card of data.cards ?? []) {
+    if (!card?.id) continue
+    cardIds.add(card.id)
+    if (card.type === "domain" && card.name) {
+      domainCardIds.add(card.id)
+      domainCounts.set(card.class, (domainCounts.get(card.class) ?? 0) + 1)
+    }
+  }
 
-type ArmorInput = Pick<
-  SheetData,
-  | "armorBaseScore"
-  | "armorValue"
-  | "armorValueManualModifier"
-  | "cards"
-  | "strength"
-  | "armorName"
-  | "armorThreshold"
-  | "armorSelection"
-  | "primaryWeaponName"
-  | "primaryWeaponTrait"
-  | "primaryWeaponDamage"
-  | "primaryWeaponFeature"
-  | "primaryWeaponSelection"
-  | "secondaryWeaponName"
-  | "secondaryWeaponTrait"
-  | "secondaryWeaponDamage"
-  | "secondaryWeaponFeature"
-  | "secondaryWeaponSelection"
-> & RuleSetDerivedStatsInput
+  return {
+    equipment: aggregatePresetEquipmentEffects(data),
+    ruleSources: getRuleSetDerivedStatSources(data),
+    wearingPresetArmor: inferArmorSelection(data).mode === "preset",
+    cardIds,
+    domainCardIds,
+    domainCounts,
+  }
+}
 
-type ThresholdInput = Pick<
-  SheetData,
-  | "cards"
-  | "level"
-  | "proficiency"
-  | "armorName"
-  | "armorBaseScore"
-  | "armorThreshold"
-  | "armorSelection"
-  | "primaryWeaponName"
-  | "primaryWeaponTrait"
-  | "primaryWeaponDamage"
-  | "primaryWeaponFeature"
-  | "primaryWeaponSelection"
-  | "secondaryWeaponName"
-  | "secondaryWeaponTrait"
-  | "secondaryWeaponDamage"
-  | "secondaryWeaponFeature"
-  | "secondaryWeaponSelection"
-  | "strength"
-  | "minorThreshold"
-  | "majorThreshold"
-  | "minorThresholdManualModifier"
-  | "majorThresholdManualModifier"
-  | "domainCardAutomation"
-> & RuleSetDerivedStatsInput
+const CONTEXT_FIELDS = [...EQUIPMENT_STAT_FIELDS, ...RULESET_STAT_FIELDS] as const
+let cachedContext: { data: CombatContextInput; result: ReturnType<typeof createCombatContext> } | undefined
+
+function getCombatContext(data: CombatContextInput) {
+  const previous = cachedContext
+  if (previous && CONTEXT_FIELDS.every(key => Object.is(data[key], previous.data[key]))) {
+    return previous.result
+  }
+
+  const result = createCombatContext(data)
+  cachedContext = { data, result }
+  return result
+}
+
+export function calculateCombatBreakdowns(data: EvasionInput & ArmorInput & ThresholdInput) {
+  const context = getCombatContext(data)
+  let thresholds: DamageThresholdBreakdown | undefined
+  return {
+    evasion: calculateEvasionBreakdown(data, context),
+    armor: calculateArmorValueBreakdown(data, context),
+    get thresholds() {
+      return thresholds ??= calculateDamageThresholdBreakdown(data, context)
+    },
+  }
+}
 
 type HpMaxInput = Pick<SheetData, "cards" | "hpMax"> & RuleSetDerivedStatsInput
 type StressMaxInput = Pick<SheetData, "cards" | "stressMax"> & RuleSetDerivedStatsInput
 
-export function calculateEvasionBreakdown(data: EvasionInput): DerivedStatBreakdown {
-  const equipment = aggregatePresetEquipmentEffects(data)
-  const ruleSources = getRuleSetDerivedStatSources(data)
+export function calculateEvasionBreakdown(data: EvasionInput, context = getCombatContext(data)): DerivedStatBreakdown {
+  const { equipment, ruleSources, cardIds, domainCardIds } = context
   const professionBase = getProfessionBaseEvasion(data)
   const manualModifier = parseModifier(data.evasionManualModifier)
   const automatedSources: DerivedStatSourceLine[] = []
@@ -194,19 +189,19 @@ export function calculateEvasionBreakdown(data: EvasionInput): DerivedStatBreakd
     }
   }
 
-  if (hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.untouchable)) {
-    const agilityValue = getDisplayedAttributeValueNumber(data, "agility")
+  if (domainCardIds.has(DOMAIN_CARD_IDS.untouchable)) {
+    const agilityValue = getDisplayedAttributeValueNumber(data.agility, equipment.attributes.agility)
     const untouchableBonus = Math.ceil(agilityValue / 2)
     if (untouchableBonus !== 0) {
       automatedSources.push({ label: DOMAIN_CARD_LABELS.untouchable, value: untouchableBonus })
     }
   }
 
-  if (hasFocusedCard(data.cards, CHARACTER_CARD_IDS.simiahNimble)) {
+  if (cardIds.has(CHARACTER_CARD_IDS.simiahNimble)) {
     automatedSources.push({ label: CHARACTER_CARD_LABELS.simiahNimble, value: 1 })
   }
 
-  if (hasFocusedCard(data.cards, CHARACTER_CARD_IDS.nightwalkerMastery)) {
+  if (cardIds.has(CHARACTER_CARD_IDS.nightwalkerMastery)) {
     automatedSources.push({ label: CHARACTER_CARD_LABELS.nightwalkerMastery, value: 1 })
   }
 
@@ -232,13 +227,11 @@ export function calculateEvasionBreakdown(data: EvasionInput): DerivedStatBreakd
   }
 }
 
-export function calculateArmorValueBreakdown(data: ArmorInput): DerivedStatBreakdown {
-  const equipment = aggregatePresetEquipmentEffects(data)
-  const ruleSources = getRuleSetDerivedStatSources(data)
-  const wearingPresetArmor = isPresetArmorEquipped(data)
-  const bareBonesActive = hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.bareBones) && !wearingPresetArmor
+export function calculateArmorValueBreakdown(data: ArmorInput, context = getCombatContext(data)): DerivedStatBreakdown {
+  const { equipment, ruleSources, wearingPresetArmor, domainCardIds, domainCounts } = context
+  const bareBonesActive = domainCardIds.has(DOMAIN_CARD_IDS.bareBones) && !wearingPresetArmor
   const armorBase = bareBonesActive
-    ? 3 + getDisplayedAttributeValueNumber(data, "strength")
+    ? 3 + getDisplayedAttributeValueNumber(data.strength, equipment.attributes.strength)
     : hasNumericInput(data.armorBaseScore)
       ? safeEvaluateExpression(data.armorBaseScore || "0")
       : null
@@ -256,11 +249,11 @@ export function calculateArmorValueBreakdown(data: ArmorInput): DerivedStatBreak
     }
   }
 
-  if (wearingPresetArmor && hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.armorer)) {
+  if (wearingPresetArmor && domainCardIds.has(DOMAIN_CARD_IDS.armorer)) {
     automatedSources.push({ label: DOMAIN_CARD_LABELS.armorer, value: 1 })
   }
 
-  if (countFocusedDomainCardsByClass(data.cards, "勇气") >= 4 && hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.valorTouched)) {
+  if ((domainCounts.get("勇气") ?? 0) >= 4 && domainCardIds.has(DOMAIN_CARD_IDS.valorTouched)) {
     automatedSources.push({ label: DOMAIN_CARD_LABELS.valorTouched, value: 1 })
   }
 
@@ -286,8 +279,8 @@ export function calculateArmorValueBreakdown(data: ArmorInput): DerivedStatBreak
   }
 }
 
-export function calculateDamageThresholdBreakdown(data: ThresholdInput): DamageThresholdBreakdown {
-  const context = getDamageThresholdContext(data)
+export function calculateDamageThresholdBreakdown(data: ThresholdInput, combat = getCombatContext(data)): DamageThresholdBreakdown {
+  const context = getDamageThresholdContext(data, combat)
   const minorManualModifier = parseModifier(data.minorThresholdManualModifier)
   const majorManualModifier = parseModifier(data.majorThresholdManualModifier)
 
@@ -449,9 +442,9 @@ export function convertDisplayedDamageThresholdToManualModifier(
   return String(safeEvaluateExpression(displayedValue) - baseTotal)
 }
 
-function getDamageThresholdContext(data: ThresholdInput) {
-  const wearingPresetArmor = isPresetArmorEquipped(data)
-  const bareBonesActive = hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.bareBones) && !wearingPresetArmor
+function getDamageThresholdContext(data: ThresholdInput, combat: ReturnType<typeof createCombatContext>) {
+  const { wearingPresetArmor, cardIds, domainCardIds, domainCounts, ruleSources } = combat
+  const bareBonesActive = domainCardIds.has(DOMAIN_CARD_IDS.bareBones) && !wearingPresetArmor
   const minorBaseSources: DerivedStatSourceLine[] = []
   const majorBaseSources: DerivedStatSourceLine[] = []
   const minorBonusSources: DerivedStatSourceLine[] = []
@@ -495,7 +488,7 @@ function getDamageThresholdContext(data: ThresholdInput) {
     }
   }
 
-  if (wearingPresetArmor && hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.fortifiedArmor)) {
+  if (wearingPresetArmor && domainCardIds.has(DOMAIN_CARD_IDS.fortifiedArmor)) {
     minorBonusSources.push({ label: DOMAIN_CARD_LABELS.fortifiedArmor, value: 2 })
     majorBonusSources.push({ label: DOMAIN_CARD_LABELS.fortifiedArmor, value: 2 })
   }
@@ -505,22 +498,22 @@ function getDamageThresholdContext(data: ThresholdInput) {
     majorBonusSources.push({ label: DOMAIN_CARD_LABELS.vitality, value: 2 })
   }
 
-  if (hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.riseUp)) {
+  if (domainCardIds.has(DOMAIN_CARD_IDS.riseUp)) {
     const proficiencyBonus = getProficiencyCount(data.proficiency)
     if (proficiencyBonus !== 0) {
       majorBonusSources.push({ label: DOMAIN_CARD_LABELS.riseUp, value: proficiencyBonus })
     }
   }
 
-  if (countFocusedDomainCardsByClass(data.cards, "利刃") >= 4 && hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.bladeTouched)) {
+  if ((domainCounts.get("利刃") ?? 0) >= 4 && domainCardIds.has(DOMAIN_CARD_IDS.bladeTouched)) {
     majorBonusSources.push({ label: DOMAIN_CARD_LABELS.bladeTouched, value: 4 })
   }
 
-  if (countFocusedDomainCardsByClass(data.cards, "辉耀") >= 4 && hasFocusedDomainCard(data.cards, DOMAIN_CARD_IDS.splendorTouched)) {
+  if ((domainCounts.get("辉耀") ?? 0) >= 4 && domainCardIds.has(DOMAIN_CARD_IDS.splendorTouched)) {
     majorBonusSources.push({ label: DOMAIN_CARD_LABELS.splendorTouched, value: 3 })
   }
 
-  const ancestryThresholdBonus = hasFocusedCard(data.cards, CHARACTER_CARD_IDS.galapaShell)
+  const ancestryThresholdBonus = cardIds.has(CHARACTER_CARD_IDS.galapaShell)
     ? getProficiencyCount(data.proficiency)
     : 0
   if (ancestryThresholdBonus !== 0) {
@@ -528,26 +521,25 @@ function getDamageThresholdContext(data: ThresholdInput) {
     majorBonusSources.push({ label: CHARACTER_CARD_LABELS.galapaShell, value: ancestryThresholdBonus })
   }
 
-  if (hasFocusedCard(data.cards, CHARACTER_CARD_IDS.stalwartFoundation)) {
+  if (cardIds.has(CHARACTER_CARD_IDS.stalwartFoundation)) {
     minorBonusSources.push({ label: CHARACTER_CARD_LABELS.stalwartFoundation, value: 1 })
     majorBonusSources.push({ label: CHARACTER_CARD_LABELS.stalwartFoundation, value: 1 })
   }
 
-  if (hasFocusedCard(data.cards, CHARACTER_CARD_IDS.stalwartSpecialization)) {
+  if (cardIds.has(CHARACTER_CARD_IDS.stalwartSpecialization)) {
     minorBonusSources.push({ label: CHARACTER_CARD_LABELS.stalwartSpecialization, value: 2 })
     majorBonusSources.push({ label: CHARACTER_CARD_LABELS.stalwartSpecialization, value: 2 })
   }
 
-  if (hasFocusedCard(data.cards, CHARACTER_CARD_IDS.stalwartMastery)) {
+  if (cardIds.has(CHARACTER_CARD_IDS.stalwartMastery)) {
     minorBonusSources.push({ label: CHARACTER_CARD_LABELS.stalwartMastery, value: 3 })
     majorBonusSources.push({ label: CHARACTER_CARD_LABELS.stalwartMastery, value: 3 })
   }
 
-  if (hasFocusedCard(data.cards, CHARACTER_CARD_IDS.wingedSentinelMastery)) {
+  if (cardIds.has(CHARACTER_CARD_IDS.wingedSentinelMastery)) {
     majorBonusSources.push({ label: CHARACTER_CARD_LABELS.wingedSentinelMastery, value: 4 })
   }
 
-  const ruleSources = getRuleSetDerivedStatSources(data)
   minorBonusSources.push(...ruleSources.minorThreshold)
   majorBonusSources.push(...ruleSources.majorThreshold)
 
@@ -561,33 +553,7 @@ function getDamageThresholdContext(data: ThresholdInput) {
   }
 }
 
-function getDisplayedAttributeValueNumber(
-  data: Pick<
-    SheetData,
-    | "agility"
-    | "strength"
-    | "finesse"
-    | "instinct"
-    | "presence"
-    | "knowledge"
-    | "armorName"
-    | "armorBaseScore"
-    | "armorThreshold"
-    | "armorSelection"
-    | "primaryWeaponName"
-    | "primaryWeaponTrait"
-    | "primaryWeaponDamage"
-    | "primaryWeaponFeature"
-    | "primaryWeaponSelection"
-    | "secondaryWeaponName"
-    | "secondaryWeaponTrait"
-    | "secondaryWeaponDamage"
-    | "secondaryWeaponFeature"
-    | "secondaryWeaponSelection"
-  >,
-  attribute: CharacterAttributeKey,
-): number {
-  const attributeValue = data[attribute]
+function getDisplayedAttributeValueNumber(attributeValue: SheetData["agility"], modifier: number): number {
   const storedBase =
     typeof attributeValue === "object" &&
     attributeValue !== null &&
@@ -596,25 +562,7 @@ function getDisplayedAttributeValueNumber(
       ? safeEvaluateExpression(attributeValue.value || "0")
       : 0
 
-  return storedBase + getAttributeEquipmentModifier(data, attribute)
-}
-
-function isPresetArmorEquipped(
-  data: Pick<SheetData, "armorName" | "armorBaseScore" | "armorThreshold" | "armorSelection">,
-): boolean {
-  return inferArmorSelection(data).mode === "preset"
-}
-
-function getFocusedDomainCards(cards?: SheetData["cards"]): Array<NonNullable<SheetData["cards"]>[number]> {
-  return (cards || []).filter((card) => card?.type === "domain" && !!card.id && !!card.name)
-}
-
-function hasFocusedDomainCard(cards: SheetData["cards"] | undefined, id: string): boolean {
-  return getFocusedDomainCards(cards).some((card) => card.id === id)
-}
-
-function countFocusedDomainCardsByClass(cards: SheetData["cards"] | undefined, domainClass: string): number {
-  return getFocusedDomainCards(cards).filter((card) => card.class === domainClass).length
+  return storedBase + modifier
 }
 
 function getCharacterTier(level?: string): number {

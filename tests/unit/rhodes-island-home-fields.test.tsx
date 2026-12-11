@@ -8,17 +8,7 @@ import { rhodesIslandCards, rhodesIslandCatalog } from "@/data/rhodes-island"
 import { applyRhodesIslandAutomation } from "@/lib/rulesets/rhodes-island/automation"
 import { WeaponSection } from "@/components/character-sheet-sections/weapon-section"
 import { HopeSection } from "@/components/character-sheet-sections/hope-section"
-
-let sheetData: SheetData
-const setSheetData = vi.fn()
-
-vi.mock("@/lib/sheet-store", () => ({
-  useSheetStore: () => ({
-    sheetData,
-    setSheetData,
-    updateHope: vi.fn(),
-  }),
-}))
+import { useSheetStore } from "@/lib/sheet-store"
 
 function createXModuleSheet(): SheetData {
   const branch = rhodesIslandCatalog.branches[0]
@@ -41,8 +31,7 @@ function createXModuleSheet(): SheetData {
 
 describe("Rhodes Island home fields", () => {
   beforeEach(() => {
-    setSheetData.mockClear()
-    sheetData = createXModuleSheet()
+    useSheetStore.setState({ sheetData: createXModuleSheet() })
   })
 
   it("keeps the bound primary weapon prototype editable with the requested placeholder", () => {

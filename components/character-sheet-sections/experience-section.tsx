@@ -1,6 +1,8 @@
 "use client"
 
-import { useSheetStore } from "@/lib/sheet-store";
+import { memo } from "react"
+
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store";
 import { useAutoResizeFont } from "@/hooks/use-auto-resize-font"
 import type { StandardCard } from "@/card/card-types"
 import { getRhodesIslandRecommendedExperiences } from "@/lib/rulesets/rhodes-island/experience"
@@ -12,8 +14,11 @@ type RhodesIslandAncestryCard = StandardCard & {
   }
 }
 
-export function ExperienceSection() {
-  const { sheetData: formData, setSheetData, updateExperience, updateExperienceValues } = useSheetStore();
+export const ExperienceSection = memo(function ExperienceSection() {
+  const formData = useSheetFields("ruleSetId", "cards", "ancestry1Ref", "experience", "experienceValues", "ancestryExperience", "ancestryExperienceValues")
+  const setSheetData = useSheetStore(state => state.setSheetData)
+  const updateExperience = useSheetStore(state => state.updateExperience)
+  const updateExperienceValues = useSheetStore(state => state.updateExperienceValues)
   const ruleSet = getRuleSetModule(formData.ruleSetId)
   
   const { getElementProps } = useAutoResizeFont({
@@ -88,4 +93,4 @@ export function ExperienceSection() {
       </div>
     </div>
   )
-}
+})

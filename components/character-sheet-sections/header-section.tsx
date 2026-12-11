@@ -1,12 +1,14 @@
 "use client"
 
 import type React from "react"
-import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { memo, Fragment, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useAutoResizeFont } from "@/hooks/use-auto-resize-font"
 import { useCardPreview } from "@/hooks/use-card-preview"
 import { CardHoverPreview } from "@/components/ui/card-hover-preview"
-import { useSheetStore } from "@/lib/sheet-store"
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store"
+import { defaultSheetData } from "@/lib/default-sheet-data"
+import { useComposedInput } from "./use-composed-input"
 import { useTextModeStore } from "@/lib/text-mode-store"
 import { getDisplayedCharacterCards } from "@/lib/ancestry-utils"
 import {
@@ -34,7 +36,7 @@ interface HeaderSectionProps {
   professionAnimationReplayKey?: number;
 }
 
-export function HeaderSection({
+export const HeaderSection = memo(function HeaderSection({
   onOpenProfessionModal,
   onOpenAncestryModal,
   onOpenCommunityModal,
@@ -42,7 +44,9 @@ export function HeaderSection({
   onToggleMixedAncestry,
   professionAnimationReplayKey = 0,
 }: HeaderSectionProps) {
-  const { sheetData: formData, setSheetData, updateLevel } = useSheetStore()
+  const formData = useSheetFields("ruleSetId", "level", "name", "cards", "mixedAncestryEnabled", "professionRef", "subclassRef", "ancestry1Ref", "ancestry2Ref", "communityRef", "rhodesSecondaryDomain")
+  const setSheetData = useSheetStore(state => state.setSheetData)
+  const updateLevel = useSheetStore(state => state.updateLevel)
   const containerRef = useRef<HTMLDivElement>(null)
   const [editingField, setEditingField] = useState<string | null>(null)
   const [editingValue, setEditingValue] = useState("")
@@ -67,18 +71,11 @@ export function HeaderSection({
     }
   }, [formData.rhodesSecondaryDomain, professionDomain, setSheetData])
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    if (name === 'level') {
-      // 只允许空字符串或 1-10 的数字
-      if (value === '' || /^([1-9]|10)$/.test(value)) {
-        setSheetData((prev) => ({ ...prev, level: value }))
-      }
-      // 非法输入直接忽略
-    } else {
-      setSheetData((prev) => ({ ...prev, [name]: value }))
-    }
-  }
+  const nameInputId = useId()
+  const nameInput = useComposedInput(formData.name ?? "", name => setSheetData({ name }))
+  const levelInput = useComposedInput(formData.level ?? "", level => {
+    if (level === "" || /^([1-9]|10)$/.test(level)) setSheetData({ level })
+  })
 
   const handleLevelFocus = () => {
     // 记录编辑开始时的等级（空视为"1"）
@@ -86,6 +83,7 @@ export function HeaderSection({
   }
 
   const handleLevelKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter') {
       e.currentTarget.blur()  // 触发失焦
     }
@@ -94,7 +92,7 @@ export function HeaderSection({
   const handleLevelBlur = () => {
     // 编辑完成，获取起始和结束等级
     const startLevel = editingStartLevel || "1"
-    const endLevel = formData.level  // 保留原始值（可能是空）
+    const endLevel = useSheetStore.getState().sheetData.level  // 保留原始值（可能是空）
 
     // 用于比较的数值（空视为1级）
     const oldLevelNum = parseInt(startLevel)
@@ -138,11 +136,7 @@ export function HeaderSection({
   const saveEditingName = () => {
     if (editingField) {
       setSheetData((prev) => ({
-        ...prev,
-        [editingField]: {
-          ...(prev as any)[editingField],
-          name: editingValue
-        }
+        [editingField]: { ...(prev as any)[editingField], name: editingValue },
       }))
       setEditingField(null)
       setEditingValue("")
@@ -155,6 +149,7 @@ export function HeaderSection({
   }
 
   const handleEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter') {
       saveEditingName()
     } else if (e.key === 'Escape') {
@@ -167,7 +162,11 @@ export function HeaderSection({
     minFontSize: 10
   })
 
-  const displayCards = useMemo(() => getDisplayedCharacterCards(formData), [formData])
+  const { cards, mixedAncestryEnabled } = formData
+  const displayCards = useMemo(
+    () => getDisplayedCharacterCards({ ...defaultSheetData, cards, mixedAncestryEnabled }),
+    [cards, mixedAncestryEnabled],
+  )
   const ancestryCard1 = formData.cards?.[2]
   const ancestryDisplayName1 = formData.mixedAncestryEnabled
     ? formData.ancestry1Ref?.name
@@ -254,13 +253,13 @@ export function HeaderSection({
       <div className="flex flex-col items-center gap-1">
         <div className="flex gap-2">
           <div className="flex flex-col">
-            <label className="text-[9px] text-gray-300">名称</label>
+            <label htmlFor={nameInputId} className="text-[9px] text-gray-300">名称</label>
             <input
               type="text"
               name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-              {...getElementProps(formData.name, 'character-name')}
+              id={nameInputId}
+              {...nameInput}
+              {...getElementProps(nameInput.value, 'character-name')}
               className="bg-white text-gray-800 border border-gray-400 rounded p-1 focus:outline-none w-40 print-empty-hide"
             />
           </div>
@@ -511,9 +510,8 @@ export function HeaderSection({
             <input
               type="text"
               name="level"
-              value={formData.level}
+              {...levelInput}
               placeholder="1"
-              onChange={handleInputChange}
               onFocus={handleLevelFocus}
               onBlur={handleLevelBlur}
               onKeyDown={handleLevelKeyDown}
@@ -558,4 +556,4 @@ export function HeaderSection({
       )}
     </div>
   )
-}
+});

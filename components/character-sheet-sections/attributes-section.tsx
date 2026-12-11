@@ -1,9 +1,10 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { memo, useMemo, useRef, useState } from "react"
 import type { SheetData, AttributeValue } from "@/lib/sheet-data"
+import { EQUIPMENT_STAT_FIELDS } from "@/lib/domain-card-derived-stats"
 import { getDisplayedAttributeValue } from "@/lib/preset-equipment"
-import { useSheetStore } from "@/lib/sheet-store"
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store"
 
 type AttributeKey = keyof Pick<SheetData, "agility" | "strength" | "finesse" | "instinct" | "presence" | "knowledge">
 
@@ -41,8 +42,12 @@ function canCommitAttributeInput(value: string): boolean {
   return openingParens === closingParens
 }
 
-export function AttributesSection() {
-  const { sheetData: formData, updateAttribute, toggleAttributeChecked, setSheetData } = useSheetStore()
+export const AttributesSection = memo(function AttributesSection() {
+  const formData = useSheetFields(...EQUIPMENT_STAT_FIELDS, "agility", "strength", "finesse", "instinct", "presence", "knowledge")
+  const updateAttribute = useSheetStore(state => state.updateAttribute)
+  const toggleAttributeChecked = useSheetStore(state => state.toggleAttributeChecked)
+  const setSheetData = useSheetStore(state => state.setSheetData)
+  const composingAttribute = useRef<AttributeKey | null>(null)
   const [draftValues, setDraftValues] = useState<Partial<Record<AttributeKey, string>>>({})
 
   const handleAttributeValueChange = (attribute: keyof SheetData, value: string) => {
@@ -85,7 +90,7 @@ export function AttributesSection() {
   const handleAttributeInputChange = (attribute: AttributeKey, value: string) => {
     setDraftValues((prev) => ({ ...prev, [attribute]: value }))
 
-    if (canCommitAttributeInput(value)) {
+    if (composingAttribute.current !== attribute && canCommitAttributeInput(value)) {
       handleAttributeValueChange(attribute, value)
     }
   }
@@ -96,7 +101,7 @@ export function AttributesSection() {
       return
     }
 
-    if (canCommitAttributeInput(draftValue)) {
+    if (composingAttribute.current !== attribute && canCommitAttributeInput(draftValue)) {
       handleAttributeValueChange(attribute, draftValue)
     }
 
@@ -150,6 +155,11 @@ export function AttributesSection() {
                   type="text"
                   value={draftValues[attr.key] ?? displayedValues[attr.key]}
                   onChange={(e) => handleAttributeInputChange(attr.key, e.target.value)}
+                  onCompositionStart={() => { composingAttribute.current = attr.key }}
+                  onCompositionEnd={(e) => {
+                    composingAttribute.current = null
+                    handleAttributeInputChange(attr.key, e.currentTarget.value)
+                  }}
                   onBlur={() => handleAttributeInputBlur(attr.key)}
                   className="w-16 text-center bg-transparent border-b border-gray-400 focus:outline-none text-lg font-bold text-gray-800 print-empty-hide"
                 />
@@ -161,4 +171,4 @@ export function AttributesSection() {
       </div>
     </div>
   )
-}
+})

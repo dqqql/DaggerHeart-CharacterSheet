@@ -1,9 +1,9 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { memo, useState } from "react"
 import { useAutoResizeFont } from "@/hooks/use-auto-resize-font"
-import { useSheetStore } from "@/lib/sheet-store"
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store"
 import { ContentEditableField } from "@/components/ui/content-editable-field"
 import { showFadeNotification } from "@/components/ui/fade-notification"
 import { swapInventoryWeapon, type InventoryWeaponIndex } from "@/lib/inventory-weapon-swap"
@@ -13,11 +13,19 @@ interface InventoryWeaponSectionProps {
   onOpenWeaponModal: (fieldName: string, slotType: "primary" | "secondary" | "inventory") => void;
 }
 
-export function InventoryWeaponSection({
+export const InventoryWeaponSection = memo(function InventoryWeaponSection({
   index,
   onOpenWeaponModal,
 }: InventoryWeaponSectionProps) {
-  const { sheetData: formData, setSheetData } = useSheetStore()
+  const nameField = `inventoryWeapon${index}Name` as const
+  const traitField = `inventoryWeapon${index}Trait` as const
+  const damageField = `inventoryWeapon${index}Damage` as const
+  const featureField = `inventoryWeapon${index}Feature` as const
+  const primaryField = `inventoryWeapon${index}Primary` as const
+  const secondaryField = `inventoryWeapon${index}Secondary` as const
+
+  const formData = useSheetFields(nameField, traitField, damageField, featureField, primaryField, secondaryField)
+  const setSheetData = useSheetStore(state => state.setSheetData)
   const [isEditingName, setIsEditingName] = useState(false)
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -42,6 +50,7 @@ export function InventoryWeaponSection({
   }
 
   const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter') {
       handleNameSubmit()
     }
@@ -54,8 +63,8 @@ export function InventoryWeaponSection({
    * 1. 如果 checkbox 当前为 true（老存档遗留状态），点击后仅取消勾选
    * 2. 如果 checkbox 为 false（新存档或已取消的老存档），执行武器交换
    */
-  const handleWeaponSwap = (field: string, targetType: 'primary' | 'secondary') => {
-    const currentValue = (formData as any)[field]
+  const handleWeaponSwap = (field: typeof primaryField | typeof secondaryField, targetType: 'primary' | 'secondary') => {
+    const currentValue = formData[field]
 
     // 情况 1: 老存档遗留状态，用户点击取消勾选
     if (currentValue === true) {
@@ -82,13 +91,6 @@ export function InventoryWeaponSection({
     minFontSize: 10
   })
 
-  const nameField = `inventoryWeapon${index}Name`
-  const traitField = `inventoryWeapon${index}Trait`
-  const damageField = `inventoryWeapon${index}Damage`
-  const featureField = `inventoryWeapon${index}Feature`
-  const primaryField = `inventoryWeapon${index}Primary`
-  const secondaryField = `inventoryWeapon${index}Secondary`
-
   return (
     <div className="py-1 mb-1">
 
@@ -98,7 +100,7 @@ export function InventoryWeaponSection({
           {isEditingName ? (
             <input
               type="text"
-              value={(formData as any)[nameField] || ""}
+              value={formData[nameField] || ""}
               onChange={(e) => handleNameChange(e.target.value)}
               onKeyDown={handleNameKeyDown}
               onBlur={handleNameSubmit}
@@ -112,7 +114,7 @@ export function InventoryWeaponSection({
                 onClick={() => openWeaponModal(nameField, "inventory")}
                 className="flex-1 text-sm text-left px-2 py-0.5 hover:bg-gray-50 focus:outline-none"
               >
-                {(formData as any)[nameField] || <span className="print:hidden">选择武器</span>}
+                {formData[nameField] || <span className="print:hidden">选择武器</span>}
               </button>
               <div className="w-px bg-gray-300 hidden group-hover:block"></div>
               <button
@@ -133,7 +135,7 @@ export function InventoryWeaponSection({
           <input
             type="text"
             name={traitField}
-            value={(formData as any)[traitField]}
+            value={formData[traitField]}
             onChange={handleInputChange}
             className="w-full border-b border-gray-400 focus:outline-none print-empty-hide text-sm"
           />
@@ -143,7 +145,7 @@ export function InventoryWeaponSection({
           <input
             type="text"
             name={damageField}
-            value={(formData as any)[damageField]}
+            value={formData[damageField]}
             onChange={handleInputChange}
             className="w-full border-b border-gray-400 focus:outline-none print-empty-hide text-sm"
           />
@@ -153,7 +155,7 @@ export function InventoryWeaponSection({
       <div className="mt-1">
         <ContentEditableField
           name={featureField}
-          value={(formData as any)[featureField] || ""}
+          value={formData[featureField] || ""}
           onChange={handleInputChange}
           placeholder=""
           maxLines={2}
@@ -165,7 +167,7 @@ export function InventoryWeaponSection({
           <input
             type="checkbox"
             id={primaryField}
-            checked={!!(formData as any)[primaryField]} // Ensure value is boolean
+            checked={!!formData[primaryField]} // Ensure value is boolean
             onChange={() => handleWeaponSwap(primaryField, 'primary')}
             className="mr-1 h-3 w-3 cursor-pointer"
           />
@@ -177,7 +179,7 @@ export function InventoryWeaponSection({
           <input
             type="checkbox"
             id={secondaryField}
-            checked={!!(formData as any)[secondaryField]} // Ensure value is boolean
+            checked={!!formData[secondaryField]} // Ensure value is boolean
             onChange={() => handleWeaponSwap(secondaryField, 'secondary')}
             className="mr-1 h-3 w-3 cursor-pointer"
           />
@@ -188,4 +190,4 @@ export function InventoryWeaponSection({
       </div>
     </div>
   )
-}
+})

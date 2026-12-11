@@ -1,8 +1,6 @@
 "use client"
 
-import type React from "react"
-
-import { useState, useEffect, useRef } from "react"
+import { memo, useCallback, useState, useEffect, useRef } from "react"
 import { primaryWeapons, Weapon } from "@/data/list/primary-weapon"
 import { secondaryWeapons } from "@/data/list/secondary-weapon"
 import { hopeFearPrimaryWeapons, hopeFearSecondaryWeapons } from "@/data/list/hope-fear-equipment"
@@ -11,7 +9,16 @@ import {
   getStandardCardsByType,
 } from "@/card"
 import { useCardStore } from "@/card/stores/unified-card-store"
-import { useSheetStore, useSheetArmorBoxes, useSheetProficiency, useSafeSheetData } from "@/lib/sheet-store"
+import {
+  useSheetStore,
+  useSheetFields,
+  useSheetArmorBoxes,
+  useSheetProficiency,
+  useSheetEvasionBreakdown,
+  useSheetArmorBreakdown,
+} from "@/lib/sheet-store"
+import { useComposedInput } from "@/components/character-sheet-sections/use-composed-input"
+import { defaultSheetData } from "@/lib/default-sheet-data"
 import {
   buildSingleAncestrySelection,
   clearAncestrySelection,
@@ -48,21 +55,28 @@ import { createEmptyCard, type StandardCard } from "@/card/card-types";
 import { ImageUploadCrop } from "@/components/ui/image-upload-crop"
 import { StatSourcePopover } from "@/components/ui/stat-source-popover"
 import {
-  calculateArmorValueBreakdown,
-  calculateEvasionBreakdown,
   convertDisplayedArmorValueToManualModifier,
   convertDisplayedEvasionToManualModifier,
 } from "@/lib/domain-card-derived-stats"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 
-export default function CharacterSheet() {
-  const { sheetData: formData, setSheetData: setFormData, updateArmorBox, updateProficiency, selectArmor, handleProfessionChange: autofillProfessionData } = useSheetStore();
-  const armorBoxes = useSheetArmorBoxes();
-  const proficiency = useSheetProficiency();
-  const safeFormData = useSafeSheetData();
-  const evasionBreakdown = calculateEvasionBreakdown(safeFormData)
-  const armorValueBreakdown = calculateArmorValueBreakdown(safeFormData)
-  const ruleSet = getRuleSetModule(safeFormData.ruleSetId)
+export default memo(function CharacterSheet() {
+  const setFormData = useSheetStore(state => state.setSheetData)
+  const updateArmorBox = useSheetStore(state => state.updateArmorBox)
+  const updateProficiency = useSheetStore(state => state.updateProficiency)
+  const selectArmor = useSheetStore(state => state.selectArmor)
+  const autofillProfessionData = useSheetStore(state => state.handleProfessionChange)
+  const armorBoxes = useSheetArmorBoxes()
+  const proficiency = useSheetProficiency()
+  const formData = useSheetFields(
+    "ruleSetId", "cards", "characterImage", "evasion", "armorValue", "armorBaseScore",
+    "professionRef", "subclassRef", "ancestry1Ref", "ancestry2Ref", "communityRef",
+  )
+  const cards = formData.cards ?? defaultSheetData.cards
+  const mixedAncestryEnabled = useSheetStore(state => state.sheetData.mixedAncestryEnabled)
+  const evasionBreakdown = useSheetEvasionBreakdown()
+  const armorValueBreakdown = useSheetArmorBreakdown()
+  const ruleSet = getRuleSetModule(formData.ruleSetId)
 
   // 添加一个安全的表达式计算函数
   const safeEvaluateExpression = (expression: string): number => {
@@ -98,40 +112,37 @@ export default function CharacterSheet() {
   };
 
   // 使用全局卡牌Store
-  const store = useCardStore();
-  const cardsLoading = store.loading;
-  const ancestryCards = store.initialized ? getStandardCardsByType(CardType.Ancestry) : []
+  const cardsLoading = useCardStore(state => state.loading)
+  const cardsInitialized = useCardStore(state => state.initialized)
+  const initializeCards = useCardStore(state => state.initializeSystem)
+  const getCardById = useCardStore(state => state.getCardById)
 
-  // 在组件加载时确保系统已初始化
   useEffect(() => {
-    if (!store.initialized) {
-      store.initializeSystem();
-    }
-  }, [store.initialized, store.initializeSystem]);
+    if (!cardsInitialized) initializeCards()
+  }, [cardsInitialized, initializeCards])
 
   const [mixedAncestryNoticeOpen, setMixedAncestryNoticeOpen] = useState(false)
   const [hasShownMixedAncestryNotice, setHasShownMixedAncestryNotice] = useState(false)
   const [professionAnimationReplayKey, setProfessionAnimationReplayKey] = useState(0)
 
   const needsSyncRef = useRef(true)
-  const initialRenderRef = useRef(true)
   const selectionModalsRef = useRef<CharacterSheetSelectionModalsHandle>(null)
 
 
   // 同步特殊卡牌与角色选择 - 不直接修改状态，而是返回新的卡牌数组
   const getUpdatedSpecialCards = () => {
-    console.log(`getUpdatedSpecialCards: Called. Profession ID: ${safeFormData.professionRef?.id}`);
-    const newCards = [...safeFormData.cards];
+    console.log(`getUpdatedSpecialCards: Called. Profession ID: ${formData.professionRef?.id}`);
+    const newCards = [...cards];
 
     while (newCards.length < 5) {
       newCards.push(createEmptyCard("unknown"));
     }
 
     // 同步职业卡（位置0）
-    if (safeFormData.professionRef?.id) {
+    if (formData.professionRef?.id) {
       // 仅在ID不匹配时才更新
-      if (newCards[0]?.id !== safeFormData.professionRef.id) {
-        const professionCard = getProfessionById(safeFormData.professionRef.id);
+      if (newCards[0]?.id !== formData.professionRef.id) {
+        const professionCard = getProfessionById(formData.professionRef.id);
         newCards[0] = professionCard;
       }
     } else {
@@ -139,10 +150,10 @@ export default function CharacterSheet() {
     }
 
     // 同步子职业卡（位置1）
-    if (safeFormData.subclassRef?.id) {
+    if (formData.subclassRef?.id) {
       // 仅在ID不匹配时才更新
-      if (newCards[1]?.id !== safeFormData.subclassRef.id) {
-        const subclassCard = getSubclassById(safeFormData.subclassRef.id);
+      if (newCards[1]?.id !== formData.subclassRef.id) {
+        const subclassCard = getSubclassById(formData.subclassRef.id);
         newCards[1] = subclassCard;
       }
     } else {
@@ -150,10 +161,10 @@ export default function CharacterSheet() {
     }
 
     // 同步种族卡1（位置2）
-    if (safeFormData.ancestry1Ref?.id) {
+    if (formData.ancestry1Ref?.id) {
       // 仅在ID不匹配时才更新
-      if (newCards[2]?.id !== safeFormData.ancestry1Ref.id) {
-        const ancestry1Card = getAncestryById(safeFormData.ancestry1Ref.id);
+      if (newCards[2]?.id !== formData.ancestry1Ref.id) {
+        const ancestry1Card = getAncestryById(formData.ancestry1Ref.id);
         newCards[2] = ancestry1Card;
       }
     } else {
@@ -161,10 +172,10 @@ export default function CharacterSheet() {
     }
 
     // 同步种族卡2（位置3）
-    if (safeFormData.ancestry2Ref?.id) {
+    if (formData.ancestry2Ref?.id) {
       // 仅在ID不匹配时才更新
-      if (newCards[3]?.id !== safeFormData.ancestry2Ref.id) {
-        const ancestry2Card = getAncestryById(safeFormData.ancestry2Ref.id);
+      if (newCards[3]?.id !== formData.ancestry2Ref.id) {
+        const ancestry2Card = getAncestryById(formData.ancestry2Ref.id);
         newCards[3] = ancestry2Card;
       }
     } else {
@@ -172,10 +183,10 @@ export default function CharacterSheet() {
     }
 
     // 同步社群卡（位置4）
-    if (safeFormData.communityRef?.id) {
+    if (formData.communityRef?.id) {
       // 仅在ID不匹配时才更新
-      if (newCards[4]?.id !== safeFormData.communityRef.id) {
-        const communityCard = getCommunityById(safeFormData.communityRef.id);
+      if (newCards[4]?.id !== formData.communityRef.id) {
+        const communityCard = getCommunityById(formData.communityRef.id);
         newCards[4] = communityCard;
       }
     } else {
@@ -188,7 +199,7 @@ export default function CharacterSheet() {
   // 同步特殊卡牌 - 仅在需要时更新状态
   const syncSpecialCardsWithCharacterChoices = () => {
     try {
-      console.log(`syncSpecialCardsWithCharacterChoices: Called. Profession ID: ${safeFormData.professionRef?.id}`);
+      console.log(`syncSpecialCardsWithCharacterChoices: Called. Profession ID: ${formData.professionRef?.id}`);
       // 获取更新后的卡牌
       const updatedCards = getUpdatedSpecialCards()
 
@@ -198,10 +209,10 @@ export default function CharacterSheet() {
       // 只检查前5张特殊卡牌
       for (let i = 0; i < 5; i++) {
         if (
-          !safeFormData.cards[i] ||
+          !cards[i] ||
           !updatedCards[i] ||
-          safeFormData.cards[i].name !== updatedCards[i].name ||
-          safeFormData.cards[i].type !== updatedCards[i].type
+          cards[i].name !== updatedCards[i].name ||
+          cards[i].type !== updatedCards[i].type
         ) {
           needsUpdate = true
           break
@@ -227,7 +238,7 @@ export default function CharacterSheet() {
     if (cardsLoading) {
       return createEmptyCard();
     }
-    const card = store.getCardById(id);
+    const card = getCardById(id);
     return (card && card.type === CardType.Profession) ? card : createEmptyCard();
   }
 
@@ -236,7 +247,7 @@ export default function CharacterSheet() {
     if (cardsLoading) {
       return createEmptyCard();
     }
-    const card = store.getCardById(id);
+    const card = getCardById(id);
     return (card && card.type === CardType.Ancestry) ? card : createEmptyCard();
   }
 
@@ -245,7 +256,7 @@ export default function CharacterSheet() {
     if (cardsLoading) {
       return createEmptyCard();
     }
-    const card = store.getCardById(id);
+    const card = getCardById(id);
     return (card && card.type === CardType.Community) ? card : createEmptyCard();
   }
 
@@ -254,37 +265,22 @@ export default function CharacterSheet() {
     if (cardsLoading) {
       return createEmptyCard();
     }
-    const card = store.getCardById(id);
+    const card = getCardById(id);
     return (card && card.type === CardType.Subclass) ? card : createEmptyCard();
   }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-
-    setFormData((prev) => {
-      const updatedFormData = { ...prev, [name]: value };
-
-      if (name === "evasion") {
-        return {
-          ...updatedFormData,
-          evasionManualModifier: convertDisplayedEvasionToManualModifier(prev, value),
-        };
-      }
-
-      if (name === "armorValue") {
-        return {
-          ...updatedFormData,
-          armorValueManualModifier: convertDisplayedArmorValueToManualModifier(prev, value),
-        };
-      }
-
-      return updatedFormData;
-    });
-  }
-
-
-
-
+  const evasionInput = useComposedInput(formData.evasion ?? "", value => {
+    setFormData(prev => ({
+      evasion: value,
+      evasionManualModifier: convertDisplayedEvasionToManualModifier(prev, value),
+    }))
+  })
+  const armorInput = useComposedInput(formData.armorValue ?? "", value => {
+    setFormData(prev => ({
+      armorValue: value,
+      armorValueManualModifier: convertDisplayedArmorValueToManualModifier(prev, value),
+    }))
+  })
 
   const handleProfessionChange = (value: string) => {
     console.log(`handleProfessionChange called with ID: ${value}`);
@@ -309,7 +305,7 @@ export default function CharacterSheet() {
         console.warn('handleProfessionChange: Cards not loaded yet');
         return;
       }
-      const professionCard = store.getCardById(value);
+      const professionCard = getCardById(value);
       if (professionCard && professionCard.type === CardType.Profession) {
         // 构建完整的职业名称，包含卡牌选择信息
         let fullName = professionCard.name;
@@ -363,7 +359,7 @@ export default function CharacterSheet() {
         console.warn('handleAncestryChange: Cards not loaded yet');
         return;
       }
-      const ancestryCard = store.getCardById(value);
+      const ancestryCard = getCardById(value);
       if (ancestryCard && ancestryCard.type === CardType.Ancestry) {
         setFormData((prev) => {
           const updatedFormData = ruleSet.capabilities.ancestryExperience
@@ -385,7 +381,7 @@ export default function CharacterSheet() {
             }
             : {
               ...prev,
-              ...buildSingleAncestrySelection(ancestryCard, ancestryCards),
+              ...buildSingleAncestrySelection(ancestryCard, getStandardCardsByType(CardType.Ancestry)),
             };
           return updatedFormData;
         })
@@ -396,8 +392,8 @@ export default function CharacterSheet() {
     needsSyncRef.current = true
   }
 
-  const handleMixedAncestryToggle = (enabled: boolean) => {
-    if (enabled && !safeFormData.mixedAncestryEnabled && !hasShownMixedAncestryNotice) {
+  const handleMixedAncestryToggle = useCallback((enabled: boolean) => {
+    if (enabled && !useSheetStore.getState().sheetData.mixedAncestryEnabled && !hasShownMixedAncestryNotice) {
       setMixedAncestryNoticeOpen(true)
       return
     }
@@ -413,11 +409,11 @@ export default function CharacterSheet() {
       return {
         ...prev,
         mixedAncestryEnabled: false,
-        ...normalizeSingleAncestrySelection(prev, ancestryCards),
+        ...normalizeSingleAncestrySelection(prev, getStandardCardsByType(CardType.Ancestry)),
       }
     })
     needsSyncRef.current = true
-  }
+  }, [hasShownMixedAncestryNotice, setFormData])
 
   const confirmEnableMixedAncestry = () => {
     setHasShownMixedAncestryNotice(true)
@@ -445,7 +441,7 @@ export default function CharacterSheet() {
         console.warn('handleCommunityChange: Cards not loaded yet');
         return;
       }
-      const communityCard = store.getCardById(value);
+      const communityCard = getCardById(value);
       if (communityCard && communityCard.type === CardType.Community) {
         setFormData((prev) => {
           const updatedFormData = {
@@ -578,56 +574,47 @@ export default function CharacterSheet() {
     }
   }
 
-  const handleArmorChange = (value: string) => {
-    selectArmor(value);
-  }
-
   // 使用useEffect监听特殊字段的变化，并在需要时同步卡牌
   useEffect(() => {
     // 关键修复：如果卡牌数据仍在加载，则直接返回，不执行任何同步操作。
     // 这可以防止在卡牌数据加载完成之前尝试查找卡牌，从而避免了将卡牌替换为空白卡的问题。
-    if (cardsLoading) {
+    if (!cardsInitialized || cardsLoading) {
       return;
     }
 
     // 只有在首次渲染完成且卡牌加载完毕后，或者在角色选择（如职业）发生变化需要同步时，才执行同步。
-    if (initialRenderRef.current || needsSyncRef.current) {
-      syncSpecialCardsWithCharacterChoices();
-
-      // 同步后重置标记，避免不必要的重复执行。
-      if (initialRenderRef.current) {
-        initialRenderRef.current = false;
-      }
-      if (needsSyncRef.current) {
-        needsSyncRef.current = false;
-      }
+    if (needsSyncRef.current) {
+      syncSpecialCardsWithCharacterChoices()
+      needsSyncRef.current = false
     }
-  }, [formData, cardsLoading]); // 添加 cardsLoading 作为依赖项
+  }, [
+    cardsInitialized, cardsLoading, mixedAncestryEnabled,
+    formData.professionRef, formData.subclassRef, formData.ancestry1Ref, formData.ancestry2Ref, formData.communityRef,
+  ])
 
   // 模态框控制函数
-  const openWeaponModal = (fieldName: string, slotType: "primary" | "secondary" | "inventory") => {
+  const openWeaponModal = useCallback((fieldName: string, slotType: "primary" | "secondary" | "inventory") => {
     selectionModalsRef.current?.openWeapon(fieldName, slotType)
-  }
+  }, [])
 
-
-  const openArmorModal = () => {
+  const openArmorModal = useCallback(() => {
     selectionModalsRef.current?.openArmor()
-  }
+  }, [])
 
-  const openGenericModal = (
-    type: "profession" | "ancestry" | "community" | "subclass", // Add subclass type
-    field?: string,
-    levelFilter?: number,
-  ) => {
-    selectionModalsRef.current?.openGeneric({ type, field, levelFilter })
-  }
-
-  const openProfessionModal = () => openGenericModal("profession")
-  const openAncestryModalForCurrentMode = (field: string) =>
-    openGenericModal("ancestry", field, safeFormData.mixedAncestryEnabled ? (field === "ancestry1" ? 1 : 2) : undefined)
-  const openCommunityModal = () => openGenericModal("community")
-  const openSubclassModal = () => openGenericModal("subclass") // Ensure subclass type is supported
-
+  const openProfessionModal = useCallback(() => {
+    selectionModalsRef.current?.openGeneric({ type: "profession" })
+  }, [])
+  const openAncestryModalForCurrentMode = useCallback((field: string) => {
+    const { mixedAncestryEnabled } = useSheetStore.getState().sheetData
+    const levelFilter = mixedAncestryEnabled ? (field === "ancestry1" ? 1 : 2) : undefined
+    selectionModalsRef.current?.openGeneric({ type: "ancestry", field, levelFilter })
+  }, [])
+  const openCommunityModal = useCallback(() => {
+    selectionModalsRef.current?.openGeneric({ type: "community" })
+  }, [])
+  const openSubclassModal = useCallback(() => {
+    selectionModalsRef.current?.openGeneric({ type: "subclass" })
+  }, [])
 
   const handleSubclassChange = (value: string) => {
     console.log(`handleSubclassChange called with ID: ${value}`);
@@ -645,7 +632,7 @@ export default function CharacterSheet() {
         console.warn('handleSubclassChange: Cards not loaded yet');
         return;
       }
-      const subclassCard = store.getCardById(value);
+      const subclassCard = getCardById(value);
       if (subclassCard && (subclassCard.type === CardType.Subclass || subclassCard.type === CardType.Profession)) {
         setFormData((prev) => {
           const updatedFormData = {
@@ -692,9 +679,9 @@ export default function CharacterSheet() {
                   {/* Character Image Upload */}
                   <div className="flex flex-col items-center">
                     <ImageUploadCrop
-                      currentImage={safeFormData.characterImage}
+                      currentImage={formData.characterImage}
                       onImageChange={(imageBase64) =>
-                        setFormData((prev) => ({ ...prev, characterImage: imageBase64 }))
+                        setFormData({ characterImage: imageBase64 })
                       }
                       width="6rem"
                       height="6rem"
@@ -720,14 +707,13 @@ export default function CharacterSheet() {
                         <input
                           type="text"
                           name="evasion"
-                          value={safeFormData.evasion}
-                          onChange={handleInputChange}
-                          placeholder={safeFormData.cards[0]?.professionSpecial?.["起始闪避"]?.toString() || ""}
+                          {...evasionInput}
+                          placeholder={cards[0]?.professionSpecial?.["起始闪避"]?.toString() || ""}
                           className="w-16 text-center bg-transparent border-b border-gray-400 focus:outline-none text-xl font-bold text-gray-800 placeholder-gray-400 print-empty-hide pb-1"
                         />
-                        {safeFormData.cards[0]?.professionSpecial?.["起始闪避"] !== undefined ? (
+                        {cards[0]?.professionSpecial?.["起始闪避"] !== undefined ? (
                           <div className="text-[8px] text-gray-600">
-                            职业初始：{safeFormData.cards[0].professionSpecial["起始闪避"]}
+                            职业初始：{cards[0].professionSpecial["起始闪避"]}
                           </div>
                         ) : (
                           <div className="text-[8px] text-transparent">占位</div>
@@ -754,9 +740,8 @@ export default function CharacterSheet() {
                           <input
                             type="text"
                             name="armorValue"
-                            value={safeFormData.armorValue}
-                            onChange={handleInputChange}
-                            placeholder={safeFormData.armorBaseScore || ""}
+                            {...armorInput}
+                            placeholder={formData.armorBaseScore || ""}
                             className="w-16 text-center bg-transparent border-b border-gray-400 focus:outline-none text-xl font-bold text-gray-800 placeholder-gray-400 print-empty-hide pb-1"
                           />
                           <div className="text-[8px] text-transparent">占位</div>
@@ -769,7 +754,7 @@ export default function CharacterSheet() {
                         {/* Armor Boxes - 3 per row, 4 rows */}
                         <div className="grid grid-cols-3 gap-1">
                           {(() => {
-                            const calculatedArmorValue = safeEvaluateExpression(safeFormData.armorValue || "0");
+                            const calculatedArmorValue = safeEvaluateExpression(formData.armorValue || "0");
                             return Array(12)
                               .fill(0)
                               .map((_, i) => (
@@ -805,7 +790,7 @@ export default function CharacterSheet() {
                 {ruleSet.layout.professionFeaturePlacement === "left" && (
                   <div className="mt-auto">
                     <h3 className="text-xs font-bold text-center">职业特性</h3>
-                    <ProfessionDescriptionSection description={safeFormData.cards[0]?.description} />
+                    <ProfessionDescriptionSection description={cards[0]?.description} />
                   </div>
                 )}
               </div>
@@ -871,8 +856,8 @@ export default function CharacterSheet() {
                   <div>
                     <h3 className="text-xs font-bold text-center">职业特性</h3>
                     <ProfessionDescriptionSection
-                      description={safeFormData.cards[0]?.description}
-                      subclassDescription={safeFormData.cards[1]?.description}
+                      description={cards[0]?.description}
+                      subclassDescription={cards[1]?.description}
                       heightClassName="h-[230px]"
                       printHeightClassName="print:h-[230px]"
                     />
@@ -887,7 +872,7 @@ export default function CharacterSheet() {
         ref={selectionModalsRef}
         ruleSetId={ruleSet.id}
         onWeaponSelect={handleWeaponChange}
-        onArmorSelect={handleArmorChange}
+        onArmorSelect={selectArmor}
         onGenericSelect={(request, cardId, field) => {
             console.log(`GenericModal onSelect: Type: ${request.type}, ID: ${cardId}, Field: ${field}`);
             if (request.type === "profession") {
@@ -922,4 +907,4 @@ export default function CharacterSheet() {
       </Dialog>
     </>
   )
-}
+})
