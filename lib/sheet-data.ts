@@ -289,6 +289,7 @@ export interface SheetData {
   // 通用属性
   ruleSetId: RuleSetId
   name: string
+  martialStances?: import("@/character/martial-stances/state").MartialStancesState
   professionStory?: import("@/character/profession-setup/story").ProfessionStory
   characterImage?: string
   level: string
@@ -409,7 +410,8 @@ export interface SheetData {
     armorTemplate: boolean    // 护甲模板页
     adventureNotes: boolean   // 冒险笔记页
     relationshipQuestions: boolean // 罗德岛：关系与问题页
-    // 未来可添加更多页面
+    beastForms?: boolean
+    martialStances?: boolean
   }
 
   // ===== 护甲模板数据 =====

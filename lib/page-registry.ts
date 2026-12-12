@@ -16,7 +16,7 @@ export interface PageDefinition {
   // 显示条件
   visibility: 
     | { type: 'always' }
-    | { type: 'config'; configKey: 'rangerCompanion' | 'armorTemplate' | 'adventureNotes' | 'relationshipQuestions' }
+    | { type: 'config'; configKey: keyof NonNullable<SheetData['pageVisibility']> }
     | { type: 'data'; dataCheck: (data: SheetData) => boolean }
   
   // 打印顺序（数字越小越靠前）

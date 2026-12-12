@@ -117,7 +117,7 @@ export default function RootLayout({
             <div className="app-watermark fixed bottom-2 left-2 text-gray-500 text-xs opacity-75 pointer-events-none">
               本作品完全开源且免费
               <br />
-              作者：RidRisR，不冻港
+              作者：RidRisR，不冻港，炼金术士alchemizhou
               <br />
               翻译及校对：PolearmMaster, 末楔, 里予, 一得, RisRisR
               <br />

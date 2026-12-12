@@ -53,6 +53,10 @@ export function PrintProvider({
 /**
  * 获取打印就绪状态
  */
+export function usePrintPreview() {
+  return useContext(PrintContext) !== undefined
+}
+
 export function usePrintContext(): PrintContextType {
   const context = useContext(PrintContext)
   if (context === undefined) {

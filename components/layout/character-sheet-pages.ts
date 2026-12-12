@@ -94,6 +94,26 @@ export const CHARACTER_SHEET_PAGES = [
     showInTabs: true,
   },
   {
+    id: "beast-forms",
+    label: "野兽形态",
+    component: lazyPage(() => import("@/components/character-sheet-page-beast-forms")),
+    printClass: "page-beast-forms",
+    ruleSetIds: ["daggerheart"],
+    visibility: { type: "config", configKey: "beastForms" },
+    printOrder: 7,
+    showInTabs: true,
+  },
+  {
+    id: "martial-stances",
+    label: "武术架势",
+    component: lazyPage(() => import("@/components/character-sheet-page-martial-stances")),
+    printClass: "page-martial-stances",
+    ruleSetIds: ["daggerheart"],
+    visibility: { type: "config", configKey: "martialStances" },
+    printOrder: 8,
+    showInTabs: true,
+  },
+  {
     id: "focused-cards",
     label: "配置卡组",
     component: lazyPage(() => loadCardPrintPages().then(mod => ({ default: mod.CharacterSheetPageFour }))),
@@ -103,7 +123,7 @@ export const CHARACTER_SHEET_PAGES = [
       dataCheck: data =>
         !!data.cards?.slice(1).some(card => card && !isEmptyCard(card)),
     },
-    printOrder: 7,
+    printOrder: 9,
     showInTabs: false,
   },
   {
@@ -116,7 +136,7 @@ export const CHARACTER_SHEET_PAGES = [
       dataCheck: data =>
         !!data.inventory_cards?.some(card => card && !isEmptyCard(card)),
     },
-    printOrder: 8,
+    printOrder: 10,
     showInTabs: false,
   },
 ] satisfies readonly PageDefinition[]

@@ -31,7 +31,7 @@ export function DaggerheartStory({ sheet }: { sheet: SheetData }) {
       <div>
         <h3>角色头像</h3>
         <ImageUploadCrop currentImage={sheet.characterImage} width="45mm" height="45mm" className="dh-portrait"
-          placeholder={{ title: "角色头像", subtitle: "点击上传" }}
+          placeholder={{ title: "", subtitle: "点击上传" }}
           inputId="character-image-upload" onImageChange={characterImage => update({ characterImage })} />
       </div>
       <div className="dh-items">

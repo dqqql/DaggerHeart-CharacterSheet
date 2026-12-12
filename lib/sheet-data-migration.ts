@@ -151,6 +151,7 @@ function migratePageVisibilityFields(data: SheetData): SheetData {
   ) {
     const currentVisibility = data.pageVisibility as Record<string, boolean>
     migrated.pageVisibility = {
+      ...currentVisibility,
       rangerCompanion: currentVisibility.rangerCompanion ?? false,
       armorTemplate: currentVisibility.armorTemplate ?? false,
       adventureNotes: currentVisibility.adventureNotes ?? false,

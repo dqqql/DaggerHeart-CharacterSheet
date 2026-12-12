@@ -312,15 +312,17 @@ export const HeaderSection = memo(function HeaderSection({
           <div className="flex flex-col">
             <div className="flex items-center justify-between">
               <label className="text-[9px] text-gray-300">种族</label>
-              <label className={`${ruleSet.capabilities.mixedAncestry ? "flex" : "hidden"} items-center gap-1 text-[9px] text-gray-200 print:hidden`}>
-                <input
-                  type="checkbox"
-                  checked={!!formData.mixedAncestryEnabled}
-                  onChange={(e) => onToggleMixedAncestry(e.target.checked)}
-                  className="h-3 w-3 rounded border-gray-300 text-gray-800"
-                />
-                <span>混血</span>
-              </label>
+              {ruleSet.id !== "daggerheart" && (
+                <label className={`${ruleSet.capabilities.mixedAncestry ? "flex" : "hidden"} items-center gap-1 text-[9px] text-gray-200 print:hidden`}>
+                  <input
+                    type="checkbox"
+                    checked={!!formData.mixedAncestryEnabled}
+                    onChange={(e) => onToggleMixedAncestry(e.target.checked)}
+                    className="h-3 w-3 rounded border-gray-300 text-gray-800"
+                  />
+                  <span>混血</span>
+                </label>
+              )}
             </div>
             <div className="flex gap-1">
               {editingField === 'ancestry1Ref' ? (
@@ -504,6 +506,17 @@ export const HeaderSection = memo(function HeaderSection({
           )}
         </div>
       </div>
+      {ruleSet.id === "daggerheart" && (
+        <div className="dh-mixed print:hidden">
+          <span>混血</span>
+          <button type="button" role="switch" aria-checked={!!formData.mixedAncestryEnabled}
+            aria-label={formData.mixedAncestryEnabled ? "混血：开启" : "混血：关闭"}
+            onClick={() => onToggleMixedAncestry(!formData.mixedAncestryEnabled)}>
+            <span aria-hidden="true" />
+            {formData.mixedAncestryEnabled ? "开启" : "关闭"}
+          </button>
+        </div>
+      )}
       <div className="flex flex-col items-center">
         <div className="w-16 h-16 bg-white text-gray-800 rounded-md border-4 border-gray-600 flex items-center justify-center">
           <div className="text-center">

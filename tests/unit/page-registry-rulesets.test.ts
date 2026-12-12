@@ -35,6 +35,8 @@ function sheetDataFor(ruleSetId: RuleSetId): SheetData {
       armorTemplate: true,
       adventureNotes: true,
       relationshipQuestions: true,
+      beastForms: true,
+      martialStances: true,
     },
   }
 }
@@ -63,7 +65,7 @@ describe("page registry ruleset policies", () => {
     )
   })
 
-  it.each(["page3", "page4", "adventure-notes"])(
+  it.each(["page3", "page4", "adventure-notes", "beast-forms", "martial-stances"])(
     "shows %s only for Daggerheart",
     pageId => {
       expect(getTabPages(sheetDataFor("daggerheart")).map(page => page.id)).toContain(pageId)

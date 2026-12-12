@@ -98,6 +98,9 @@ export const HitPointsSection = memo(function HitPointsSection() {
 
     const handleClick = (index: number) => {
       const newFieldData = [...fieldArray]
+      if (resourceInputs.ruleSetId === "daggerheart") {
+        while (newFieldData.length < total) newFieldData.push(false)
+      }
       const lastCheckedIndex = fieldArray.lastIndexOf(true)
 
       if (lastCheckedIndex === index) {
@@ -111,6 +114,16 @@ export const HitPointsSection = memo(function HitPointsSection() {
       }
 
       setSheetData({ [field]: newFieldData })
+    }
+
+    if (resourceInputs.ruleSetId === "daggerheart") {
+      return <div className="dh-marks" style={{ gridTemplateColumns: `repeat(${total}, 1fr)` }}>
+        {Array.from({ length: total }, (_, i) => (
+          <button type="button" key={i} role="checkbox" aria-checked={!!fieldArray[i]}
+            aria-label={`${field === "hp" ? "生命" : "压力"}第 ${i + 1} 格`}
+            disabled={i >= effectiveMax} onClick={() => handleClick(i)} />
+        ))}
+      </div>
     }
 
     return (
@@ -184,100 +197,125 @@ export const HitPointsSection = memo(function HitPointsSection() {
         </div>
       </div>
 
-      <div className="mt-1 space-y-1">
-        <div className="flex items-center justify-between group">
-          <span className="font-bold mr-2 text-xs">
-            <span className="inline-flex items-center gap-1">
-              生命点
+      {resourceInputs.ruleSetId === "daggerheart" ? (["hp", "stress"] as const).map(field => {
+        const hp = field === "hp"
+        const name = hp ? "生命" : "压力"
+        const breakdown = hp ? hpMaxBreakdown : stressMaxBreakdown
+        const min = hp ? minDisplayedHpMax : minDisplayedStressMax
+        const max = breakdown.total
+        return <div key={field} className="dh-resource">
+          <div className="dh-resource-heading">
+            <b>{name}</b>
+            <StatSourcePopover title={name + "上限"} value={breakdown.display} sources={breakdown.sources} />
+            <span>已标记 {formData[field]?.filter(Boolean).length ?? 0} / {max}</span>
+            <div className="dh-limit print:hidden">
+              上限
+              <button type="button" aria-label={"减少" + name + "上限"} disabled={max <= min}
+                onClick={() => handleDecreaseMax(field)}>−</button>
+              <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={name + "上限"}
+                {...(hp ? hpMaxInput : stressMaxInput)} onFocus={event => event.target.select()} />
+              <button type="button" aria-label={"增加" + name + "上限"} disabled={max >= 18}
+                onClick={() => handleIncreaseMax(field)}>＋</button>
+            </div>
+          </div>
+          {renderBoxes(field, Math.min(18, Math.max(12, max)))}
+        </div>
+      }) : (
+        <div className="mt-1 space-y-1">
+          <div className="flex items-center justify-between group">
+            <span className="font-bold mr-2 text-xs">
+              <span className="inline-flex items-center gap-1">
+                生命点
+                <StatSourcePopover
+                  title="生命上限"
+                  value={hpMaxBreakdown.display}
+                  sources={hpMaxBreakdown.sources}
+                />
+              </span>
+              {resourceInputs.cards?.[0]?.professionSpecial?.["起始生命"] && (
+                <span className="text-[10px] text-gray-600 ml-1">
+                  (职业初始: {resourceInputs.cards?.[0]?.professionSpecial?.["起始生命"] ?? "未知"})
+                </span>
+              )}
+            </span>
+            <div className="flex items-center">
+              <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 print:hidden">
+                <button
+                  onClick={() => handleDecreaseMax("hp")}
+                  disabled={displayedHpMax <= minDisplayedHpMax}
+                  className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
+                  title="减少生命点上限"
+                >
+                  -
+                </button>
+                <button
+                  onClick={() => handleIncreaseMax("hp")}
+                  disabled={displayedHpMax >= 18}
+                  className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
+                  title="增加生命点上限"
+                >
+                  +
+                </button>
+              </div>
+
+              <span className="text-[9px] mr-1 print:hidden">最大值</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                {...hpMaxInput}
+                onFocus={(e) => e.target.select()}
+                placeholder="6"
+                className="w-8 text-center border border-gray-400 rounded text-xs print:hidden"
+              />
+            </div>
+          </div>
+          {renderBoxes("hp", 18)}
+
+          <div className="flex items-center justify-between group">
+            <span className="inline-flex items-center gap-1 font-bold mr-2 text-xs">
+              压力点
               <StatSourcePopover
-                title="生命上限"
-                value={hpMaxBreakdown.display}
-                sources={hpMaxBreakdown.sources}
+                title="压力上限"
+                value={stressMaxBreakdown.display}
+                sources={stressMaxBreakdown.sources}
               />
             </span>
-            {resourceInputs.cards?.[0]?.professionSpecial?.["起始生命"] && (
-              <span className="text-[10px] text-gray-600 ml-1">
-                (职业初始: {resourceInputs.cards?.[0]?.professionSpecial?.["起始生命"] ?? "未知"})
-              </span>
-            )}
-          </span>
-          <div className="flex items-center">
-            <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 print:hidden">
-              <button
-                onClick={() => handleDecreaseMax("hp")}
-                disabled={displayedHpMax <= minDisplayedHpMax}
-                className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
-                title="减少生命点上限"
-              >
-                -
-              </button>
-              <button
-                onClick={() => handleIncreaseMax("hp")}
-                disabled={displayedHpMax >= 18}
-                className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
-                title="增加生命点上限"
-              >
-                +
-              </button>
+            <div className="flex items-center">
+              <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 print:hidden">
+                <button
+                  onClick={() => handleDecreaseMax("stress")}
+                  disabled={displayedStressMax <= minDisplayedStressMax}
+                  className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
+                  title="减少压力上限"
+                >
+                  -
+                </button>
+                <button
+                  onClick={() => handleIncreaseMax("stress")}
+                  disabled={displayedStressMax >= 18}
+                  className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
+                  title="增加压力上限"
+                >
+                  +
+                </button>
+              </div>
+
+              <span className="text-[9px] mr-1 print:hidden">最大值</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                {...stressMaxInput}
+                onFocus={(e) => e.target.select()}
+                placeholder="6"
+                className="w-8 text-center border border-gray-400 rounded text-xs print:hidden"
+              />
             </div>
-
-            <span className="text-[9px] mr-1 print:hidden">最大值</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              {...hpMaxInput}
-              onFocus={(e) => e.target.select()}
-              placeholder="6"
-              className="w-8 text-center border border-gray-400 rounded text-xs print:hidden"
-            />
           </div>
+          {renderBoxes("stress", 18)}
         </div>
-        {renderBoxes("hp", 18)}
-
-        <div className="flex items-center justify-between group">
-          <span className="inline-flex items-center gap-1 font-bold mr-2 text-xs">
-            压力点
-            <StatSourcePopover
-              title="压力上限"
-              value={stressMaxBreakdown.display}
-              sources={stressMaxBreakdown.sources}
-            />
-          </span>
-          <div className="flex items-center">
-            <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 print:hidden">
-              <button
-                onClick={() => handleDecreaseMax("stress")}
-                disabled={displayedStressMax <= minDisplayedStressMax}
-                className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
-                title="减少压力上限"
-              >
-                -
-              </button>
-              <button
-                onClick={() => handleIncreaseMax("stress")}
-                disabled={displayedStressMax >= 18}
-                className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed text-base sm:text-sm text-gray-400 sm:text-gray-800 transition-colors"
-                title="增加压力上限"
-              >
-                +
-              </button>
-            </div>
-
-            <span className="text-[9px] mr-1 print:hidden">最大值</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              {...stressMaxInput}
-              onFocus={(e) => e.target.select()}
-              placeholder="6"
-              className="w-8 text-center border border-gray-400 rounded text-xs print:hidden"
-            />
-          </div>
-        </div>
-        {renderBoxes("stress", 18)}
-      </div>
+      )}
     </div>
   )
 })

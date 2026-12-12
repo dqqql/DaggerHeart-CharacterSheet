@@ -9,14 +9,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import { useSheetStore } from "@/lib/sheet-store"
+import { useSheetFields, useSheetStore } from "@/lib/sheet-store"
 import { getOptionalPageConfigs } from "@/data/list/pages"
 import { getAllPages } from "@/lib/page-registry"
 
-type PageVisibilityKey = "rangerCompanion" | "armorTemplate" | "adventureNotes" | "relationshipQuestions"
+type PageVisibilityKey = keyof NonNullable<import("@/lib/sheet-data").SheetData["pageVisibility"]>
 
 export function PageVisibilityDropdown() {
-  const sheetData = useSheetStore(state => state.sheetData)
+  const sheetData = useSheetFields("pageVisibility", "ruleSetId")
   const setSheetData = useSheetStore(state => state.setSheetData)
   
   // 如果sheetData不存在，显示占位符按钮（不可交互）
@@ -66,6 +66,7 @@ export function PageVisibilityDropdown() {
         armorTemplate: sheetData.pageVisibility?.armorTemplate ?? false,
         adventureNotes: sheetData.pageVisibility?.adventureNotes ?? false,
         relationshipQuestions: sheetData.pageVisibility?.relationshipQuestions ?? false,
+        ...sheetData.pageVisibility,
         [pageId]: !currentValue,
       }
     })

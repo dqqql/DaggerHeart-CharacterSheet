@@ -3,11 +3,11 @@
  */
 
 export interface PageConfig {
-  id: 'page1' | 'page2' | 'page3' | 'adventure-notes' | 'page4'
+  id: 'page1' | 'page2' | 'page3' | 'adventure-notes' | 'page4' | 'beast-forms' | 'martial-stances'
   label: string
   description: string
   alwaysVisible: boolean
-  visibilityKey?: 'rangerCompanion' | 'armorTemplate' | 'adventureNotes' // 对应 pageVisibility 中的键
+  visibilityKey?: 'rangerCompanion' | 'armorTemplate' | 'adventureNotes' | 'beastForms' | 'martialStances' // 对应 pageVisibility 中的键
 }
 
 export const pageConfigs: PageConfig[] = [
@@ -43,13 +43,27 @@ export const pageConfigs: PageConfig[] = [
     description: '角色背景与冒险记录',
     alwaysVisible: false,
     visibilityKey: 'adventureNotes'
+  },
+  {
+    id: 'beast-forms',
+    label: '野兽形态',
+    description: '德鲁伊野兽形态参考表',
+    alwaysVisible: false,
+    visibilityKey: 'beastForms'
+  },
+  {
+    id: 'martial-stances',
+    label: '武术架势',
+    description: '武艺达人架势与专注记录表',
+    alwaysVisible: false,
+    visibilityKey: 'martialStances'
   }
 ]
 
 /**
  * 获取可见的页面配置
  */
-export function getVisiblePageConfigs(pageVisibility?: { rangerCompanion?: boolean; armorTemplate?: boolean; adventureNotes?: boolean }) {
+export function getVisiblePageConfigs(pageVisibility?: { rangerCompanion?: boolean; armorTemplate?: boolean; adventureNotes?: boolean; beastForms?: boolean; martialStances?: boolean }) {
   return pageConfigs.filter(config => {
     if (config.alwaysVisible) return true
     if (!config.visibilityKey) return false
