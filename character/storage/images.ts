@@ -39,7 +39,9 @@ export function hydrateImages(key: string, record: ImageFields) {
     if (!ref) continue
     const asset = cache.get(ref)
     if (asset?.archive !== key || asset.field !== field) {
-      throw new Error("Missing character image " + ref)
+      console.warn(`[CharacterImages] Missing image asset ${ref} for ${key}.${field}; loading character without image`)
+      if (!record[field]) record[field] = ""
+      continue
     }
     record[field] = asset.url
   }

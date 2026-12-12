@@ -60,4 +60,26 @@ describe("character image archives", () => {
     expect(await countImages()).toBe(0)
     expect(localStorage.getItem(key)).toBeNull()
   })
+
+  it("still loads the full character archive when an IndexedDB image asset is missing", async () => {
+    saveCharacterById("test", {
+      ...defaultSheetData,
+      name: "Preserved Hero",
+      characterBackground: "Existing story",
+      characterImage: portrait,
+    })
+    await flushImageWrites()
+
+    const db = new Dexie("dh-character-images")
+    await db.open()
+    try { await db.table("images").clear() }
+    finally { db.close() }
+
+    await prepareImages(CHARACTER_DATA_PREFIX)
+    const loaded = loadCharacterById("test")
+    expect(loaded).not.toBeNull()
+    expect(loaded?.name).toBe("Preserved Hero")
+    expect(loaded?.characterBackground).toBe("Existing story")
+    expect(loaded?.characterImage).toBe("")
+  })
 })
