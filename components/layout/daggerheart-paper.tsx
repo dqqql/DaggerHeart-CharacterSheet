@@ -1,15 +1,20 @@
 import type { CSSProperties, ReactNode } from "react"
 import type { StandardCard } from "@/card/card-types"
-import { PROFESSION_THEMES, resolveProfessionThemeId } from "@/character/appearance/theme"
+import { DOMAIN_COLORS, PROFESSION_THEMES, resolveProfessionThemeId } from "@/character/appearance/theme"
 import { getBasePath } from "@/lib/utils"
 import "./daggerheart-paper.css"
+
+export function DaggerheartTypeface() {
+  const url = getBasePath() + "/print-templates/form-ink.woff2"
+  return <style>{`@font-face{font-family:"Reference Ink";src:url("${url}") format("woff2");font-display:swap}`}</style>
+}
 
 export function sheetStyle(card?: StandardCard) {
   const id = resolveProfessionThemeId(card)
   return {
     width: "210mm",
     "--dh-ink": id ? PROFESSION_THEMES[id].ink : "#373744",
-    "--dh-accent": "#b09152",
+    "--dh-accent": id ? DOMAIN_COLORS[PROFESSION_THEMES[id].domains[0]] : "#916d35",
   } as CSSProperties
 }
 

@@ -611,7 +611,7 @@ export default function CharacterSheetPageTwo() {
           {ruleSet.id === "daggerheart" && (
             <button type="button" className="dh-upgrades print:hidden" aria-expanded={showUpgrades}
               onClick={() => setShowUpgrades(!showUpgrades)}>
-              {showUpgrades ? "收起升级选项" : "展开升级选项"}
+              <span>升级选项 · 等级 2–10</span><span aria-hidden="true">{showUpgrades ? "−" : "＋"}</span>
             </button>
           )}
           <div hidden={ruleSet.id === "daggerheart" && !showUpgrades} className="mt-3 grid grid-cols-3 gap-3 text-m">
@@ -657,6 +657,7 @@ export default function CharacterSheetPageTwo() {
               onOpenSubclassModal={handleOpenUpgradeSubclassModal}
             />
           </div>
+          {ruleSet.id === "daggerheart" && <footer className="dh-footer">Daggerheart © Darrington Press 2025</footer>}
         </div>
       </div>
 

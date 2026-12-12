@@ -1,5 +1,5 @@
 "use client"
-import { Panel, sheetStyle } from "./layout/daggerheart-paper"
+import { DaggerheartTypeface, Panel, sheetStyle } from "./layout/daggerheart-paper"
 
 import { memo, useCallback, useState, useEffect, useRef } from "react"
 import { primaryWeapons, Weapon } from "@/data/list/primary-weapon"
@@ -60,6 +60,23 @@ import {
   convertDisplayedEvasionToManualModifier,
 } from "@/lib/domain-card-derived-stats"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
+
+function DaggerheartReserve({ children }: { children: React.ReactNode }) {
+  const [expanded, setExpanded] = useState(false)
+  const hasEquipment = useSheetStore(({ sheetData: s }) => Boolean(
+    s.inventoryWeapon1Name || s.inventoryWeapon1Damage || s.inventoryWeapon1Trait ||
+    s.inventoryWeapon1Feature || s.inventoryWeapon1Primary || s.inventoryWeapon1Secondary ||
+    s.inventoryWeapon2Name || s.inventoryWeapon2Damage || s.inventoryWeapon2Trait ||
+    s.inventoryWeapon2Feature || s.inventoryWeapon2Primary || s.inventoryWeapon2Secondary
+  ))
+  return <Panel title="备用武器">
+    {!hasEquipment && <button type="button" className="dh-reserve-toggle print:hidden"
+      aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? "收起备用武器" : "展开备用武器"}
+    </button>}
+    <div className={!expanded && !hasEquipment ? "hidden print:block" : undefined}>{children}</div>
+  </Panel>
+}
 
 export default memo(function CharacterSheet() {
   const setFormData = useSheetStore(state => state.setSheetData)
@@ -782,6 +799,7 @@ export default memo(function CharacterSheet() {
           style={daggerheart ? sheetStyle(cards[0]) : { width: "210mm" }}
         >
           {/* Header Section */}
+          {daggerheart && <DaggerheartTypeface />}
           <HeaderSection
             onOpenProfessionModal={openProfessionModal}
             onOpenAncestryModal={openAncestryModalForCurrentMode}
@@ -809,12 +827,13 @@ export default memo(function CharacterSheet() {
                 </Panel>
                 <Panel title="装备护甲"><ArmorSection onOpenArmorModal={openArmorModal} /></Panel>
                 <Panel title="背包"><InventorySection /></Panel>
-                <Panel title="备用武器">
+                <DaggerheartReserve>
                   <InventoryWeaponSection index={1} onOpenWeaponModal={openWeaponModal} />
                   <InventoryWeaponSection index={2} onOpenWeaponModal={openWeaponModal} />
-                </Panel>
+                </DaggerheartReserve>
               </div>
             </div>
+            <footer className="dh-footer">Daggerheart © Darrington Press 2025</footer>
           </> : (
           <div className="mt-1 grid grid-cols-2 items-stretch gap-2 p-1">
               {/* Left column */}

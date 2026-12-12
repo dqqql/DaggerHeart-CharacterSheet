@@ -1,5 +1,7 @@
 "use client"
 
+import { getDomainCardLabel } from "@/card/display/domain-label"
+import { getBasePath } from "@/lib/utils"
 import type React from "react"
 import { useState, useRef, memo, useCallback } from "react"
 import { createPortal } from "react-dom"
@@ -76,6 +78,7 @@ interface CardProps {
   index: number;
   isSelected: boolean;
   isSpecial: boolean;
+  daggerheart: boolean;
   onCardClick: (index: number) => void;
   onCardRightClick?: (index: number, e: MouseEvent<HTMLDivElement>) => void;
   onCounterChange?: (index: number, counterId: string, delta: 1 | -1) => void;
@@ -149,6 +152,7 @@ function Card({
   index,
   isSelected,
   isSpecial,
+  daggerheart,
   onCardClick,
   onCardRightClick,
   onCounterChange,
@@ -168,6 +172,7 @@ function Card({
   const standardCard = card && typeof card === 'object' && 'type' in card && 'name' in card 
     ? card as StandardCard 
     : convertToStandardCard(card);
+  const ribbon = daggerheart && card?.name ? getDomainCardLabel(standardCard) : undefined
   const usesRhodesSubclassLayout = useRulesetCardLayout && standardCard?.type === "subclass"
 
   // Enhanced card type name display for variants
@@ -193,6 +198,7 @@ function Card({
 
   return (
     <div
+      data-dh-ribbon={ribbon ? "" : undefined}
       data-ri-card-slot={useRulesetCardLayout ? "" : undefined}
       className={`relative cursor-pointer transition-colors rounded-md p-1 h-16 group ${isSelected ? "border-3" : "border"
       } ${getBorderColor(isSpecial)} ${isSuppressed ? "border-dashed opacity-60" : ""}`}
@@ -207,6 +213,13 @@ function Card({
         onHover(null);
       }}
     >
+      {ribbon && (
+        <span className="dh-ribbon" aria-label={`${ribbon.name} 等级 ${ribbon.level ?? "—"}`}
+          style={{ backgroundColor: ribbon.color, color: ribbon.id === "bone" || ribbon.id === "splendor" ? "#292929" : "white" }}>
+          {ribbon.asset && <img src={getBasePath() + ribbon.asset} alt="" />}
+          <b>{ribbon.level ?? "—"}</b>
+        </span>
+      )}
       {/* 卡牌标题 */}
       {card?.name && (
         <div className="group flex items-center justify-between !text-sm font-medium">
@@ -241,7 +254,7 @@ function Card({
       )}
 
       {/* 分隔线 */}
-      <div className="h-px bg-gray-300 w-full my-0.5"></div>
+      {(!daggerheart || card?.name) && <div className="h-px bg-gray-300 w-full my-0.5"></div>}
 
       {/* 卡牌底部信息 */}
       {card?.name && (
@@ -249,7 +262,7 @@ function Card({
           ? "flex items-center gap-x-4 !text-xs text-gray-500"
           : "flex items-center justify-between !text-xs text-gray-500"}>
           <span className={usesRhodesSubclassLayout ? "shrink-0 truncate" : "max-w-[33%] truncate"}>
-            {standardCard?.cardSelectDisplay?.item1 || ""}
+            {ribbon?.name || standardCard?.cardSelectDisplay?.item1 || ""}
           </span>
           <span className={usesRhodesSubclassLayout ? "shrink-0 truncate" : "max-w-[33%] truncate"}>
             {standardCard?.cardSelectDisplay?.item2 || ""}
@@ -270,13 +283,13 @@ function Card({
       {isSpecial && (
         <div className="absolute -top-4 left-0 right-0 text-center">
           <span className="text-[10px] font-medium bg-yellow-100 px-1 py-0 rounded-t-sm border border-yellow-300 border-b-0">
-            {getSpecialSlotLabel(index, subclassLabel, standardCard)}
+            {daggerheart && index === 2 ? "种族一" : getSpecialSlotLabel(index, subclassLabel, standardCard)}
           </span>
         </div>
       )}
 
       {/* 卡牌类型标签 */}
-      {!isSpecial && card?.name && standardCard?.type && (
+      {!ribbon && !isSpecial && card?.name && standardCard?.type && (
         <div className="absolute -top-4 left-0 right-0 text-center">
           <span
             className={`text-[10px] font-medium px-1 py-0 rounded-t-sm border border-b-0 ${isVariantCard(standardCard)
@@ -352,6 +365,8 @@ export function CardDeckSection({
   // 卡组视图状态
   const [activeDeck, setActiveDeck] = useState<'focused' | 'inventory'>('focused');
 
+  const daggerheart = ruleSet.id === "daggerheart"
+  const [expanded, setExpanded] = useState(false)
   const [hoveredCard, setHoveredCard] = useState<number | null>(null)
 
   // 优化的hover处理函数，确保立即响应
@@ -395,6 +410,8 @@ export function CardDeckSection({
   const isSpecialSlot = (index: number, card?: StandardCard): boolean => {
     return activeDeck === 'focused' && (index < 5 || isRhodesDamageCard(card));
   }
+
+  const firstEmpty = daggerheart ? cards.findIndex((card, i) => !isSpecialSlot(i, card) && isEmptyCard(card)) : -1
 
   // 处理卡牌右键点击事件 - 使用 store 方法
   const handleCardRightClick = (index: number, e: React.MouseEvent) => {
@@ -568,7 +585,7 @@ export function CardDeckSection({
   }
 
   return (
-    <div className="mt-2">
+    <div className={daggerheart ? "dh-deck" : "mt-2"}>
       <div className="flex items-center justify-between mb-1">
         <div className="h-px bg-gray-800 flex-grow"></div>
         <h3 className="!text-sm font-bold text-center mx-2 print:mb-4">卡组</h3>
@@ -585,7 +602,7 @@ export function CardDeckSection({
               }`}
             onClick={() => setActiveDeck('focused')}
           >
-            配置卡组 ({getActualDeckCards('focused').filter(card => !isEmptyCard(card)).length}/20)
+            {daggerheart ? "聚焦" : "配置"}卡组 ({getActualDeckCards('focused').filter(card => !isEmptyCard(card)).length}/20)
           </button>
           <button
             className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${activeDeck === 'inventory'
@@ -594,13 +611,13 @@ export function CardDeckSection({
               }`}
             onClick={() => setActiveDeck('inventory')}
           >
-            宝库卡组 ({getActualDeckCards('inventory').filter(card => !isEmptyCard(card)).length}/20)
+            {daggerheart ? "库存" : "宝库"}卡组 ({getActualDeckCards('inventory').filter(card => !isEmptyCard(card)).length}/20)
           </button>
         </div>
 
         {/* 操作提示 */}
         <div className="!text-xs text-gray-500">
-          💡 左键选择卡牌，右键打开卡牌操作
+          💡 {daggerheart ? "左键进入卡牌选择，右键移动卡牌到其他卡组" : "左键选择卡牌，右键打开卡牌操作"}
         </div>
       </div>
 
@@ -616,8 +633,15 @@ export function CardDeckSection({
             }
 
             const isSpecial = isSpecialSlot(index, card);
+            if (daggerheart && !isSpecial && isEmptyCard(card)) {
+              if (!expanded && index !== firstEmpty) return null
+              return <button key={index} type="button" className="dh-add-card print:hidden"
+                onClick={() => handleCardClick(index)}>
+                <span aria-hidden="true">＋</span> 点击添加新领域卡
+              </button>
+            }
             const isSelected = false; // 移除选中状态，双卡组系统不需要此功能
-            const isSuppressed = activeDeck === 'focused'
+            const isSuppressed = !daggerheart && activeDeck === 'focused'
               && !formData.mixedAncestryEnabled
               && index === 3
 
@@ -631,6 +655,7 @@ export function CardDeckSection({
                   card={card}
                   index={index}
                   isSelected={isSelected}
+                  daggerheart={daggerheart}
                   isSpecial={isSpecial}
                   onCardClick={handleCardClick}
                   onCardRightClick={formData.ruleSetId === "rhodes-island" ? undefined : handleCardRightClick}
@@ -701,6 +726,11 @@ export function CardDeckSection({
             )
           })}
       </div>
+
+      {firstEmpty >= 0 && <button type="button" className="dh-expand print:hidden"
+        aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "收起空白卡位" : "展开空白卡位"}
+      </button>}
 
       {/* 卡牌选择模态框 */}
       {selectedCardIndex !== null && (
