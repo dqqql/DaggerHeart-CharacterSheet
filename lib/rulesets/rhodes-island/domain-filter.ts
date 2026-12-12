@@ -20,6 +20,8 @@ export const RHODES_SECONDARY_DOMAIN_ORDER = [
   "奇迹",
   "心界",
   "工业",
+  "暗流",
+  "聚焦",
 ] as const
 
 export const RHODES_DOMAIN_ORDER = [

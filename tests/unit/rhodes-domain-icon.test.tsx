@@ -48,6 +48,15 @@ describe("Rhodes Island domain icons", () => {
     expect(container.querySelectorAll(".ak-part")).toHaveLength(4)
   })
 
+  it("renders the new secondary domain symbols with their named parts", () => {
+    const { container, rerender } = render(<RhodesDomainIcon domain="暗流" animated />)
+    expect(screen.getByRole("img", { name: "暗流领域图标" })).toBeInTheDocument()
+    expect(container.querySelectorAll(".ak-wave1, .ak-wave2, .ak-wave3")).toHaveLength(3)
+    rerender(<RhodesDomainIcon domain="聚焦" animated />)
+    expect(screen.getByRole("img", { name: "聚焦领域图标" })).toBeInTheDocument()
+    expect(container.querySelectorAll(".ak-blade-top, .ak-blade-left, .ak-blade-bottom, .ak-blade-right, .ak-ring1, .ak-ring2")).toHaveLength(6)
+  })
+
   it("waits 500ms before mounting and releases animation hints after the sequence", () => {
     vi.useFakeTimers()
 

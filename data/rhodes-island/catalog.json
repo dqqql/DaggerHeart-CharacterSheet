@@ -5850,6 +5850,252 @@
         }
       },
       "imageUrl": "/rhodes-island/domain-icons/shadow.png"
+    },
+    {
+      "id": "ri-branch-2760c2a81b94",
+      "ruleset": "rhodes-island",
+      "professionId": "ri-profession-81bb919f5f13",
+      "profession": "近卫",
+      "name": "解放者",
+      "recommendedDomains": [
+        "聚焦",
+        "远见"
+      ],
+      "stages": [
+        {
+          "tier": 1,
+          "level": 1,
+          "rank": "预备干员",
+          "weapon": {
+            "name": "带鞘的剑",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8"
+          },
+          "branchFeature": "剑锋所指：在一名盟友处于聚焦时，若其此次聚焦的行动选择了你攻击范围内的敌人为目标，你可以标记 3 压力点，和其共享此次聚焦并对其中一个敌人进行一次攻击反应掷骰（你和该盟友对相同目标造成的伤害合并计算）。",
+          "professionFeature": ""
+        },
+        {
+          "tier": 2,
+          "level": 2,
+          "rank": "正式干员",
+          "weapon": {
+            "name": "带鞘的剑",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8+3"
+          },
+          "branchFeature": "剑锋所指+：在一名盟友处于聚焦时，若其此次聚焦的行动选择了你攻击范围内的敌人为目标，你可以标记 3 压力点，和其共享此次聚焦并对其中任意敌人进行一次攻击反应掷骰（你和该盟友对相同目标造成的伤害合并计算）。当你进行攻击掷骰时，若当前聚焦中有友方其他角色一同行动，你的武器骰等级提升一级。",
+          "professionFeature": ""
+        },
+        {
+          "tier": 3,
+          "level": 5,
+          "rank": "资深干员",
+          "weapon": {
+            "name": "带鞘的剑",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8+6"
+          },
+          "branchFeature": "剑锋所指++：在一名盟友处于聚焦时，若其此次聚焦的行动选择了你攻击范围内的敌人为目标，你可以标记 3 压力点，和其共享此次聚焦并对其中任意敌人进行一次攻击反应掷骰（你和该盟友对相同目标造成的伤害合并计算）。当你进行攻击掷骰时，若当前聚焦中有友方其他角色一同行动，你的武器骰等级提升两级。",
+          "professionFeature": "狭路相逢-解放者：每次休息一次，标记 1 压力点，在你的一次攻击掷骰中孤立你和其中一个目标，并中断该目标正在持续的动作（例如使用身体压制某个生物的动作）。被你孤立的目标在孤立持续期间无法应用其经历（此特性不会对你生效）。\n孤立：只能成为攻击、恐惧动作或反应动作的目标。"
+        },
+        {
+          "tier": 4,
+          "level": 8,
+          "rank": "精英干员",
+          "weapon": {
+            "name": "带鞘的剑",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8+9"
+          },
+          "branchFeature": "",
+          "professionFeature": ""
+        }
+      ],
+      "modules": {
+        "x": {
+          "id": "ri-module-f63e61bc8513",
+          "name": "X模组",
+          "description": "希望特性提升\n\n短兵相接-解放者：在一个敌人对你进行攻击掷骰时，你可以花费 3 希望点，先对攻击范围内的该敌人进行一次攻击反应掷骰。"
+        },
+        "y": {
+          "id": "ri-module-c2b4ebed3586",
+          "name": "Y模组",
+          "description": "追加第二职业特性\n\n亮剑时刻：每场游戏限一次，你可以标记3生命点，将领域卡配置上限提升至7（你还可以同步将至多两张领域卡从你的宝库中直接加入你的配置中），持续至你下次进行休息、你失去意识或本场游戏结束时。持续结束时，将超出配置上限的领域卡放回你的宝库中。"
+        }
+      },
+      "imageUrl": "/rhodes-island/domain-icons/assault.png"
+    },
+    {
+      "id": "ri-branch-8cfa6383e6ca",
+      "ruleset": "rhodes-island",
+      "professionId": "ri-profession-81bb919f5f13",
+      "profession": "近卫",
+      "name": "撼地者",
+      "recommendedDomains": [
+        "暗流",
+        "迅攻"
+      ],
+      "stages": [
+        {
+          "tier": 1,
+          "level": 1,
+          "rank": "预备干员",
+          "weapon": {
+            "name": "战锤",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d12"
+          },
+          "branchFeature": "撼地震击：你使用本武器的攻击造成伤害时，本武器将因冲击力而产生剧烈震动，使你被迫标记 1 压力点并在武器落地点产生一次余震。每次余震会额外对目标近距离内的其他敌人各造成一半的伤害。",
+          "professionFeature": ""
+        },
+        {
+          "tier": 2,
+          "level": 2,
+          "rank": "正式干员",
+          "weapon": {
+            "name": "战锤",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d12+3"
+          },
+          "branchFeature": "撼地震击+：你使用本武器的攻击造成伤害时，本武器将因冲击力而产生剧烈震动，使你被迫标记 1 压力点并在武器落地点产生一次余震。每次余震会额外对目标近距离内的其他敌人各造成一半的伤害。若目标近距离内没有其他敌人承受余震，则你额外迫使该敌人标记 1 压力点。",
+          "professionFeature": ""
+        },
+        {
+          "tier": 3,
+          "level": 5,
+          "rank": "资深干员",
+          "weapon": {
+            "name": "战锤",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d12+6"
+          },
+          "branchFeature": "撼地震击++：你获得一个压力槽。你使用本武器的攻击造成伤害时，本武器将因冲击力而产生剧烈震动，使你被迫标记 1 压力点并在武器落地点产生一次余震。每次余震会额外对目标近距离内的其他敌人各造成一半的伤害。若目标近距离内没有其他敌人承受余震，则你额外迫使该敌人标记 2 压力点。",
+          "professionFeature": "狭路相逢-撼地者：每次休息一次，标记 1 压力点，在你的一次攻击掷骰中孤立你和其中一个目标，并中断该目标正在持续的动作（例如使用身体压制某个生物的动作）。被你孤立的目标在孤立持续期间受到的伤害提升6点（此特性不会对你生效）。\n孤立：只能成为攻击、恐惧动作或反应动作的目标。"
+        },
+        {
+          "tier": 4,
+          "level": 8,
+          "rank": "精英干员",
+          "weapon": {
+            "name": "战锤",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d12+9"
+          },
+          "branchFeature": "",
+          "professionFeature": ""
+        }
+      ],
+      "modules": {
+        "x": {
+          "id": "ri-module-49a206ad4c2d",
+          "name": "X模组",
+          "description": "希望特性提升\n\n短兵相接-撼地者：在一个敌人对你进行了一次攻击掷骰后，你可以花费 3 希望点对攻击范围内的该敌人进行一次攻击反应掷骰。成功时，你将其孤立，持续至团队下一次聚焦结束时。\n孤立：只能成为攻击、恐惧动作或反应动作的目标。"
+        },
+        "y": {
+          "id": "ri-module-6c40ef2ec176",
+          "name": "Y模组",
+          "description": "追加第二职业特性\n\n强力反冲：当你因承受武器冲击力而标记压力点时，你同时可以借助该冲击力跳跃至中距离内的一处位置上。处于脆弱状态的目标承受来自你武器产生的余震时，额外承受一次相同的余震（伤害合并计算）。"
+        }
+      },
+      "imageUrl": "/rhodes-island/domain-icons/assault.png"
+    },
+    {
+      "id": "ri-branch-79aa6445c342",
+      "ruleset": "rhodes-island",
+      "professionId": "ri-profession-81bb919f5f13",
+      "profession": "近卫",
+      "name": "本源近卫",
+      "recommendedDomains": [
+        "聚焦",
+        "暗流"
+      ],
+      "stages": [
+        {
+          "tier": 1,
+          "level": 1,
+          "rank": "预备干员",
+          "weapon": {
+            "name": "配置有元素组件的兵刃",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8"
+          },
+          "branchFeature": "本源之刃：创建干员时，选择一个元素损伤类型（神经、侵蚀、凋亡、狂躁、灼燃）。每当你进行一次不造成元素伤害的伤害掷骰时，在本武器原型上放置一个元素指示物。你至多持有三个元素指示物。当你进行一次攻击时，你可以移除三个元素指示物，并对攻击目标造成一次元素损伤。\n神经损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于眩晕状态。在眩晕期间，其无法使用反应，且在解除此状态之前无法进行任何其他动作。\n侵蚀损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于侵蚀状态。处于侵蚀状态的生物在计算伤害阈值时获得-5减值。\n凋亡损伤：造成使用你攻击属性的d6点元素伤害，并迫使目标暂时处于衰弱状态。处于衰弱状态的生物造成的伤害获得-10调整值。\n狂躁损伤：造成使用你攻击属性的d8点元素伤害，并迫使目标暂时处于冲动状态。处于冲动状态的生物将尽可能地对最近的目标进行攻击，且自身具有的隐藏类状态失效。\n灼燃损伤：造成使用你攻击属性的d8点元素伤害，并迫使目标暂时处于点燃状态。当一个生物在点燃状态下行动时，如果在其行动结束时仍处于点燃状态，则必须额外受到2d6点法术伤害。\n元素伤害：特殊伤害类型，和物理/法术伤害共同应用时，即使没有元素伤害抗性，物理/法术伤害抗性依然生效。",
+          "professionFeature": ""
+        },
+        {
+          "tier": 2,
+          "level": 2,
+          "rank": "正式干员",
+          "weapon": {
+            "name": "配置有元素组件的兵刃",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8+3"
+          },
+          "branchFeature": "本源之刃+：创建干员时，选择一个元素损伤类型（神经、侵蚀、凋亡、狂躁、灼燃）。每当你进行一次不造成元素伤害的伤害掷骰时，在本武器原型上放置一个元素指示物。你至多持有三个元素指示物。当你进行一次攻击时，你可以移除三个元素指示物，并对攻击目标造成一次元素损伤。强化你所选择的元素损伤类型（仅对你施加的元素损伤而言）——\n神经损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于眩晕状态。在眩晕期间，其无法使用反应，且在解除此状态之前无法进行任何其他动作。目标解除此眩晕状态时若处于你的攻击范围内，则立即使其暂时处于束缚状态。\n侵蚀损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于侵蚀状态。处于侵蚀状态的生物在计算伤害阈值时获得-7减值。\n凋亡损伤：造成使用你攻击属性的d6点元素伤害，并迫使目标暂时处于衰弱状态。处于衰弱状态的生物造成的伤害获得-12调整值。\n狂躁损伤：造成使用你攻击属性的d8点元素伤害，并迫使目标暂时处于冲动状态。处于冲动状态的生物将尽可能地对最近的目标进行攻击（不优先选择施加者），且自身具有的隐藏类状态失效。\n灼燃损伤：造成使用你攻击属性的d8+4点元素伤害，并迫使目标暂时处于点燃状态。当一个生物在点燃状态下行动时，如果在其行动结束时仍处于点燃状态，则必须额外受到2d6点法术伤害。\n元素伤害：特殊伤害类型，和物理/法术伤害共同应用时，即使没有元素伤害抗性，物理/法术伤害抗性依然生效。",
+          "professionFeature": ""
+        },
+        {
+          "tier": 3,
+          "level": 5,
+          "rank": "资深干员",
+          "weapon": {
+            "name": "配置有元素组件的兵刃",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8+6"
+          },
+          "branchFeature": "本源之刃++：创建干员时，选择一个元素损伤类型（神经、侵蚀、凋亡、狂躁、灼燃）。每当你进行一次不造成元素伤害的伤害掷骰时，在本武器原型上放置一个元素指示物。你至多持有四个元素指示物。当你进行一次攻击时，你可以移除两个元素指示物，并对攻击目标造成一次元素损伤。强化你所选择的元素损伤类型（仅对你施加的元素损伤而言）——\n神经损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于眩晕状态。在眩晕期间，其无法使用反应，且在解除此状态之前无法进行任何其他动作。目标解除此眩晕状态时若处于你的攻击范围内，则立即使其暂时处于束缚状态。\n侵蚀损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于侵蚀状态。处于侵蚀状态的生物在计算伤害阈值时获得-7减值。\n凋亡损伤：造成使用你攻击属性的d6点元素伤害，并迫使目标暂时处于衰弱状态。处于衰弱状态的生物造成的伤害获得-12调整值。\n狂躁损伤：造成使用你攻击属性的d8点元素伤害，并迫使目标暂时处于冲动状态。处于冲动状态的生物将尽可能地对最近的目标进行攻击（不优先选择施加者），且自身具有的隐藏类状态失效。\n灼燃损伤：造成使用你攻击属性的d8+4点元素伤害，并迫使目标暂时处于点燃状态。当一个生物在点燃状态下行动时，如果在其行动结束时仍处于点燃状态，则必须额外受到2d6点法术伤害。\n元素伤害：特殊伤害类型，和物理/法术伤害共同应用时，即使没有元素伤害抗性，物理/法术伤害抗性依然生效。",
+          "professionFeature": "狭路相逢-本源近卫：每次休息一次，标记 1 压力点，在你的一次攻击掷骰中孤立你和其中一个目标，并中断该目标正在持续的动作（例如使用身体压制某个生物的动作）。若此次攻击造成重度以上伤害，则在你的武器原型上放置一个元素指示物。\n孤立：只能成为攻击、恐惧动作或反应动作的目标。"
+        },
+        {
+          "tier": 4,
+          "level": 8,
+          "rank": "精英干员",
+          "weapon": {
+            "name": "配置有元素组件的兵刃",
+            "range": "近距离",
+            "burden": "双手",
+            "damageType": "物理",
+            "damage": "d8+9"
+          },
+          "branchFeature": "",
+          "professionFeature": ""
+        }
+      ],
+      "modules": {
+        "x": {
+          "id": "ri-module-1666514ffaa9",
+          "name": "X模组",
+          "description": "希望特性提升\n\n短兵相接-本源近卫：在一个敌人对你进行了一次攻击掷骰后，你可以花费 3 希望点对攻击范围内的该敌人进行一次攻击反应掷骰。你在此次攻击中的攻击属性获得+2加值。"
+        },
+        "y": {
+          "id": "ri-module-852e463589f2",
+          "name": "Y模组",
+          "description": "追加第二职业特性\n\n本源升华：再次强化你所选择的元素损伤类型（仅对你施加的元素损伤而言）——\n神经损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于眩晕状态和脆弱状态。在眩晕期间，其无法使用反应，且在解除此状态之前无法进行任何其他动作。目标解除此眩晕状态时立即使其暂时处于束缚状态。\n侵蚀损伤：造成使用你攻击属性的d4点元素伤害，并迫使目标暂时处于侵蚀状态。处于侵蚀状态的生物在计算伤害阈值时获得-10减值。\n凋亡损伤：造成使用你攻击属性的d6点元素伤害，并迫使目标暂时处于衰弱状态。处于衰弱状态的生物造成的伤害获得-15调整值。\n狂躁损伤：造成使用你攻击属性的d8点元素伤害，并迫使目标暂时处于冲动状态。处于冲动状态的生物将尽可能地对最近的目标进行攻击（不会选择施加者），且自身具有的隐藏类状态失效。\n灼燃损伤：造成使用你攻击属性的d10+4点元素伤害，并迫使目标暂时处于点燃状态。当一个生物在点燃状态下行动时，如果在其行动结束时仍处于点燃状态，则必须额外受到2d6点法术伤害。\n元素伤害：特殊伤害类型，和物理/法术伤害共同应用时，即使没有元素伤害抗性，物理/法术伤害抗性依然生效。"
+        }
+      },
+      "imageUrl": "/rhodes-island/domain-icons/assault.png"
     }
   ],
   "ancestries": [
@@ -6806,6 +7052,18 @@
       "id": "ri-domain-c68b0f3ee97b",
       "ruleset": "rhodes-island",
       "name": "远见",
+      "category": "secondary"
+    },
+    {
+      "id": "ri-domain-f97ac00da25e",
+      "ruleset": "rhodes-island",
+      "name": "暗流",
+      "category": "secondary"
+    },
+    {
+      "id": "ri-domain-bbe7081fe590",
+      "ruleset": "rhodes-island",
+      "name": "聚焦",
       "category": "secondary"
     }
   ],
@@ -9656,6 +9914,510 @@
       "isSupplemental": true,
       "parentCardId": "ri-domain-card-8ceaaed205e5",
       "parentCardName": "号令巨兵"
+    },
+    {
+      "id": "ri-domain-card-c3a1de5cd830",
+      "ruleset": "rhodes-island",
+      "name": "大红按钮",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 1,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "每场游戏限一次，当一名自愿友方角色在一次动作掷骰中获得希望失败时，你可以令游戏主持人获得一个暗流标识，将掷骰结果转变为恐惧成功。描述你如何在这一刻选择更加激进的行动或付出了怎样的代价以帮助盟友。\n\n游戏主持人可以在合适的时机丢弃一个暗流标识，揭示一个在此前早已埋下的隐患或已然完成布局的阴谋。每场游戏结束时，丢弃所有暗流标识。一名玩家最多持有三个暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/c3a1de5cd830.webp"
+    },
+    {
+      "id": "ri-domain-card-a6b63352fcc1",
+      "ruleset": "rhodes-island",
+      "name": "骇然复还",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 1,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "你就像一个死不掉的人，你就像一个永远纠缠着的幽灵。每当你在孤注一掷中存活时，你可以对使你执行此次死亡行动的敌人露出一个骇人的表情或说出一句恐怖的话语，目标进行一次本能反应掷骰（18）。成功时，目标被迫标记1压力点并暂时处于脆弱状态。失败时，目标被迫标记2压力点并暂时处于恐惧状态。处于恐惧状态的生物将尽可能地朝远离施加者的方向移动，且表现出极度的、对于施加者的恐惧感，这也会视为处于脆弱状态。而后，你的伤害阈值获得+5加值，直至当前场景结束。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/a6b63352fcc1.webp"
+    },
+    {
+      "id": "ri-domain-card-a33fa1ffc94c",
+      "ruleset": "rhodes-island",
+      "name": "无罪之人",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 1,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "到底是什么，让无罪之人忏悔，让无罪之人赴死？游戏主持人丢弃暗流标识以揭示某个事件时，你可以主动令被揭示的事件只能影响你一人。\n\n每当你受到伤害时，你可以将配置中的一张领域卡放入你的宝库中，并使此次伤害增加等同于其等级与回想费用之和的数量。若因此使得伤害等级提升，你令一名友方自愿角色清除1压力点。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/a33fa1ffc94c.webp"
+    },
+    {
+      "id": "ri-domain-card-4028fb5d027f",
+      "ruleset": "rhodes-island",
+      "name": "神秘商人",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 2,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "祂说，你早已为当下的商品付出了代价。每场游戏限一次，你可以呼唤一名奇特的商人，和游戏主持人共同商讨祂的样子。祂将给予你一件对当下局面有利的普通消耗品，你也可以通过风度掷骰以尝试向其索要一件更好的消耗品。无论如何，当你拿取消耗品时，祂将立即离去，游戏主持人获得一个暗流标识。\n\n游戏主持人可以在合适的时机丢弃一个暗流标识，揭示一个在此前早已埋下的隐患或已然完成布局的阴谋。每场游戏结束时，丢弃所有暗流标识。一名玩家最多持有三个暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/4028fb5d027f.webp"
+    },
+    {
+      "id": "ri-domain-card-271202d3ae83",
+      "ruleset": "rhodes-island",
+      "name": "洞见当下",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 2,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "当下为何需要洞见？过往与未来如是说。在你通过回想将本领域卡加入配置时，你可以进行一次知识掷骰（13）。成功时，你得以见证暗流，游戏主持人立即丢弃一个暗流标识或花费3恐惧点，揭示一个在此前埋下的隐患或正在进行布局的阴谋，并给予玩家角色们处理此隐患或阻止该阴谋的机会（例如设置一个有关的进度倒计时）。\n\n缓速填装（该领域卡在被使用后将暂时移除，在当前场景结束时才会加入你的宝库中。）",
+      "imageUrl": "/rhodes-island/domains/undercurrent/271202d3ae83.webp"
+    },
+    {
+      "id": "ri-domain-card-4226a4b57563",
+      "ruleset": "rhodes-island",
+      "name": "盲点偷袭",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 3,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "每次休息一次，标记2压力点，选择近距离内一个暂未注意到你的敌人，迅速接近该敌人并对其进行一次压制，其必须进行一次本能反应掷骰（18）。失败时，该敌人暂时处于眩晕状态。在眩晕期间，其无法使用反应，且在解除此状态之前无法进行任何其他动作。\n\n若游戏主持人持有暗流标识，则你使用上述特性时可以不标记压力点。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/4226a4b57563.webp"
+    },
+    {
+      "id": "ri-domain-card-25e63693acb7",
+      "ruleset": "rhodes-island",
+      "name": "福祸相依",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 3,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "是福，也是祸。\n\n当你在掷骰中获得恐惧失败时，你可以得到命运的施舍，你获得1希望点。\n\n当你在掷骰中获得关键成功时，命运将收取应得的报酬，你丢弃所有希望点且游戏主持人获得一个暗流标识。\n\n游戏主持人可以在合适的时机丢弃一个暗流标识，揭示一个在此前早已埋下的隐患或已然完成布局的阴谋。每场游戏结束时，丢弃所有暗流标识。一名玩家最多持有三个暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/25e63693acb7.webp"
+    },
+    {
+      "id": "ri-domain-card-7a519af8598d",
+      "ruleset": "rhodes-island",
+      "name": "罪孽奉献",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 4,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "你只是将无可负担的罪孽喂给了初生之物。每场游戏限一次，当一名自愿友方角色将承受一次伤害时，你可以花费1希望点，唤起某种存在以吞噬此伤害（例如海嗣或实验造物），将其转化为一个暗流标识并由游戏主持人获得之。请注意，该存在可能会在场景内短暂滞留。\n\n游戏主持人可以在合适的时机丢弃一个暗流标识，揭示一个在此前早已埋下的隐患或已然完成布局的阴谋。每场游戏结束时，丢弃所有暗流标识。一名玩家最多持有三个暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/7a519af8598d.webp"
+    },
+    {
+      "id": "ri-domain-card-f9bf7cb6da4a",
+      "ruleset": "rhodes-island",
+      "name": "权威之声",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 4,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "每场游戏限一次，标记3压力点或给予游戏主持人一个暗流标识，在当前场景内的指定位置浮现一座诡异的通讯器，并间歇性地发出铃声，直至有人主动接起该通讯器。和游戏主持人共同商讨，接起该通讯器的目标会被何种权威命令（例如其势力所属的高层），对于敌人而言通常是恐惧结果，而对于友方角色而言通常是希望结果。\n\n游戏主持人可以在合适的时机丢弃一个暗流标识，揭示一个在此前早已埋下的隐患或已然完成布局的阴谋。每场游戏结束时，丢弃所有暗流标识。一名玩家最多持有三个暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/f9bf7cb6da4a.webp"
+    },
+    {
+      "id": "ri-domain-card-08ab6fe10333",
+      "ruleset": "rhodes-island",
+      "name": "如面往日",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 5,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "你在那面名为过往的镜子中，看到了什么呢？每当游戏主持人揭示一个在此前早已埋下的隐患或已然完成布局的阴谋时，你可以标记3压力点，引发一段与之相关的和某个人的过往回忆，将宝库中一张与之最为符合的领域卡加入你的配置中。而后，和游戏主持人共同商讨，这段回忆提示了这个隐患或阴谋的何种细节。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/08ab6fe10333.webp"
+    },
+    {
+      "id": "ri-domain-card-2ab2154077b1",
+      "ruleset": "rhodes-island",
+      "name": "倒吊之人",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 5,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "你将那些过错归结于自身，寄希望于它们会随着你的牺牲而消去。每场游戏限一次，标记等同于游戏主持人持有的暗流标识数量的生命点，中断游戏主持人的一次恐惧动作，并将其后果转变为对你自身的“拷问”。和游戏主持人共同商讨潜伏在暗流中的罪孽如何在你身上展现（它会拥有怎样的形象），此形象会持续至当前场景结束。持续期间，游戏主持人无法主动丢弃暗流标识，你的动作掷骰获得等同于游戏主持人暗流标识的加值。若你在持续期间跨越死亡的帷幕，则游戏主持人一同丢弃所有暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/2ab2154077b1.webp"
+    },
+    {
+      "id": "ri-domain-card-3913bc9f75bf",
+      "ruleset": "rhodes-island",
+      "name": "葬于阴影",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 6,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "你很清楚这一切是如何发生的——在这一切发生之后。每当一名玩家（包括游戏主持人）获得暗流标识时，你可以使一名未标记生命点为1-3的自愿盟友恢复2生命点。此后，在本场游戏中，若游戏主持人揭示的一个隐患或阴谋会卷入该盟友，则直至事件结束，你无法为其提供任何形式的帮助。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/3913bc9f75bf.webp"
+    },
+    {
+      "id": "ri-domain-card-1deb5383d084",
+      "ruleset": "rhodes-island",
+      "name": "故人不再",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 6,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "后悔宛如鬼魅不散。\n\n本领域卡若在配置中，则视为你具有2道无法消去的特殊伤痕，它们只会暂时划去你的希望槽。描述这张领域卡代表了一件怎样的让你后悔至今的事情。\n\n每场游戏开始时，你可以针对你仍存在的伤痕，声明一个复仇行动并获得一个与之相关的临时经历，该经历提供的加值等于你的当前位阶且可以标记1压力点使用。若如此做，直至本场游戏结束时，本领域卡无法离开你的配置。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/1deb5383d084.webp"
+    },
+    {
+      "id": "ri-domain-card-ae57a6112c28",
+      "ruleset": "rhodes-island",
+      "name": "暗流誓约",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 7,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "当你的配置中有4张或更多领域卡来自暗流领域时，获得下列增益：\n\n·每当你将使游戏主持人获得暗流标识时，你可以改为你主动标记3压力点\n\n·每场游戏限一次，切换场景时，若游戏主持人持有暗流标识，你可以花费3希望点，拿取其中一个暗流标识。你可以如游戏主持人一般主动丢弃它（此时揭示的隐患或阴谋应针对你的敌人）",
+      "imageUrl": "/rhodes-island/domains/undercurrent/ae57a6112c28.webp"
+    },
+    {
+      "id": "ri-domain-card-0e54eaacfa4f",
+      "ruleset": "rhodes-island",
+      "name": "别了，暗流",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 7,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "每当游戏主持人揭示一个在此前早已埋下的隐患或已然完成布局的阴谋时，你可以标记2生命点并选择当前场景内的一名友方其他角色。直至当前场景结束，其获得全伤害抗性且你具有的任何抗性与免疫失效。\n\n每当你进行一次休息时，若游戏主持人持有暗流标识，你花费所有休整行动且游戏主持人丢弃一个暗流标识（长休时改为丢弃所有暗流标识）。和游戏主持人共同描述你如何在此期间内低调地处理了一个隐患或阻止了一个阴谋。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/0e54eaacfa4f.webp"
+    },
+    {
+      "id": "ri-domain-card-7ce940101605",
+      "ruleset": "rhodes-island",
+      "name": "梦魇军势",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 8,
+      "recallCost": 3,
+      "category": "法术",
+      "description": "花费3希望点，在你近距离内的至多三个敌人身旁生成一个特殊的虚影。描述该虚影的形制，其在下一个聚焦结束或受到一次攻击时将消散。而后，你对这三个敌人进行一次施法掷骰。对每个你成功对抗的目标而言，虚影立即化作其内心惧怕的某个影像并消散，其承受轻度法术伤害并暂时处于恐惧状态。处于恐惧状态的生物将尽可能地朝远离施加者的方向移动，且表现出极度的、对于施加者的恐惧感，这也会视为处于脆弱状态。\n\n你的虚影在消散时会迫使其距离最近的一个敌人被迫标记1压力点。\n\n你可以随时主动消散不处于你近距离范围内的虚影。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/7ce940101605.webp"
+    },
+    {
+      "id": "ri-domain-card-8fc9b882ead5",
+      "ruleset": "rhodes-island",
+      "name": "往何处去",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 8,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "很多人并不知晓自己该去往何方，所以，你应当给他们一个方向。当游戏主持人揭示一个在此前早已埋下的隐患或已然完成布局的阴谋时，你可以标记1压力点，与游戏主持人共同商讨你在其中可能产生的影响，并在游戏主持人的相关叙述中增添、删去或修改一个合适的形容词。\n\n你在绝大多数的阴谋中都获得了“赦免”，和游戏主持人共同商讨是怎样的力量使你在每一场不止针对你一人的阴谋中都能独善其身。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/8fc9b882ead5.webp"
+    },
+    {
+      "id": "ri-domain-card-d350aa1c072f",
+      "ruleset": "rhodes-island",
+      "name": "血腥前奏",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 9,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "你是否见证过，暗流最为暴力的形态？每场游戏限一次，当一件可由强大外力阻止的事情（如游行示威、突击行动等）即将发生或已在发生时，你可以标记3压力点并令游戏主持人获得一个暗流标识，与游戏主持人共同商讨你是如何使用特殊的手段中止了整个事件。请注意，这可能会产生突发状况。\n\n游戏主持人可以在合适的时机丢弃一个暗流标识，揭示一个在此前早已埋下的隐患或已然完成布局的阴谋。每场游戏结束时，丢弃所有暗流标识。一名玩家最多持有三个暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/d350aa1c072f.webp"
+    },
+    {
+      "id": "ri-domain-card-3af8cf4df220",
+      "ruleset": "rhodes-island",
+      "name": "余流尚存",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 9,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "那些被暗流裹挟的人，可不都有这样的运气。每场游戏限一次，当一名友方角色在你的远距离内执行死亡行动时，你可以花费3希望点并令游戏主持人获得一个暗流标识，令其未标记生命点调整至1且其立即跨越场景的帷幕（其会在下个场景内以回避死亡的姿态重新与你们汇合）。请注意，其有可能会承受某种隐患或成为某个阴谋的一环。\n\n游戏主持人可以在合适的时机丢弃一个暗流标识，揭示一个在此前早已埋下的隐患或已然完成布局的阴谋。每场游戏结束时，丢弃所有暗流标识。一名玩家最多持有三个暗流标识。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/3af8cf4df220.webp"
+    },
+    {
+      "id": "ri-domain-card-0454afacde95",
+      "ruleset": "rhodes-island",
+      "name": "旧日重燃",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 10,
+      "recallCost": 4,
+      "category": "法术",
+      "description": "以汝之鲜血为楔，在昔日余烬中唤醒崇高至日。一经配置，本领域卡便不再离开你的配置。\n\n每场游戏限一次，你将自我置于暗流涌动的献祭之中，标记4生命点，对当前场景内的所有敌人进行一次攻击掷骰。此次攻击命中时，不掷伤害骰，而是迫使命中目标与你一同加入这场献祭！被命中的所有目标各标记4生命点。每个因此死亡的目标将立即转化为暗流标识且由你获得之。你可以如游戏主持人一般主动丢弃它（此时揭示的隐患或阴谋应针对你的敌人）。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/0454afacde95.webp"
+    },
+    {
+      "id": "ri-domain-card-ba9b72a9c130",
+      "ruleset": "rhodes-island",
+      "name": "徒留回首",
+      "domainId": "ri-domain-f97ac00da25e",
+      "domain": "暗流",
+      "level": 10,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "你有很多选择，可你最终还是没有走近阳光的方向。一经配置，本领域卡便不再离开你的配置。\n\n游戏主持人丢弃暗流标识以揭示某个事件时，被揭示的事件只能影响你一人。\n\n你丢弃暗流标识以揭示某个事件时，你可以且只能揭示对当下局面有利的伏笔或对于过往某个隐患的补救。\n\n每场游戏开始时，你和游戏主持人分别获得若干个暗流标识，直至达到可持有数量的上限。",
+      "imageUrl": "/rhodes-island/domains/undercurrent/ba9b72a9c130.webp"
+    },
+    {
+      "id": "ri-domain-card-4ee8c1893c86",
+      "ruleset": "rhodes-island",
+      "name": "砥砺同行",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 1,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "当你在一次团队掷骰所属的反应掷骰中获得成功结果时，你可以使此次团队掷骰中的其他角色掷骰结果获得+1加值。\n\n当你在敌人要求你进行的反应掷骰中获得失败结果时，你可以在后果发生前，将你持有的1希望点、一件物品或一个标识传递给同一场景内的一名自愿盟友。",
+      "imageUrl": "/rhodes-island/domains/focus/4ee8c1893c86.webp"
+    },
+    {
+      "id": "ri-domain-card-c9010f9fce3d",
+      "ruleset": "rhodes-island",
+      "name": "归心雄才",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 1,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "你的敌人或许不曾想象，你拥有多么惊人的凝聚力。每次休息一次，你可以标记1压力点，邀请一名处于聚焦的自愿盟友与其他人分享聚焦，若如此做，其此次的动作掷骰视为团队掷骰，你和其余盟友作为其的协助者，以反应掷骰的形式参与其中。\n\n在你参与的团队掷骰中，角色因反应掷骰获得的失败结果不会使得最终的动作掷骰获得减值。",
+      "imageUrl": "/rhodes-island/domains/focus/c9010f9fce3d.webp"
+    },
+    {
+      "id": "ri-domain-card-fae2ef5c5490",
+      "ruleset": "rhodes-island",
+      "name": "日暮寻路",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 1,
+      "recallCost": 0,
+      "category": "能力",
+      "description": "黄昏将尽，而你还看得见路。当你处于聚焦时，你配置中的领域卡每比配置上限少一张，你的攻击掷骰便获得+1加值。若你的配置中只有本领域卡，你不受束缚状态影响，且移动至当前场景任何可直接目视的位置均无需掷骰。\n\n你可以标记2压力点，将你配置中的一至两张领域卡放入宝库中。",
+      "imageUrl": "/rhodes-island/domains/focus/fae2ef5c5490.webp"
+    },
+    {
+      "id": "ri-domain-card-c28edec0de0a",
+      "ruleset": "rhodes-island",
+      "name": "无梦之梦",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 2,
+      "recallCost": 0,
+      "category": "能力",
+      "description": "此刻，为何无人欢笑？当你在任一友方角色的聚焦中承受重度以上的伤害时，你可以迫使当前场景内唯一的敌人标记2压力点（因此标记生命点时，改为标记等量生命点而非仅标记1生命点），或迫使游戏主持人丢弃其持有的一个标识。\n\n当你回想本领域卡时，你须对自身造成使用你熟练值的武器骰伤害，此伤害类型不可更改。",
+      "imageUrl": "/rhodes-island/domains/focus/c28edec0de0a.webp"
+    },
+    {
+      "id": "ri-domain-card-c2f15dc0dc0a",
+      "ruleset": "rhodes-island",
+      "name": "无明之夜",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 2,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "难道这就是你们为之努力的结果吗？你在团队掷骰获得恐惧失败的场景中无法清除压力点。你在反应掷骰中的希望骰结果与恐惧骰结果相差为1时，可以标记1压力点，找寻破局的方案，将此次掷骰的结果视为关键成功。",
+      "imageUrl": "/rhodes-island/domains/focus/c2f15dc0dc0a.webp"
+    },
+    {
+      "id": "ri-domain-card-517d53f0e537",
+      "ruleset": "rhodes-island",
+      "name": "促膝长谈",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 3,
+      "recallCost": 0,
+      "category": "能力",
+      "description": "当你进入休息时，你可以邀请任意名自愿盟友与你一同畅聊你们有关于其过去没能实现或未来想要实现的事项，你将其中一名盟友的事项记录在你的角色卡上。每名盟友同一时间最多被记录一个事项。当你以某种方式实现该事项时，你擦去对应事项，且你在下一次进入休息时，额外获得两项休整行动。该盟友明确其不再需要实现此事项时，你也可以擦去对应事项。",
+      "imageUrl": "/rhodes-island/domains/focus/517d53f0e537.webp"
+    },
+    {
+      "id": "ri-domain-card-a1b63f1d09e1",
+      "ruleset": "rhodes-island",
+      "name": "焦点之厄",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 3,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "你必须学会接受它。当一名友方角色即将跨越死亡的帷幕时，无论你在哪，你都将感受到一种莫大的迫切感——你突然急于完成手中之事。你立即与当前聚焦的角色分享聚焦，并进行一次独立的动作掷骰，此动作掷骰额外视为反应掷骰。若当前聚焦的角色是你自己，则你进行两次行动，但合并为一次动作掷骰。",
+      "imageUrl": "/rhodes-island/domains/focus/a1b63f1d09e1.webp"
+    },
+    {
+      "id": "ri-domain-card-862b17d01199",
+      "ruleset": "rhodes-island",
+      "name": "理念对峙",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 4,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "你有你的决定，而他人有他人的理解。\n\n当你回想本领域卡时，若当前场景内存在敌人，你须选择当前场景内的一个敌人，对其造成使用你熟练值的武器骰伤害。此伤害不会使该敌人标记生命点，而是使其和你分别标记等量压力点。描述你与其对于某一个理念的根本性差别。而后，该敌人抢夺当前聚焦。",
+      "imageUrl": "/rhodes-island/domains/focus/862b17d01199.webp"
+    },
+    {
+      "id": "ri-domain-card-88112915b1e3",
+      "ruleset": "rhodes-island",
+      "name": "血色呼号",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 4,
+      "recallCost": 1,
+      "category": "能力",
+      "description": "究竟是什么，逼迫我们以鲜血唤醒良知？\n\n在你参与的接力掷骰与团队掷骰中，对于其中每名友方角色的掷骰，你都可以标记1生命点使其重掷。\n\n当你为一名盟友提供支援时，你可以额外标记2生命点，使得你此次投掷的优势骰变为你的希望骰。",
+      "imageUrl": "/rhodes-island/domains/focus/88112915b1e3.webp"
+    },
+    {
+      "id": "ri-domain-card-7c73020211e3",
+      "ruleset": "rhodes-island",
+      "name": "抉择一念",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 5,
+      "recallCost": 0,
+      "category": "能力",
+      "description": "谁都想要活下去，不是吗？每场景限一次，当一名盟友在一次动作掷骰或反应掷骰中获得恐惧结果或失败结果时，若你在该盟友的中距离内，你可以标记1压力点，将你持有的1希望点、一件物品或一个标识传递给该盟友，而后视为你替其进行了此次掷骰，且由你替其承受掷骰带来的相关后果。",
+      "imageUrl": "/rhodes-island/domains/focus/7c73020211e3.webp"
+    },
+    {
+      "id": "ri-domain-card-e363e093c359",
+      "ruleset": "rhodes-island",
+      "name": "孤恸战线",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 5,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "听啊，多么美丽的死寂；看啊，多么美好的明天。每场游戏限一次，花费等同于当前场景内友方角色数量的希望点（不足的部分标记压力点，仍不足的部分标记生命点），你令所有友方自愿角色立即在你的掩护下自当前场景中撤离。而后，你获得希望点至上限，且任何角色不能离开当前场景，直至当前场景结束或你失去意识时。",
+      "imageUrl": "/rhodes-island/domains/focus/e363e093c359.webp"
+    },
+    {
+      "id": "ri-domain-card-191112d6cdc3",
+      "ruleset": "rhodes-island",
+      "name": "“我已挥剑”",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 6,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "你的当下将重拾过往，而你的过去已挥下剑刃。当你处于聚焦时，你可以在你的一次攻击掷骰获得结果前，将本领域卡放回你的宝库中，使此次攻击掷骰的希望骰结果不低于6点或使你在当前聚焦中熟练值获得+2加值。描述你在此次攻击中因过往的何事爆发出了怎样的力量。",
+      "imageUrl": "/rhodes-island/domains/focus/191112d6cdc3.webp"
+    },
+    {
+      "id": "ri-domain-card-1e2448fd3613",
+      "ruleset": "rhodes-island",
+      "name": "以身相闯",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 6,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "没有任何事物可以阻止你的步伐，哪怕是无形的禁制。\n\n当你处于聚焦时，你可以对自身造成2d6点物理伤害，此伤害类型不可更改。而后，你在当前聚焦中无视任何限制或阻止你移动的效果（包括不能进入或离开某一范围的效果）。",
+      "imageUrl": "/rhodes-island/domains/focus/1e2448fd3613.webp"
+    },
+    {
+      "id": "ri-domain-card-8684015947bf",
+      "ruleset": "rhodes-island",
+      "name": "聚焦誓约",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 7,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "当你的配置中有4张或更多领域卡来自聚焦领域时，获得下列增益：\n\n·当你未处于聚焦时，若你的中距离内没有其他盟友，敌人对你造成的伤害减少你当前等级点\n\n·每次休息一次，当一名自愿盟友获得聚焦时，你可以选择你配置中的一张聚焦领域卡，使其在当前聚焦中视为持有你选中的领域卡",
+      "imageUrl": "/rhodes-island/domains/focus/8684015947bf.webp"
+    },
+    {
+      "id": "ri-domain-card-3c3de2f166df",
+      "ruleset": "rhodes-island",
+      "name": "爱之死别",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 7,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "今天的云，是不是很好看呢？当同一场景内的一名友方自愿角色即将跨越死亡的帷幕时，其可通过某种只有你可以感知到的方式将你呼唤至身旁，并将其的一件物品交付与你或一份力量暂借于你。每场游戏限一次，你可以标记3压力点，暂时挽留该角色并向其发起一次无视次数限制的接力掷骰。\n\n你如此优雅，不是么？你可以完美地控制自己的情感，例如避免自己以极端的形式爆发情绪。",
+      "imageUrl": "/rhodes-island/domains/focus/3c3de2f166df.webp"
+    },
+    {
+      "id": "ri-domain-card-5f739067818e",
+      "ruleset": "rhodes-island",
+      "name": "明暗虚实",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 8,
+      "recallCost": 3,
+      "category": "法术",
+      "description": "每当一名玩家角色生成的虚影消散或游戏主持人丢弃暗流标识时，你在本领域卡上放置一个明实指示物。你至多持有四个明实指示物。切换场景时，若你持有至少四个明实指示物，你令一名自愿玩家角色获得2希望点。\n\n进行一次施法掷骰（15）。成功时，花费两个明实指示物，生成一个特殊的虚影滞留在你中距离内的一处位置上。描述该虚影的形制，其在当前场景结束或受到一次攻击时将消散。\n\n当你标记1护甲槽时，你可以改为消散你的一个虚影。",
+      "imageUrl": "/rhodes-island/domains/focus/5f739067818e.webp"
+    },
+    {
+      "id": "ri-domain-card-f204a9d22e70",
+      "ruleset": "rhodes-island",
+      "name": "聚焦于你",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 8,
+      "recallCost": 2,
+      "category": "能力",
+      "description": "此刻，该你登台，向“戏台”下的“观众”们献上“表演”了。\n\n当你处于聚焦时，你和同一时间处于聚焦的自愿盟友的反应掷骰获得+2加值，且上述角色在伤害掷骰中可以重掷所有点数为1的伤害骰。\n\n当你因武器原型特性标记压力点时，你可以改为花费等量的希望点。",
+      "imageUrl": "/rhodes-island/domains/focus/f204a9d22e70.webp"
+    },
+    {
+      "id": "ri-domain-card-57b805bc5c10",
+      "ruleset": "rhodes-island",
+      "name": "落叶归根",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 9,
+      "recallCost": 3,
+      "category": "能力",
+      "description": "一片叶子缓缓落下，它注定归于大地，供养根系。每当你近距离范围内有友方角色跨越死亡的帷幕时，你可以标记1压力点，将其的死亡化作新的希望，令你近距离范围内的一名友方角色获得2希望点。若跨越死亡帷幕的角色是你，则改为使该友方角色获得希望点至上限。\n\n每长休限两次，当你将获得伤痕时，你可以改为获得伤痕数量的希望点。",
+      "imageUrl": "/rhodes-island/domains/focus/57b805bc5c10.webp"
+    },
+    {
+      "id": "ri-domain-card-915b6ab0c5bd",
+      "ruleset": "rhodes-island",
+      "name": "锦绣山河",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 9,
+      "recallCost": 5,
+      "category": "能力",
+      "description": "明身得见锦绣，人心织就山河。每场游戏开始时，你可以将一个心首标识交与一名自愿玩家角色。同一时间只能生效一个心首标识。\n\n持有心首标识的角色与你可以相互花费对方的希望点。每次聚焦一次，持有心首标识的角色可以在你处于聚焦时花费2希望点，选择其配置中的一张聚焦领域以外的领域卡，使你在当前聚焦中视为持有其选中的领域卡。",
+      "imageUrl": "/rhodes-island/domains/focus/915b6ab0c5bd.webp"
+    },
+    {
+      "id": "ri-domain-card-4a5643a5aac8",
+      "ruleset": "rhodes-island",
+      "name": "万众一心",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 10,
+      "recallCost": 5,
+      "category": "能力",
+      "description": "人们，团结起来！\n\n当你在一次动作掷骰中获得希望成功或关键成功后，若团队仍持有聚焦，你可以花费2希望点，将聚焦同时转移给你以外的两名自愿玩家角色，这两名角色参照接力掷骰的形式共同进行这次聚焦的行动。",
+      "imageUrl": "/rhodes-island/domains/focus/4a5643a5aac8.webp"
+    },
+    {
+      "id": "ri-domain-card-b6b71328d962",
+      "ruleset": "rhodes-island",
+      "name": "此刃无愧",
+      "domainId": "ri-domain-bbe7081fe590",
+      "domain": "聚焦",
+      "level": 10,
+      "recallCost": 5,
+      "category": "能力",
+      "description": "你对许多事都抱有遗憾，如果选择另一条路，或许会更好吗？你唯以手中武器为证。\n\n当你处于聚焦时，你可以不支付任何回想费用以回想一张领域卡。以此法回想的领域卡在当前聚焦结束或放回宝库时，将被暂时移除，直至你进行一次长休后才会放回宝库中。\n\n当你未处于聚焦时，若你通过攻击反应掷骰命中敌人，你配置中的领域卡每比配置上限少一张，你的熟练值便在此次攻击中获得+2加值。",
+      "imageUrl": "/rhodes-island/domains/focus/b6b71328d962.webp"
     }
   ],
   "unpublishedSourceEntries": []

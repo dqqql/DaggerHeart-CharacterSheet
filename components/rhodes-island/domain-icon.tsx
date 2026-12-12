@@ -15,6 +15,8 @@ export type RhodesDomainName =
   | "工业"
   | "心界"
   | "迅攻"
+  | "暗流"
+  | "聚焦"
 
 const PROFESSION_DOMAIN_BY_ID: Record<string, RhodesDomainName> = {
   "ri-profession-2d1b8c4a3249": "迅攻",
@@ -48,6 +50,8 @@ const DOMAIN_ENGLISH: Record<RhodesDomainName, string> = {
   工业: "INDUSTRIAL",
   心界: "MINDSPHERE",
   迅攻: "BLITZ",
+  暗流: "UNDERCURRENT",
+  聚焦: "FOCUS",
 }
 
 export function isRhodesDomainName(value: string): value is RhodesDomainName {
@@ -201,6 +205,25 @@ export function RhodesDomainIcon({
           <polyline className="ak-part ak-sweep" points="24.62 22.63 0 38.59 27.16 28.2 29.76 27.49 21.73 7.41" />
           <polyline className="ak-part ak-slash-l" points="20.12 20.88 0 38.59 17.95 16.39" />
           <polyline className="ak-part ak-accent" points="28.29 13.2 29.47 16.39 36.43 10.2" />
+        </svg>
+      )
+    case "暗流":
+      return (
+        <svg {...commonProps} viewBox="0 0 40.3 31.57">
+          <polygon className="ak-part ak-wave1" points="0 21.72 10.32 4.13 17.29 6.41 29.28 0 18.05 13.01 11.95 10.73 0 21.72" />
+          <polygon className="ak-part ak-wave2" points="5.24 26.69 15.56 9.1 22.53 11.38 34.52 4.97 23.3 17.98 17.19 15.7 5.24 26.69" />
+          <polygon className="ak-part ak-wave3" points="11.02 31.57 21.34 13.97 28.31 16.25 40.3 9.85 29.07 22.86 22.97 20.58 11.02 31.57" />
+        </svg>
+      )
+    case "聚焦":
+      return (
+        <svg {...commonProps} viewBox="0 0 46.74 46.72">
+          <polygon className="ak-part ak-blade-top" points="17.81 0 23.38 23.36 14.33 9.65 18.4 12.2 17.81 0" />
+          <polygon className="ak-part ak-blade-left" points="0 28.93 23.36 23.36 9.65 32.41 12.2 28.34 0 28.93" />
+          <polygon className="ak-part ak-blade-bottom" points="28.94 46.72 23.38 23.36 32.43 37.07 28.36 34.52 28.94 46.72" />
+          <polygon className="ak-part ak-blade-right" points="46.74 17.79 23.38 23.36 37.09 14.31 34.54 18.38 46.74 17.79" />
+          <path className="ak-part ak-ring1" d="m12.25,23.36l11.13,11.13,11.13-11.13-11.13-11.13-11.13,11.13Zm18.57.04l-7.48,7.48-7.48-7.48-7.48-7.48,7.48,7.48Z" />
+          <path className="ak-part ak-ring2" d="m18.28,23.36l5.1,5.1,5.1-5.1-5.1-5.1-5.1,5.1Zm8.51.02l-3.43,3.43-3.43-3.43,3.43-3.43,3.43,3.43Z" />
         </svg>
       )
   }

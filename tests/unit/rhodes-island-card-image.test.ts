@@ -30,7 +30,7 @@ describe("Rhodes Island bundled card images", () => {
       .map(card => `${card.domain}/${card.name}`)
 
     expect(missingCards).toEqual([])
-    expect(domainCards.filter(card => card.imageUrl !== RHODES_ISLAND_PLACEHOLDER_IMAGE)).toHaveLength(236)
+    expect(domainCards.filter(card => card.imageUrl !== RHODES_ISLAND_PLACEHOLDER_IMAGE)).toHaveLength(278)
 
     for (const imageUrl of new Set(domainCards.map(card => card.imageUrl))) {
       if (imageUrl === RHODES_ISLAND_PLACEHOLDER_IMAGE) continue
@@ -50,12 +50,12 @@ describe("Rhodes Island bundled card images", () => {
       { recursive: true, withFileTypes: true },
     ).filter(entry => entry.isFile() && entry.name.endsWith(".webp"))
 
-    expect(sourceMap.mappings).toHaveLength(236)
+    expect(sourceMap.mappings).toHaveLength(278)
     expect(sourceMap.unmatchedSources).toEqual([])
-    expect(new Set(sourceMap.mappings.map(mapping => mapping.id)).size).toBe(236)
-    expect(new Set(sourceMap.mappings.map(mapping => mapping.sourceFile)).size).toBe(236)
-    expect(new Set(sourceMap.mappings.map(mapping => mapping.imageUrl)).size).toBe(236)
-    expect(outputFiles).toHaveLength(236)
+    expect(new Set(sourceMap.mappings.map(mapping => mapping.id)).size).toBe(278)
+    expect(new Set(sourceMap.mappings.map(mapping => mapping.sourceFile)).size).toBe(278)
+    expect(new Set(sourceMap.mappings.map(mapping => mapping.imageUrl)).size).toBe(278)
+    expect(outputFiles).toHaveLength(278)
     expect(rhodesIslandCatalog.domainCards.map(card => card.id)).toEqual(
       sourceMap.mappings.map(mapping => mapping.id),
     )

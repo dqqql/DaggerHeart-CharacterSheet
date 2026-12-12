@@ -45,13 +45,22 @@ describe("罗德岛分支常驻属性自动化", () => {
     }
 
     expect([...auditedBranchNames].sort()).toEqual(
-      ["无畏者", "斗士", "重剑手", "铁卫", "决战者", "教官", "巡卫"].sort(),
+      ["无畏者", "斗士", "重剑手", "铁卫", "决战者", "教官", "巡卫", "撼地者"].sort(),
     )
 
     for (const branchName of auditedBranchNames) {
-      const sources = getRhodesDerivedStatSources(createBranchData(branchName))
-      expect(Object.values(sources).some(lines => lines.length > 0)).toBe(true)
+      const hasPermanentStat = ["1", "2", "5", "8"].some(level => {
+        const sources = getRhodesDerivedStatSources(createBranchData(branchName, { level }))
+        return Object.values(sources).some(lines => lines.length > 0)
+      })
+      expect(hasPermanentStat, branchName).toBe(true)
     }
+  })
+
+  it("撼地者在资深干员阶段获得一个压力槽", () => {
+    expect(getRhodesDerivedStatSources(createBranchData("撼地者", { level: "2" })).stressMax).toEqual([])
+    expect(getRhodesDerivedStatSources(createBranchData("撼地者", { level: "5" })).stressMax)
+      .toContainEqual({ label: "撼地震击++", value: 1 })
   })
 
   it.each([

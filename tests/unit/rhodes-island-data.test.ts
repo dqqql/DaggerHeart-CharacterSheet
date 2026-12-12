@@ -14,18 +14,18 @@ describe("Rhodes Island static rules data", () => {
   it("matches the normalized release inventory", () => {
     expect(rhodesIslandManifest.counts).toEqual({
       professions: 7,
-      branches: 70,
+      branches: 73,
       ancestries: 35,
       communities: 15,
-      domains: 11,
-      domainCards: 236,
+      domains: 13,
+      domainCards: 278,
     })
     expect(rhodesIslandCatalog.professions).toHaveLength(7)
-    expect(rhodesIslandCatalog.branches).toHaveLength(70)
+    expect(rhodesIslandCatalog.branches).toHaveLength(73)
     expect(rhodesIslandCatalog.ancestries).toHaveLength(35)
     expect(rhodesIslandCatalog.communities).toHaveLength(15)
-    expect(rhodesIslandCatalog.domains).toHaveLength(11)
-    expect(rhodesIslandCatalog.domainCards).toHaveLength(236)
+    expect(rhodesIslandCatalog.domains).toHaveLength(13)
+    expect(rhodesIslandCatalog.domainCards).toHaveLength(278)
   })
 
   it("uses stable unique IDs and valid profession/branch/domain relations", () => {
@@ -44,7 +44,7 @@ describe("Rhodes Island static rules data", () => {
     for (const card of rhodesIslandCatalog.domainCards) expect(domainIds.has(card.domainId)).toBe(true)
     const expectedBranchCounts: Record<string, number> = {
       先锋: 10,
-      近卫: 10,
+      近卫: 13,
       狙击: 10,
       术师: 10,
       特种: 10,
@@ -90,7 +90,7 @@ describe("Rhodes Island static rules data", () => {
   })
 
   it("marks every runtime card for this ruleset and contains no remote dependency", () => {
-    expect(rhodesIslandCards).toHaveLength(363)
+    expect(rhodesIslandCards).toHaveLength(408)
     expect(rhodesIslandCards.every((card) => card.ruleset === "rhodes-island")).toBe(true)
     const serialized = readFileSync(join(process.cwd(), "data", "rhodes-island", "cards.json"), "utf8")
     expect(serialized).not.toMatch(/https?:\/\//)
@@ -155,7 +155,7 @@ describe("Rhodes Island static rules data", () => {
     const supplementalCards = rhodesIslandCatalog.domainCards.filter(card => card.isSupplemental)
     const regularCards = rhodesIslandCatalog.domainCards.filter(card => !card.isSupplemental)
 
-    expect(regularCards).toHaveLength(231)
+    expect(regularCards).toHaveLength(273)
     expect(supplementalCards).toHaveLength(5)
     expect(supplementalCards.map(card => card.name).sort()).toEqual([
       "召唤：巨兵",

@@ -51,6 +51,8 @@ export type RhodesSecondaryDomainName =
   | "奇迹"
   | "心界"
   | "工业"
+  | "暗流"
+  | "聚焦"
 
 export interface MulticlassSelection {
   profession: SheetCardReference

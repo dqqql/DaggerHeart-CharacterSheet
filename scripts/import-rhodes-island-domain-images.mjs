@@ -39,8 +39,8 @@ async function main() {
     readJson("manifest.json"),
     readJson("domain-source-map.json"),
   ])
-  if (sourceMap.mappings.length !== 236) {
-    throw new Error(`domain source map: expected 236 entries, got ${sourceMap.mappings.length}`)
+  if (sourceMap.mappings.length !== catalog.domainCards.length) {
+    throw new Error(`domain source map: expected ${catalog.domainCards.length} entries, got ${sourceMap.mappings.length}`)
   }
   const catalogById = new Map(catalog.domainCards.map((card) => [card.id, card]))
   const mappingIds = new Set()
@@ -53,14 +53,15 @@ async function main() {
       throw new Error(`${mapping.domain}/${mapping.name}: source map does not match catalog`)
     }
     if (mappingIds.has(mapping.id)) throw new Error(`duplicate mapped card id: ${mapping.id}`)
-    if (mappingSources.has(`${mapping.domain}\0${mapping.sourceFile}`)) {
+    const sourceKey = `${mapping.sourceRoot || sourceImageRoot}\0${mapping.sourceFile}`
+    if (mappingSources.has(sourceKey)) {
       throw new Error(`duplicate mapped source: ${mapping.domain}/${mapping.sourceFile}`)
     }
     if (mappingUrls.has(mapping.imageUrl)) throw new Error(`duplicate mapped output: ${mapping.imageUrl}`)
     mappingIds.add(mapping.id)
-    mappingSources.add(`${mapping.domain}\0${mapping.sourceFile}`)
+    mappingSources.add(sourceKey)
     mappingUrls.add(mapping.imageUrl)
-    const sourcePath = join(sourceImageRoot, mapping.sourceFile)
+    const sourcePath = join(mapping.sourceRoot || sourceImageRoot, mapping.sourceFile)
     await access(sourcePath)
     const actualHash = await sha256(sourcePath)
     if (actualHash !== mapping.sourceSha256) {
@@ -101,7 +102,7 @@ async function main() {
       }
       const outputPath = join(stagingRoot, ...relativeOutput.split("/"))
       await mkdir(dirname(outputPath), { recursive: true })
-      await sharp(join(sourceImageRoot, mapping.sourceFile))
+      await sharp(join(mapping.sourceRoot || sourceImageRoot, mapping.sourceFile))
         .webp({ quality: 86, effort: 6, smartSubsample: true })
         .toFile(outputPath)
     }
