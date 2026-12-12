@@ -132,7 +132,10 @@ export function subscribeToSheetAutoSave({
 
     // A replacement in the same archive is an import. Switches advance the archive
     // generation before replacing the sheet, so loading a different save skips this write.
-    if (isReplacement) {
+    // Start the asynchronous image transaction immediately, before pagehide.
+    const imageChanged = state.sheetData.characterImage !== previousState.sheetData.characterImage ||
+      state.sheetData.companionImage !== previousState.sheetData.companionImage
+    if (isReplacement || imageChanged) {
       flushOnEvent()
     } else {
       timeout = setTimeout(flushOnEvent, delay)

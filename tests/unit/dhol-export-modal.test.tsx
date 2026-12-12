@@ -65,7 +65,6 @@ describe('DholExportModal', () => {
         onToggleNotebook={() => {}}
         onPrintAll={() => {}}
         onOpenSealDiceExport={() => {}}
-        onOpenCharacterCodeExport={() => {}}
         onOpenDholExport={openDhol}
         onQuickExportJSON={() => {}}
         onQuickExportPDF={() => {}}

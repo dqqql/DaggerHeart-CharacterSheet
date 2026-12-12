@@ -64,7 +64,6 @@ vi.mock("@/hooks/use-export-handlers", () => ({
     handlePrintAll: vi.fn(),
     handleExportHTML: vi.fn(),
     handleExportJSON: vi.fn(),
-    handleExportCharacterCode: vi.fn(),
     handleQuickExportPDF: vi.fn(),
     handleQuickExportHTML: vi.fn(),
     handleQuickExportJSON: vi.fn(),

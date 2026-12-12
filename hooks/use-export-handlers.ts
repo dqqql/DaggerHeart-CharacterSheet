@@ -108,11 +108,6 @@ export function useExportHandlers({
     }
   }, [])
 
-  const handleExportCharacterCode = useCallback(async () => {
-    const { exportCharacterCode } = await import("@/lib/character-code")
-    return exportCharacterCode(useSheetStore.getState().sheetData)
-  }, [])
-
   const handleQuickExportPDF = useCallback(async () => {
     try {
       console.log("[ExportHandlers] Starting quick PDF export")
@@ -164,7 +159,6 @@ export function useExportHandlers({
     handlePrintAll,
     handleExportHTML,
     handleExportJSON,
-    handleExportCharacterCode,
     handleQuickExportPDF,
     handleQuickExportHTML,
     handleQuickExportJSON,

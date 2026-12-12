@@ -60,6 +60,17 @@ describe("sheet auto-save bridge", () => {
     unsubscribe()
   })
 
+  it("starts image writes immediately without treating them as imports", () => {
+    activateSheetArchive("portrait")
+    const store = createTestStore({ sheetData: defaultSheetData, sheetDataGeneration: 0 })
+    const save = vi.fn()
+    const unsubscribe = subscribeToSheetAutoSave({ store, save })
+    const sheetData = { ...defaultSheetData, characterImage: "data:image/png;base64,YWJj" }
+    store.setState({ sheetData, sheetDataGeneration: 0 })
+    expect(save).toHaveBeenCalledWith("portrait", sheetData, false)
+    unsubscribe()
+  })
+
   it("discards stale snapshots after archive activation and skips the loaded sheet", () => {
     vi.useFakeTimers()
     activateSheetArchive("character-1")

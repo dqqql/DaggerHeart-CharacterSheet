@@ -1,0 +1,163 @@
+import type { Table } from "dexie"
+
+const fields = ["characterImage", "companionImage"] as const
+type Field = typeof fields[number]
+type Asset = { key: string; archive: string; field: Field; url: string }
+type ImageFields = Partial<Record<Field, string>> & { imageAssets?: Partial<Record<Field, string>> }
+
+// The archive API and pagehide flush are synchronous. Warm this small index
+// before opening a sheet, then reuse committed references on ordinary edits.
+const cache = new Map<string, Asset>()
+// A fresh upload can exceed localStorage quota even as a temporary write.
+// Keep it visible to immediate switches and duplicates while Dexie commits.
+const uploads = new Map<string, Partial<Record<Field, string>>>()
+let database: Promise<Table<Asset, string>> | undefined
+function images() {
+  return database ??= import("dexie").then(({ default: Dexie }) => {
+    const db = new Dexie("dh-character-images")
+    db.version(1).stores({ images: "key, archive" })
+    return db.table<Asset, string>("images")
+  })
+}
+
+let pending = Promise.resolve()
+export function flushImageWrites() { return pending }
+
+function enqueue(job: () => Promise<void>) {
+  pending = pending.then(job).catch(error => console.error("Character image storage failed", error))
+  return pending
+}
+
+function readArchive(key: string): ImageFields | null {
+  const raw = localStorage.getItem(key)
+  return raw ? JSON.parse(raw) : null
+}
+
+export function hydrateImages(key: string, record: ImageFields) {
+  for (const field of fields) {
+    const ref = record.imageAssets?.[field]
+    if (!ref) continue
+    const asset = cache.get(ref)
+    if (asset?.archive !== key || asset.field !== field) {
+      throw new Error("Missing character image " + ref)
+    }
+    record[field] = asset.url
+  }
+  Object.assign(record, uploads.get(key))
+  delete record.imageAssets
+}
+
+function project(key: string, record: ImageFields) {
+  for (const asset of cache.values()) {
+    if (asset.archive !== key || record[asset.field] !== asset.url) continue
+    record[asset.field] = ""
+    record.imageAssets ??= {}
+    record.imageAssets[asset.field] = asset.key
+  }
+}
+
+function inline(record: ImageFields, field: Field) {
+  return typeof record[field] === "string" && record[field].startsWith("data:image/")
+}
+
+async function reconcile(key: string) {
+  const table = await images()
+  const record = readArchive(key)
+  const upload = uploads.get(key)
+  if (record) {
+    Object.assign(record, upload)
+    for (const field of fields) {
+      if (!inline(record, field)) continue
+      const asset = { archive: key, field, key: crypto.randomUUID(), url: record[field]! }
+      await table.put(asset)
+      cache.set(asset.key, asset)
+    }
+    // An edit, archive switch or deletion may have raced the IDB transaction.
+    // Only replace matching images in the latest persisted version.
+    const latest = readArchive(key)
+    if (latest && uploads.get(key) === upload && (upload || fields.some(field => inline(latest, field)))) {
+      Object.assign(latest, upload)
+      project(key, latest)
+      localStorage.setItem(key, JSON.stringify(latest))
+      uploads.delete(key)
+    }
+  }
+  const live = Object.values(readArchive(key)?.imageAssets ?? {})
+  const stale = [...cache.values()].filter(a => a.archive === key && !live.includes(a.key))
+  if (stale.length) {
+    await table.bulkDelete(stale.map(a => a.key))
+    for (const asset of stale) cache.delete(asset.key)
+  }
+}
+
+export function writeArchive(key: string, record: ImageFields) {
+  delete record.imageAssets
+  project(key, record)
+  if (typeof indexedDB === "undefined") {
+    localStorage.setItem(key, JSON.stringify(record))
+    return
+  }
+  if (fields.some(field => inline(record, field))) {
+    const previous = readArchive(key)
+    const upload: Partial<Record<Field, string>> = {}
+    for (const field of fields) {
+      if (!inline(record, field)) continue
+      upload[field] = record[field]
+      record[field] = previous?.[field] ?? ""
+      const prior = previous?.imageAssets?.[field]
+      if (prior) {
+        record.imageAssets ??= {}
+        record.imageAssets[field] = prior
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(record))
+    uploads.set(key, upload)
+    enqueue(async () => {
+      if (uploads.get(key) !== upload) return
+      try { await reconcile(key) }
+      catch (error) {
+        // Restricted browser storage can disable IndexedDB after startup.
+        const latest = readArchive(key)
+        if (latest && uploads.get(key) === upload) {
+          for (const field of fields) if (upload[field]) delete latest.imageAssets?.[field]
+          localStorage.setItem(key, JSON.stringify(Object.assign(latest, upload)))
+          uploads.delete(key)
+        }
+        throw error
+      }
+    })
+    return
+  }
+  localStorage.setItem(key, JSON.stringify(record))
+  uploads.delete(key)
+  if ([...cache.values()].some(a => a.archive === key && record.imageAssets?.[a.field] !== a.key)) {
+    enqueue(() => reconcile(key))
+  }
+}
+
+export function removeArchive(key: string) {
+  localStorage.removeItem(key)
+  uploads.delete(key)
+  if (typeof indexedDB !== "undefined") enqueue(() => reconcile(key))
+}
+
+export function prepareImages(prefix: string) {
+  if (typeof indexedDB === "undefined") return
+  return enqueue(async () => {
+    const assets = await (await images()).toArray()
+    cache.clear()
+    const keys = new Set<string>()
+    for (const asset of assets) {
+      cache.set(asset.key, asset)
+      keys.add(asset.archive)
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key?.startsWith(prefix) && localStorage.getItem(key)?.includes("data:image/")) keys.add(key)
+    }
+    for (const key of keys) {
+      try { await reconcile(key) }
+      catch (error) { console.error("Image migration failed for", key, error) }
+    }
+  })
+}

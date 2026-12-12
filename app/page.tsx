@@ -167,8 +167,6 @@ const CharacterCreationGuide = dynamic(
 
 const loadCharacterManagementModal = () =>
   import("@/components/modals/character-management-modal")
-const loadCharacterCodeExportModal = () =>
-  import("@/components/modals/character-code-export-modal")
 const loadSealDiceExportModal = () =>
   import("@/components/modals/seal-dice-export-modal")
 const loadZootExportModal = () =>
@@ -188,13 +186,6 @@ const CharacterManagementModal = dynamic(
   () =>
     loadCharacterManagementModal().then(
       (mod) => mod.CharacterManagementModal,
-    ),
-  { ssr: false, loading: DeferredModalSkeleton },
-)
-const CharacterCodeExportModal = dynamic(
-  () =>
-    loadCharacterCodeExportModal().then(
-      (mod) => mod.CharacterCodeExportModal,
     ),
   { ssr: false, loading: DeferredModalSkeleton },
 )
@@ -360,7 +351,6 @@ export default function Home() {
   const [isPrintingAll, setIsPrintingAll] = useState(false)
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [characterManagementModalOpen, setCharacterManagementModalOpen] = useState(false)
-  const [characterCodeExportModalOpen, setCharacterCodeExportModalOpen] = useState(false)
   const [sealDiceExportModalOpen, setSealDiceExportModalOpen] = useState(false)
   const [zootExportModalOpen, setZootExportModalOpen] = useState(false)
   const [dholExportModalOpen, setDholExportModalOpen] = useState(false)
@@ -423,7 +413,6 @@ export default function Home() {
     handlePrintAll,
     handleExportHTML,
     handleExportJSON,
-    handleExportCharacterCode,
     handleQuickExportPDF,
     handleQuickExportHTML,
     handleQuickExportJSON,
@@ -969,10 +958,6 @@ export default function Home() {
                 setSealDiceExportModalOpen(true)
                 setIsPrintingAll(false)
               }}
-              onOpenCharacterCodeExport={() => {
-                setCharacterCodeExportModalOpen(true)
-                setIsPrintingAll(false)
-              }}
               onOpenZootExport={() => {
                 setZootExportModalOpen(true)
                 setIsPrintingAll(false)
@@ -1225,7 +1210,6 @@ export default function Home() {
         onToggleGuide={toggleGuide}
         onToggleNotebook={toggleNotebook}
         onPrintAll={() => withPrintPages(handlePrintAll)}
-        onOpenCharacterCodeExport={() => setCharacterCodeExportModalOpen(true)}
         onOpenSealDiceExport={() => setSealDiceExportModalOpen(true)}
         onOpenZootExport={() => setZootExportModalOpen(true)}
         onOpenDholExport={() => setDholExportModalOpen(true)}
@@ -1312,13 +1296,6 @@ export default function Home() {
       )}
 
       {/* 骰子导出模态框 */}
-      {characterCodeExportModalOpen && (
-        <CharacterCodeExportModal
-          isOpen={characterCodeExportModalOpen}
-          onClose={() => setCharacterCodeExportModalOpen(false)}
-          getCharacterCode={handleExportCharacterCode}
-        />
-      )}
 
       {sealDiceExportModalOpen && (
         <StoreConnectedSealDiceExportModal

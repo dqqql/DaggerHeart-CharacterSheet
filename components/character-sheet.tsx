@@ -1,4 +1,5 @@
 "use client"
+import { Panel, sheetStyle } from "./layout/daggerheart-paper"
 
 import { memo, useCallback, useState, useEffect, useRef } from "react"
 import { primaryWeapons, Weapon } from "@/data/list/primary-weapon"
@@ -650,6 +651,125 @@ export default memo(function CharacterSheet() {
   }
 
 
+  const daggerheart = ruleSet.id === "daggerheart"
+  const defenses = (
+    <div className="flex gap-4">
+      {!daggerheart && (
+        <div className="flex flex-col items-center">
+          <ImageUploadCrop
+            currentImage={formData.characterImage}
+            onImageChange={(imageBase64) =>
+              setFormData({ characterImage: imageBase64 })
+            }
+            width="6rem"
+            height="6rem"
+            placeholder={{ title: "角色图像", subtitle: "点击上传" }}
+            inputId="character-image-upload"
+          />
+        </div>
+
+      )}
+      {/* Evasion Box */}
+      <div className="flex flex-col items-center justify-start">
+        <div className="w-24 h-24 flex flex-col rounded-lg overflow-hidden border border-gray-800">
+          <div className="bg-gray-800 text-white text-center py-1">
+            <div className="flex items-center justify-center gap-1">
+              <div className="text-ms font-bold">闪避值</div>
+              <StatSourcePopover
+                title="闪避值"
+                value={evasionBreakdown.display}
+                sources={evasionBreakdown.sources}
+              />
+            </div>
+          </div>
+          <div className="flex-1 bg-white flex flex-col items-center justify-end pb-2 px-1">
+            <input
+              type="text"
+              name="evasion"
+              {...evasionInput}
+              placeholder={cards[0]?.professionSpecial?.["起始闪避"]?.toString() || ""}
+              className="w-16 text-center bg-transparent border-b border-gray-400 focus:outline-none text-xl font-bold text-gray-800 placeholder-gray-400 print-empty-hide pb-1"
+            />
+            {cards[0]?.professionSpecial?.["起始闪避"] !== undefined ? (
+              <div className="text-[8px] text-gray-600">
+                职业初始：{cards[0].professionSpecial["起始闪避"]}
+              </div>
+            ) : (
+              <div className="text-[8px] text-transparent">占位</div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Armor Box and Grid */}
+      <div className="flex flex-col">
+        <div className="flex gap-2">
+          <div className="w-24 h-24 flex flex-col rounded-lg overflow-hidden border border-gray-800">
+            <div className="bg-gray-800 text-white text-center py-1">
+              <div className="flex items-center justify-center gap-1">
+                <div className="text-ms font-bold">护甲值</div>
+                <StatSourcePopover
+                  title="护甲值"
+                  value={armorValueBreakdown.display}
+                  sources={armorValueBreakdown.sources}
+                />
+              </div>
+            </div>
+            <div className="flex-1 bg-white flex flex-col items-center justify-end pb-2 px-1">
+              <input
+                type="text"
+                name="armorValue"
+                {...armorInput}
+                placeholder={formData.armorBaseScore || ""}
+                className="w-16 text-center bg-transparent border-b border-gray-400 focus:outline-none text-xl font-bold text-gray-800 placeholder-gray-400 print-empty-hide pb-1"
+              />
+              <div className="text-[8px] text-transparent">占位</div>
+            </div>
+          </div>
+          <div className="flex flex-col">
+            <div className="flex items-center">
+              <span className="test-center text-[10px] mr-1">护甲槽</span>
+            </div>
+            {/* Armor Boxes - 3 per row, 4 rows */}
+            <div className="grid grid-cols-3 gap-1">
+              {(() => {
+                const calculatedArmorValue = safeEvaluateExpression(formData.armorValue || "0");
+                return Array(12)
+                  .fill(0)
+                  .map((_, i) => (
+                    <div
+                      key={`armor-box-${i}`}
+                      className={`w-4 h-4 border ${i < calculatedArmorValue
+                        ? "border-gray-800 cursor-pointer"
+                        : "border-gray-400 border-dashed"
+                        } ${armorBoxes?.[i] && i < calculatedArmorValue ? "bg-gray-800" : "bg-white"}`}
+                      onClick={() => i < calculatedArmorValue && updateArmorBox(i)}
+                    ></div>
+                  ));
+              })()}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
+  const proficiencyTrack = (
+    <div className="flex items-center gap-0.5 mb-1">
+      <span className="text-[10px]">熟练值</span>
+      {Array(6)
+        .fill(0)
+        .map((_, i) => (
+          <div
+            key={`prof-${i}`}
+            className={`w-3 h-3 rounded-full border-2 border-gray-800 cursor-pointer ${Array.isArray(proficiency) && proficiency[i] ? "bg-gray-800" : "bg-white"
+              }`}
+            onClick={() => updateProficiency(i)}
+          ></div>
+        ))}
+    </div>
+  )
+
   return (
     <>
       {/* 固定位置的按钮 - 移除建卡指引按钮，因为已经移到父组件 */}
@@ -658,7 +778,8 @@ export default memo(function CharacterSheet() {
       <div className="w-full max-w-[210mm] mx-auto">
         <div
           className="a4-page p-2 bg-white text-gray-800 shadow-lg print:shadow-none rounded-md"
-          style={{ width: "210mm" }}
+          data-dh-page={daggerheart ? "front" : undefined}
+          style={daggerheart ? sheetStyle(cards[0]) : { width: "210mm" }}
         >
           {/* Header Section */}
           <HeaderSection
@@ -670,110 +791,35 @@ export default memo(function CharacterSheet() {
             professionAnimationReplayKey={professionAnimationReplayKey}
           />
 
-          {/* Main Content - Two balanced columns */}
+          {daggerheart ? <>
+            <div className="dh-summary">{defenses}<AttributesSection /></div>
+            <div className="dh-columns">
+              <div>
+                <Panel title="生命值与压力"><HitPointsSection /></Panel>
+                <Panel title="希望点"><HopeSection /></Panel>
+                <Panel title="经历"><ExperienceSection /></Panel>
+                <Panel title="金币"><GoldSection /></Panel>
+                <Panel title="职业特性"><ProfessionDescriptionSection description={cards[0]?.description} /></Panel>
+              </div>
+              <div>
+                <Panel title="装备武器">
+                  {proficiencyTrack}
+                  <WeaponSection isPrimary fieldPrefix="primaryWeapon" onOpenWeaponModal={openWeaponModal} />
+                  <WeaponSection isPrimary={false} fieldPrefix="secondaryWeapon" onOpenWeaponModal={openWeaponModal} />
+                </Panel>
+                <Panel title="装备护甲"><ArmorSection onOpenArmorModal={openArmorModal} /></Panel>
+                <Panel title="背包"><InventorySection /></Panel>
+                <Panel title="备用武器">
+                  <InventoryWeaponSection index={1} onOpenWeaponModal={openWeaponModal} />
+                  <InventoryWeaponSection index={2} onOpenWeaponModal={openWeaponModal} />
+                </Panel>
+              </div>
+            </div>
+          </> : (
           <div className="mt-1 grid grid-cols-2 items-stretch gap-2 p-1">
               {/* Left column */}
               <div className="flex h-full flex-col gap-1">
-                {/* Character Image, Evasion, and Armor */}
-                <div className="flex gap-4">
-                  {/* Character Image Upload */}
-                  <div className="flex flex-col items-center">
-                    <ImageUploadCrop
-                      currentImage={formData.characterImage}
-                      onImageChange={(imageBase64) =>
-                        setFormData({ characterImage: imageBase64 })
-                      }
-                      width="6rem"
-                      height="6rem"
-                      placeholder={{ title: "角色图像", subtitle: "点击上传" }}
-                      inputId="character-image-upload"
-                    />
-                  </div>
-
-                  {/* Evasion Box */}
-                  <div className="flex flex-col items-center justify-start">
-                    <div className="w-24 h-24 flex flex-col rounded-lg overflow-hidden border border-gray-800">
-                      <div className="bg-gray-800 text-white text-center py-1">
-                        <div className="flex items-center justify-center gap-1">
-                          <div className="text-ms font-bold">闪避值</div>
-                          <StatSourcePopover
-                            title="闪避值"
-                            value={evasionBreakdown.display}
-                            sources={evasionBreakdown.sources}
-                          />
-                        </div>
-                      </div>
-                      <div className="flex-1 bg-white flex flex-col items-center justify-end pb-2 px-1">
-                        <input
-                          type="text"
-                          name="evasion"
-                          {...evasionInput}
-                          placeholder={cards[0]?.professionSpecial?.["起始闪避"]?.toString() || ""}
-                          className="w-16 text-center bg-transparent border-b border-gray-400 focus:outline-none text-xl font-bold text-gray-800 placeholder-gray-400 print-empty-hide pb-1"
-                        />
-                        {cards[0]?.professionSpecial?.["起始闪避"] !== undefined ? (
-                          <div className="text-[8px] text-gray-600">
-                            职业初始：{cards[0].professionSpecial["起始闪避"]}
-                          </div>
-                        ) : (
-                          <div className="text-[8px] text-transparent">占位</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Armor Box and Grid */}
-                  <div className="flex flex-col">
-                    <div className="flex gap-2">
-                      <div className="w-24 h-24 flex flex-col rounded-lg overflow-hidden border border-gray-800">
-                        <div className="bg-gray-800 text-white text-center py-1">
-                          <div className="flex items-center justify-center gap-1">
-                            <div className="text-ms font-bold">护甲值</div>
-                            <StatSourcePopover
-                              title="护甲值"
-                              value={armorValueBreakdown.display}
-                              sources={armorValueBreakdown.sources}
-                            />
-                          </div>
-                        </div>
-                        <div className="flex-1 bg-white flex flex-col items-center justify-end pb-2 px-1">
-                          <input
-                            type="text"
-                            name="armorValue"
-                            {...armorInput}
-                            placeholder={formData.armorBaseScore || ""}
-                            className="w-16 text-center bg-transparent border-b border-gray-400 focus:outline-none text-xl font-bold text-gray-800 placeholder-gray-400 print-empty-hide pb-1"
-                          />
-                          <div className="text-[8px] text-transparent">占位</div>
-                        </div>
-                      </div>
-                      <div className="flex flex-col">
-                        <div className="flex items-center">
-                          <span className="test-center text-[10px] mr-1">护甲槽</span>
-                        </div>
-                        {/* Armor Boxes - 3 per row, 4 rows */}
-                        <div className="grid grid-cols-3 gap-1">
-                          {(() => {
-                            const calculatedArmorValue = safeEvaluateExpression(formData.armorValue || "0");
-                            return Array(12)
-                              .fill(0)
-                              .map((_, i) => (
-                                <div
-                                  key={`armor-box-${i}`}
-                                  className={`w-4 h-4 border ${i < calculatedArmorValue
-                                    ? "border-gray-800 cursor-pointer"
-                                    : "border-gray-400 border-dashed"
-                                    } ${armorBoxes?.[i] && i < calculatedArmorValue ? "bg-gray-800" : "bg-white"}`}
-                                  onClick={() => i < calculatedArmorValue && updateArmorBox(i)}
-                                ></div>
-                              ));
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
+                {defenses}
                 {/* Attributes Section */}
                 <AttributesSection />
 
@@ -801,20 +847,7 @@ export default memo(function CharacterSheet() {
                 <div className="py-0">
                   <h3 className="text-xs font-bold text-center print:mb-1">装备</h3>
 
-                  <div className="flex items-center gap-0.5 mb-1">
-                    <span className="text-[10px]">熟练值</span>
-                    {Array(6)
-                      .fill(0)
-                      .map((_, i) => (
-                        <div
-                          key={`prof-${i}`}
-                          className={`w-3 h-3 rounded-full border-2 border-gray-800 cursor-pointer ${Array.isArray(proficiency) && proficiency[i] ? "bg-gray-800" : "bg-white"
-                            }`}
-                          onClick={() => updateProficiency(i)}
-                        ></div>
-                      ))}
-                  </div>
-
+                  {proficiencyTrack}
                   <WeaponSection
                     isPrimary={true}
                     fieldPrefix="primaryWeapon"
@@ -865,6 +898,7 @@ export default memo(function CharacterSheet() {
                 )}
               </div>
           </div>
+          )}
         </div>
       </div>
 

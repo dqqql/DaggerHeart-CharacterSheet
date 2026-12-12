@@ -42,7 +42,8 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
     const performMigration = async () => {
       try {
         console.log('[CharacterManagement] Starting data migration check...')
-        migrateToMultiCharacterStorage()
+        const migration = migrateToMultiCharacterStorage()
+        if (migration) await migration
         setIsMigrationCompleted(true)
         console.log('[CharacterManagement] Migration completed successfully')
       } catch (error) {

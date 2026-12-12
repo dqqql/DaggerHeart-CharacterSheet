@@ -20,7 +20,6 @@ describe("Rhodes Island export menu", () => {
         onToggleNotebook={() => {}}
         onPrintAll={() => {}}
         onOpenSealDiceExport={() => {}}
-        onOpenCharacterCodeExport={() => {}}
         onOpenZootExport={onOpenZootExport}
         onOpenDholExport={() => {}}
         onQuickExportJSON={() => {}}
@@ -39,7 +38,6 @@ describe("Rhodes Island export menu", () => {
     expect(screen.getByText("导出 PDF")).toBeInTheDocument()
     expect(screen.getByText("导出 HTML")).toBeInTheDocument()
     expect(screen.getByText("发送到 ZOOT")).toBeInTheDocument()
-    expect(screen.queryByText("导出角色码")).not.toBeInTheDocument()
     expect(screen.queryByText("导出到骰子")).not.toBeInTheDocument()
     expect(screen.queryByText("打开导出预览界面")).not.toBeInTheDocument()
 
@@ -63,7 +61,6 @@ describe("Rhodes Island export menu", () => {
         onToggleNotebook={() => {}}
         onPrintAll={() => {}}
         onOpenSealDiceExport={() => {}}
-        onOpenCharacterCodeExport={() => {}}
         onOpenDholExport={() => {}}
         onQuickExportJSON={() => {}}
         onQuickExportPDF={() => {}}

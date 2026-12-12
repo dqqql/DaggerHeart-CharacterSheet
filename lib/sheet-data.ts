@@ -289,6 +289,7 @@ export interface SheetData {
   // 通用属性
   ruleSetId: RuleSetId
   name: string
+  professionStory?: import("@/character/profession-setup/story").ProfessionStory
   characterImage?: string
   level: string
   proficiency: number | boolean[]

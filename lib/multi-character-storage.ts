@@ -1,3 +1,4 @@
+import { hydrateImages, prepareImages, removeArchive, writeArchive } from "@/character/storage/images";
 import {
   SheetData,
   CharacterMetadata,
@@ -268,7 +269,7 @@ function writeCharacterRecord(id: string, data: SheetData): string {
 
     const list = loadCharacterList();
     const index = list.characters.findIndex(char => char.id === id);
-    localStorage.setItem(key, JSON.stringify(record));
+    writeArchive(key, record);
     if (index !== -1) {
       list.characters[index].ruleSetId = record.ruleSetId;
       list.characters[index].lastModified = lastModified;
@@ -317,6 +318,7 @@ export function loadCharacterById(id: string): SheetData | null {
     }
 
     const { parsed } = characterRecord;
+    hydrateImages(CHARACTER_DATA_PREFIX + id, parsed);
     const schemaVersion = parsed.schemaVersion;
     delete parsed.schemaVersion;
     if (
@@ -361,7 +363,7 @@ export function deleteCharacterById(id: string): boolean {
   try {
     flushPendingSheetSaves(id);
     const key = CHARACTER_DATA_PREFIX + id;
-    localStorage.removeItem(key);
+    removeArchive(key);
     deactivateSheetArchive(id);
     return true;
   } catch (error) {
@@ -502,7 +504,12 @@ export function duplicateCharacter(originalId: string, newName: string): SheetDa
 }
 
 // ===== 数据迁移（快速失败策略） =====
-export function migrateToMultiCharacterStorage(): void {
+export function migrateToMultiCharacterStorage() {
+  migrateLegacyArchives();
+  return prepareImages(CHARACTER_DATA_PREFIX);
+}
+
+function migrateLegacyArchives(): void {
   console.log('[Migration] Starting multi-character storage migration...');
 
   try {
@@ -825,7 +832,7 @@ export function cleanupOrphanedCharacterData(): number {
     // 5. 删除所有孤立数据
     orphanedKeys.forEach(key => {
       console.log(`[Cleanup] Removing orphaned character data: ${key}`);
-      localStorage.removeItem(key);
+      removeArchive(key);
     });
 
     // 6. 报告清理结果

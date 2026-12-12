@@ -1,4 +1,5 @@
 "use client"
+import { ProfessionTitle } from "../layout/daggerheart-paper"
 
 import type React from "react"
 import { memo, Fragment, useEffect, useId, useMemo, useRef, useState } from "react"
@@ -216,7 +217,7 @@ export const HeaderSection = memo(function HeaderSection({
                   onClick={openProfessionModal}
                   className="flex-1 text-gray-800 text-xs text-left px-2 py-0.5 hover:bg-gray-50 focus:outline-none"
                 >
-                  {formData.professionRef?.name || <span className="print:hidden">选择职业</span>}
+                  {ruleSet.id === "daggerheart" ? <ProfessionTitle card={formData.cards?.[0]} name={formData.professionRef?.name} /> : formData.professionRef?.name || <span className="print:hidden">选择职业</span>}
                 </button>
               {formData.professionRef?.name && (
                 <>

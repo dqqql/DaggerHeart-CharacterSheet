@@ -1,4 +1,6 @@
 "use client"
+import { sheetStyle } from "./layout/daggerheart-paper"
+import { DaggerheartStory } from "./character-sheet-page-two-sections/daggerheart-story"
 
 import type React from "react"
 import { useEffect, useRef, useState } from "react"
@@ -72,7 +74,8 @@ function findFirstEmptyInventorySlot(cards: StandardCard[] | undefined): number 
 }
 
 export default function CharacterSheetPageTwo() {
-  const { setSheetData: setFormData } = useSheetStore()
+  const setFormData = useSheetStore(state => state.setSheetData)
+  const [showUpgrades, setShowUpgrades] = useState(false)
   const safeFormData = useSafeSheetData()
   const updateHPMax = useSheetStore((state) => state.updateHPMax)
   const updateStressMax = useSheetStore((state) => state.updateStressMax)
@@ -592,19 +595,26 @@ export default function CharacterSheetPageTwo() {
         <div
           data-ri-sheet-page="cards"
           className="a4-page p-2 bg-white text-gray-800 shadow-lg print:shadow-none rounded-md"
-          style={{ width: "210mm" }}
+          data-dh-page={ruleSet.id === "daggerheart" ? "back" : undefined}
+          style={ruleSet.id === "daggerheart" ? sheetStyle(safeFormData.cards?.[0]) : { width: "210mm" }}
         >
-          <PageHeader />
-
-          <CharacterDescriptionSection formData={safeFormData} handleInputChange={handleInputChange} />
-
+          {ruleSet.id === "daggerheart" ? <DaggerheartStory sheet={safeFormData} /> : <>
+            <PageHeader />
+            <CharacterDescriptionSection formData={safeFormData} handleInputChange={handleInputChange} />
+          </>}
           <CardDeckSection
             formData={safeFormData}
             onCardChange={handleCardChange}
             onInventoryCardChange={handleInventoryCardChange}
           />
 
-          <div className="mt-3 grid grid-cols-3 gap-3 text-m">
+          {ruleSet.id === "daggerheart" && (
+            <button type="button" className="dh-upgrades print:hidden" aria-expanded={showUpgrades}
+              onClick={() => setShowUpgrades(!showUpgrades)}>
+              {showUpgrades ? "收起升级选项" : "展开升级选项"}
+            </button>
+          )}
+          <div hidden={ruleSet.id === "daggerheart" && !showUpgrades} className="mt-3 grid grid-cols-3 gap-3 text-m">
             <UpgradeSection
               tier={1}
               title={ruleSet.capabilities.ancestryExperience ? "T2：等级2-4" : "位阶2 等级 2-4"}

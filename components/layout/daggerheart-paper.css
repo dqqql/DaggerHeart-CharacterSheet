@@ -1,0 +1,149 @@
+/* Daggerheart's editor and print renderer mount the same two paper pages. */
+.a4-page[data-dh-page] {
+  padding: 0 14px 14px !important;
+  border-radius: 0;
+  color: #292929;
+  font-family: "Songti SC", SimSun, serif;
+  --edge: #858585;
+}
+[data-dh-page] :is(input, textarea) { font-family: inherit; border-radius: 0; }
+[data-dh-page] :is(input, textarea, button):focus-visible { outline: 2px solid var(--dh-accent); }
+[data-dh-page] .bg-gray-800 { background-color: var(--dh-ink); }
+[data-dh-page] .border-gray-800 { border-color: var(--dh-ink); }
+[data-dh-page] > .bg-gray-800, .dh-back-header {
+  margin: 0 -14px 14px;
+  padding: 8px 14px;
+  background: #f5f4f1;
+  color: #292929;
+  border-bottom: 1px solid var(--dh-ink);
+}
+[data-dh-page] > .bg-gray-800 :is(.text-gray-300, .text-gray-200, span.text-white) { color: #494949; font-weight: bold; }
+[data-dh-page] > .bg-gray-800 > div:first-child, .dh-back-header strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  margin: -8px 0 -8px -14px;
+  background: var(--dh-ink);
+  width: 264px;
+  height: auto;
+  min-height: 80px;
+  color: white;
+  clip-path: polygon(0 0,100% 0,90% 100%,0 100%);
+}
+[data-dh-page] > .bg-gray-800 > div:first-child > label { display: none; }
+[data-dh-page] > .bg-gray-800 > div:first-child :is(.group,button) {
+  background: transparent !important;
+  color: white !important;
+  border: none;
+  height: auto;
+  font-size: 24px;
+}
+[data-dh-page] > .bg-gray-800 > div:first-child .group { width: 252px; align-items: center; }
+[data-dh-page] > .bg-gray-800 > div:first-child button:first-child { padding: 0; }
+[data-dh-page] > .bg-gray-800 > div:first-child button:last-child:not(:first-child) { width: 26px; padding-right: 12px; }
+.dh-summary { display: grid; grid-template-columns: 242px 1fr; gap: 10px; align-items: center; margin-bottom: 20px; }
+.dh-summary > .flex, .dh-summary > .flex .gap-2 { gap: 5px; }
+.dh-summary .w-24 { width: 84px; }
+.dh-summary > div:nth-child(2) { margin-top: 0; }
+.dh-summary > div:nth-child(2) > .grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; }
+.dh-summary .h-14 { height: 70px; }
+.dh-columns { display: grid; grid-template-columns: 44% minmax(0,1fr); gap: 14px; }
+.dh-columns > div { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.dh-panel {
+  position: relative;
+  min-width: 0;
+  padding: 0 8px 6px;
+  border: 1px solid var(--edge);
+  background: white;
+}
+/* Anchor the accent to the padding box, independent of title margins or page zoom. */
+.dh-panel::before {
+  content: "";
+  position: absolute;
+  inset: 2px 0 auto;
+  border-top: 2px solid var(--dh-accent);
+  pointer-events: none;
+}
+.dh-panel::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg,transparent 45%,var(--edge) 46% 52%,white 53%);
+  pointer-events: none;
+}
+.dh-panel > h3 {
+  position: relative;
+  width: fit-content;
+  margin: -10px auto 4px;
+  padding: 2px 28px;
+  background: var(--dh-ink);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  clip-path: polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);
+}
+.dh-panel[aria-label="生命值与压力"] .flex-wrap { gap: 2px; }
+.dh-panel[aria-label="生命值与压力"] .flex-wrap > div { width: 15px; }
+.dh-panel[aria-label="经历"] input { padding-block: 2px; }
+.dh-panel > div > h3, .dh-panel > div > div:first-child > h3 { display: none; }
+.dh-panel > div > div:has(> h3:only-child) { display: none; }
+.dh-panel[aria-label="背包"] > div > div:first-child { position: absolute; top: 5px; right: 5px; }
+.dh-panel .markdown-content { border: 0; }
+.dh-panel .py-1 { margin-bottom: 0; }
+.dh-panel[aria-label="金币"] .gap-6 { gap: 12px; }
+.dh-panel[aria-label="金币"] .gap-2 { gap: 6px; }
+.dh-panel[aria-label="装备护甲"] h4 { display: none; }
+.dh-columns > div > section:last-child { flex: 1; }
+.dh-back-header { display: flex; align-items: center; justify-content: space-between; font-size: 18px; }
+/* The native artwork includes the sloped edge and both domain glyphs. */
+[data-dh-page] > .bg-gray-800 > div:first-child:has(.dh-profession-art),
+.dh-back-header strong:has(.dh-profession-art) {
+  background: transparent;
+  clip-path: none;
+  align-self: center;
+  min-height: 74px;
+}
+[data-dh-page] > .bg-gray-800 > div:first-child .group:has(.dh-profession-art) {
+  position: relative;
+  width: 264px;
+}
+/* The source crop includes a sliver of the adjacent form field. */
+.dh-profession-art {
+  display: block;
+  width: 264px;
+  height: 74px;
+  clip-path: polygon(0 0, 99% 0, 85% 100%, 0 100%);
+}
+[data-dh-page] .group:has(.dh-profession-art) button[title] {
+  position: absolute;
+  bottom: 4px;
+  right: 20px;
+  color: white;
+}
+.dh-guide, .dh-stories { display: grid; gap: 16px; margin: 24px 0; font-size: 12px; line-height: 1.5; }
+.dh-guide { grid-template-columns: 144px 1fr 1fr; }
+.dh-guide p { margin: 10px 6px; }
+.dh-stories { grid-template-columns: 1fr 1fr; }
+[data-dh-page="back"] .dh-panel textarea { display: block; width: 100%; resize: none; border-bottom: 1px solid #bbb; padding: 2px; }
+.dh-guide textarea { height: 116px; }
+.dh-stories div textarea:first-child { color: var(--dh-ink); font-weight: bold; border-bottom: none !important; }
+.dh-stories button { position: absolute; top: 6px; right: 8px; font-size: 10px; color: var(--dh-ink); }
+.dh-stories .dh-panel { padding-top: 0; }
+.dh-stories h3 { margin-bottom: 12px; }
+.dh-upgrades { width: 100%; padding: 6px; margin-top: 14px; background: var(--dh-ink); color: white; }
+.dh-upgrades + [hidden] { display: none; }
+@media print {
+  .export-preview-shell--daggerheart .a4-page[data-dh-page] { zoom: .95; print-color-adjust: exact; }
+  .export-preview-shell--daggerheart .page-one .a4-page[data-dh-page] {
+    zoom: .87;
+    margin-inline: auto;
+  }
+  [data-dh-page] .dh-columns > div { gap: 15px; }
+  [data-dh-page] .dh-upgrades + div { display: none; }
+  [data-dh-page] .dh-panel { break-inside: avoid; }
+}

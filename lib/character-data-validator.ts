@@ -1,3 +1,4 @@
+import { normalizeProfessionStory } from "@/character/profession-setup/story"
 /**
  * 角色数据验证器 - 通用的数据验证和清理功能
  * 
@@ -181,6 +182,7 @@ export function cleanAndNormalizeData(data: any): SheetData {
               }),
           )
         : undefined,
+    professionStory: normalizeProfessionStory(data.professionStory),
     characterImage: data.characterImage ? String(data.characterImage) : undefined,
 
     // 卡牌

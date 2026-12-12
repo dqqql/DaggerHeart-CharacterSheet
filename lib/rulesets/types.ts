@@ -24,7 +24,6 @@ export interface RuleSetCapabilities {
   extendedCardTypes: boolean
   guide: boolean
   gmPanel: boolean
-  characterCode: boolean
   officialImagePack: boolean
   printPreview: boolean
   keyboardPageNavigation: boolean

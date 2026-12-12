@@ -19,7 +19,6 @@ import {
   FileText,
   FileType,
   FolderOpen,
-  KeyRound,
   Layers,
   Package,
   Plus,
@@ -49,7 +48,6 @@ interface MainModeProps extends BottomDockBaseProps {
   onToggleNotebook: () => void
   onPrintAll: () => void
   onOpenSealDiceExport: () => void
-  onOpenCharacterCodeExport: () => void
   onQuickExportJSON: () => void
   onQuickExportPDF: () => void
   onQuickExportHTML: () => void
@@ -68,7 +66,6 @@ interface PreviewModeProps extends BottomDockBaseProps {
   onExportHTML: () => void
   onExportJSON: () => void
   onOpenSealDiceExport: () => void
-  onOpenCharacterCodeExport: () => void
   onOpenZootExport?: () => void
   onOpenDholExport: () => void
   onClose: () => void
@@ -192,9 +189,7 @@ function MainModeContent(props: MainModeProps) {
             <TooltipContent side="top">
               <p>导出角色卡</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {ruleSet.capabilities.characterCode
-                  ? "导出为 PDF、HTML、JSON 或角色码"
-                  : ruleSet.capabilities.zootExport
+                {ruleSet.capabilities.zootExport
                     ? "导出为 PDF、HTML、JSON 或发送到 ZOOT"
                     : "导出为 PDF、HTML 或 JSON"}
               </p>
@@ -206,15 +201,7 @@ function MainModeContent(props: MainModeProps) {
               打开导出预览界面
             </DropdownMenuItem>}
             {ruleSet.capabilities.printPreview && <DropdownMenuSeparator />}
-            {ruleSet.capabilities.characterCode && <DropdownMenuItem
-              data-testid="export-character-code-item"
-              onClick={props.onOpenCharacterCodeExport}
-              className={cn(isMobile && "px-4 py-3")}
-            >
-              <KeyRound className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              导出角色码
-            </DropdownMenuItem>}
-            {ruleSet.capabilities.characterCode && <DropdownMenuItem onClick={props.onOpenSealDiceExport} className={cn(isMobile && "px-4 py-3")}>
+            {ruleSet.id === "daggerheart" && <DropdownMenuItem onClick={props.onOpenSealDiceExport} className={cn(isMobile && "px-4 py-3")}>
               <Dice5 className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
               导出到骰子
             </DropdownMenuItem>}
@@ -368,16 +355,7 @@ function PreviewModeContent(props: PreviewModeProps) {
       >
         导出为 JSON
       </Button>
-      {ruleSet.capabilities.characterCode && <Button
-        onClick={props.onOpenCharacterCodeExport}
-        className={cn(
-          "whitespace-nowrap bg-primary text-primary-foreground hover:bg-primary/90 focus:outline-none",
-          isMobile ? "px-6 py-3 text-base" : "px-4 py-2 text-sm",
-        )}
-      >
-        导出角色码
-      </Button>}
-      {ruleSet.capabilities.characterCode && <Button
+      {ruleSet.id === "daggerheart" && <Button
         onClick={props.onOpenSealDiceExport}
         className={cn(
           "whitespace-nowrap bg-primary text-primary-foreground hover:bg-primary/90 focus:outline-none",
