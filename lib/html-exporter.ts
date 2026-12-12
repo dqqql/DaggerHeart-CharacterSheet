@@ -11,7 +11,6 @@ import { SheetData } from './sheet-data'
 import { CardType, getStandardCardsByTypeAsync } from '@/card'
 import { StandardCard } from '@/card/card-types'
 import { UnifiedProgressModalManager } from '@/components/ui/unified-progress-modal'
-import { embeddedStyles, hasEmbeddedStyles, getStylesInfo } from './embedded-styles'
 
 // 扩展Window接口以支持gc函数
 declare global {
@@ -81,19 +80,38 @@ function isLocalFileEnvironment(): boolean {
 /**
  * 提取页面样式
  */
-function extractPageStyles(): string {
-  const isLocal = isLocalFileEnvironment()
-  
-  // 优先使用嵌入的样式
-  if (hasEmbeddedStyles()) {
-    const stylesInfo = getStylesInfo()
-    console.log(`[HTML导出] 使用嵌入的CSS样式 (${stylesInfo.sizeKB} KB)`)
-    return embeddedStyles
+async function inlineLocalCssAssets(css: string, baseURL: string): Promise<string> {
+  const references = [...css.matchAll(/url\(\s*(?:"([^"]+)"|'([^']+)'|([^\s)]+))\s*\)/g)]
+  const replacements = new Map<string, string>()
+
+  for (const match of references) {
+    const source = match[1] || match[2] || match[3]
+    if (!source || source.startsWith('data:') || source.startsWith('#') || replacements.has(match[0])) continue
+    try {
+      const url = new URL(source, baseURL)
+      if (url.origin !== window.location.origin || !['http:', 'https:'].includes(url.protocol)) continue
+      const response = await fetch(url.href)
+      if (!response.ok) continue
+      const blob = await response.blob()
+      const dataURL = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.onerror = () => reject(reader.error)
+        reader.readAsDataURL(blob)
+      })
+      replacements.set(match[0], `url("${dataURL}")`)
+    } catch (error) {
+      console.warn(`[HTML导出] 无法内联CSS资源: ${source}`, error)
+    }
   }
-  
-  // 如果没有嵌入样式，尝试从页面提取（作为后备方案）
-  console.warn('[HTML导出] 未找到嵌入的CSS样式，尝试从页面提取...')
+
+  return css.replace(/url\(\s*(?:"[^"]+"|'[^']+'|[^\s)]+)\s*\)/g, match => replacements.get(match) ?? match)
+}
+
+async function extractPageStyles(): Promise<string> {
+  const isLocal = isLocalFileEnvironment()
   const allStyles: string[] = []
+  const seenStyles = new Set<string>()
 
   // 获取所有样式表
   for (const stylesheet of document.styleSheets) {
@@ -108,26 +126,39 @@ function extractPageStyles(): string {
         console.warn(`本地环境无法访问外部样式表: ${stylesheet.href}`)
       }
 
-      if (cssText) {
-        allStyles.push(cssText)
+      if (cssText && !seenStyles.has(cssText)) {
+        seenStyles.add(cssText)
+        allStyles.push(await inlineLocalCssAssets(cssText, stylesheet.href || window.location.href))
       }
     } catch (error) {
       console.warn('无法访问样式表:', error)
     }
   }
 
-  // 获取内联样式
-  const styleElements = document.querySelectorAll('style')
-  styleElements.forEach(style => {
-    if (style.textContent) {
-      allStyles.push(style.textContent)
+  // CSSOM contains linked sheets and inline <style> elements. If a linked
+  // sheet is inaccessible, a page's inline font style alone is insufficient.
+  const printRoot = document.querySelector('.print-all-pages')
+  const currentCSS = allStyles.join('\n')
+  const needsPaper = !!printRoot?.querySelector('[data-dh-page]') && !currentCSS.includes('[data-dh-page')
+  const needsBeastForms = !!printRoot?.querySelector('.beast-form-sheet') && !currentCSS.includes('.beast-form-sheet')
+  const needsRhodes = printRoot?.classList.contains('rhodes-island-shell') && !currentCSS.includes('.rhodes-island-shell')
+  if (allStyles.length === 0 || needsPaper || needsBeastForms || needsRhodes) {
+    const { embeddedStyles, hasEmbeddedStyles, getStylesInfo } = await import('./embedded-styles')
+    if (hasEmbeddedStyles()) {
+      console.warn(`[HTML导出] 使用嵌入的CSS后备样式 (${getStylesInfo().sizeKB} KB)`)
+      allStyles.push(await inlineLocalCssAssets(embeddedStyles, window.location.href))
+    } else if (allStyles.length === 0) {
+      console.warn('未能提取到任何CSS样式，将使用基础后备样式')
+      allStyles.push(getBasicFallbackStyles())
     }
-  })
+  }
 
-  // 如果没有提取到任何样式，提供基础样式作为后备
-  if (allStyles.length === 0) {
-    console.warn('未能提取到任何CSS样式，将使用基础后备样式')
-    return getBasicFallbackStyles()
+  if (printRoot?.querySelector('[data-dh-page]') &&
+      !allStyles.some(css => /@font-face\s*\{[^}]*font-family:\s*["']?Reference Ink/i.test(css))) {
+    allStyles.push(await inlineLocalCssAssets(
+      '@font-face{font-family:"Reference Ink";src:url("/print-templates/form-ink.woff2") format("woff2")}',
+      window.location.href,
+    ))
   }
 
   return allStyles.join('\n')
@@ -152,8 +183,7 @@ function getBasicFallbackStyles(): string {
  */
 function cleanupExtractedHTML(htmlContent: string): string {
   return htmlContent
-    // 移除data属性（保留字体调整相关的和state属性）
-    .replace(/\s*data-(?!text|max-font|min-font|state)[^=]*="[^"]*"/g, '')
+    // Keep data attributes: paper, optional-page and Rhodes CSS rely on them.
     // 移除React和Next.js相关属性
     .replace(/\s*data-react[^=]*="[^"]*"/g, '')
     .replace(/\s*on[a-z]+="[^"]*"/g, '')
@@ -690,7 +720,7 @@ function extractPrintPreviewHTML(onProgress?: ProgressCallback): Promise<string>
         '[style*="display: none"]', '.hidden', // 隐藏元素
         '[data-reactroot]', '[data-react-helmet]', // React元素
         '#__next', '#__NEXT_DATA__', // Next.js元素
-        'noscript' // noscript标签
+        'noscript', 'style' // styles are collected from CSSOM above
       ]
 
       elementsToRemove.forEach(selector => {
@@ -741,6 +771,7 @@ function extractPrintPreviewHTML(onProgress?: ProgressCallback): Promise<string>
       
       // 替换图片为Base64
       extractedHTML = replaceImagesWithBase64(extractedHTML, imageMap)
+      extractedHTML = await inlineLocalCssAssets(extractedHTML, window.location.href)
 
       resolve(extractedHTML)
     } catch (error) {
@@ -756,7 +787,7 @@ async function generateFullHTML(formData: SheetData, options: HTMLExportOptions 
   try {
     const title = await generateDocumentTitle(formData)
     const extractedHTML = await extractPrintPreviewHTML(onProgress)
-    const styles = options.includeStyles !== false ? extractPageStyles() : ''
+    const styles = options.includeStyles !== false ? await extractPageStyles() : ''
 
     const html = `<!DOCTYPE html>
 <html lang="zh-CN" data-version="1.0" data-exporter="daggerheart-character-sheet">
@@ -994,6 +1025,10 @@ function generateInlineCSS(extractedStyles: string): string {
     .print-all-pages .page-rhodes-relationships,
     .print-all-pages .page-three,
     .print-all-pages .page-four,
+    .print-all-pages .page-five,
+    .print-all-pages .page-iknis,
+    .print-all-pages .page-beast-forms,
+    .print-all-pages .page-martial-stances,
     .print-all-pages .page-adventure-notes {
       display: block;
       padding: 0;
@@ -1102,6 +1137,9 @@ function generateInlineCSS(extractedStyles: string): string {
       .print-all-pages .page-three,
       .print-all-pages .page-four,
       .print-all-pages .page-five,
+      .print-all-pages .page-iknis,
+      .print-all-pages .page-beast-forms,
+      .print-all-pages .page-martial-stances,
       .print-all-pages .page-adventure-notes {
         display: block;
         padding: 0;

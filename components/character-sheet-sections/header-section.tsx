@@ -203,7 +203,7 @@ export const HeaderSection = memo(function HeaderSection({
               onChange={(e) => setEditingValue(e.target.value)}
               onKeyDown={handleEditKeyDown}
               onBlur={saveEditingName}
-              className="w-56 bg-white border border-gray-400 text-gray-800 rounded p-1 h-7 text-xs px-2 focus:outline-none focus:border-blue-500"
+              className="dh-profession-editor w-56 bg-white border border-gray-400 text-gray-800 rounded p-1 h-7 text-xs px-2 focus:outline-none focus:border-blue-500"
               autoFocus
             />
           ) : (
@@ -215,7 +215,7 @@ export const HeaderSection = memo(function HeaderSection({
                 <button
                   type="button"
                   onClick={openProfessionModal}
-                  className="flex-1 text-gray-800 text-xs text-left px-2 py-0.5 hover:bg-gray-50 focus:outline-none"
+                  className="dh-profession-choice flex-1 text-gray-800 text-xs text-left px-2 py-0.5 hover:bg-gray-50 focus:outline-none"
                 >
                   {ruleSet.id === "daggerheart" ? <ProfessionTitle card={formData.cards?.[0]} name={formData.professionRef?.name} /> : formData.professionRef?.name || <span className="print:hidden">选择职业</span>}
                 </button>

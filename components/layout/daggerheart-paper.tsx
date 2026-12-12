@@ -24,7 +24,7 @@ export function ProfessionTitle({ card, name }: { card?: StandardCard; name?: st
     ? PROFESSION_THEMES[id].name
     : name || card?.name
   if (!id || (title && title !== PROFESSION_THEMES[id].name)) {
-    return <span>{title || <span className="print:hidden">选择职业</span>}</span>
+    return <span className="dh-profession-label">{title || <span className="print:hidden">选择职业</span>}</span>
   }
   return <img className="dh-profession-art" src={`${getBasePath()}/profession-headers/${id}.webp`} alt={title || PROFESSION_THEMES[id].name} />
 }

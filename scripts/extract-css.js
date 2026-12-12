@@ -12,7 +12,8 @@ const path = require('path');
 // 配置
 const CONFIG = {
   // CSS文件目录
-  cssDir: path.join(__dirname, '../out/_next/static/css'),
+  // next build writes the current CSS here; out can contain an older export.
+  cssDir: path.join(__dirname, '../.next/static/css'),
   // 输出文件路径
   outputFile: path.join(__dirname, '../lib/embedded-styles.ts'),
   // 是否压缩CSS（关闭压缩以保留所有样式）
@@ -91,15 +92,8 @@ function processCSS(css, compress = true) {
     processed = processed.replace(/\n\/\/#\s*sourceMappingURL=.*/g, '');
   }
 
-  // 移除字体文件的外部引用（如果有的话）
-  // 这些在纯静态环境下可能无法加载
-  processed = processed.replace(/@font-face\s*{[^}]*url\([^)]*\)[^}]*}/g, (match) => {
-    if (match.includes('http://') || match.includes('https://') || match.includes('data:')) {
-      return match; // 保留在线字体和data URL
-    }
-    console.log('⚠️  移除了本地字体引用（在file://协议下可能无法加载）');
-    return ''; // 移除本地字体引用
-  });
+  // Keep asset references in the snapshot. HTML export embeds same-origin CSS
+  // url() resources as data URLs before writing the standalone file.
 
   // 压缩CSS（可选）
   if (compress) {
