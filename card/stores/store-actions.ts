@@ -48,6 +48,29 @@ const builtinLoaders = {
   'rhodes-island': () => import('../../data/cards/builtin-rhodes-island.compiled.json'),
 } satisfies Record<RuleSetId, () => Promise<unknown>>;
 const builtinRuleSets: RuleSetId[] = ['daggerheart', 'rhodes-island'];
+const PREINSTALLED_PACKS_KEY = 'dh_preinstalled_packs_v1';
+const HOPE_FEAR_PACK_ID = 'hope-fear-v1';
+const HOPE_FEAR_PACK_NAME = '希望与恐惧';
+const HOPE_FEAR_PACK_FILE = '希望与恐惧dhsheet卡包v1.0.json';
+const normalizePackName = (name: string) => name.normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+const isHopeFearBatch = (batch: Pick<BatchInfo, 'name' | 'fileName'>) =>
+  normalizePackName(batch.name) === normalizePackName(HOPE_FEAR_PACK_NAME) ||
+  batch.fileName === HOPE_FEAR_PACK_FILE;
+
+function getSeededPackIds(): string[] {
+  const stored = localStorage.getItem(PREINSTALLED_PACKS_KEY);
+  if (!stored) return [];
+  try {
+    const ids = JSON.parse(stored);
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function markPackSeeded(ids: string[]) {
+  localStorage.setItem(PREINSTALLED_PACKS_KEY, JSON.stringify([...new Set([...ids, HOPE_FEAR_PACK_ID])]));
+}
 const { variantTypes: builtinVariantTypes, ...builtinCustomFields } = builtinMetadata.customFieldDefinitions;
 
 interface BuiltinPayload {
@@ -291,6 +314,30 @@ export const createStoreActions = (
         get()._rebuildCardsByType();
         get()._rebuildSubclassIndex();
 
+        // Import through the normal custom-batch path so the pack remains removable.
+        // importCards requires an initialized store; callers still await this promise.
+        set({ initialized: true });
+        if (!isServer) {
+          const seededIds = getSeededPackIds();
+          if (!seededIds.includes(HOPE_FEAR_PACK_ID)) {
+            if ([...get().batches.values()].some(batch => !batch.isSystemBatch && isHopeFearBatch(batch))) {
+              markPackSeeded(seededIds);
+            } else {
+              const { default: pack } = await import('../../data/cards/preinstalled-hope-fear.json');
+              const result = await get().importCards(pack as ImportData, HOPE_FEAR_PACK_FILE);
+              const savedIndex = localStorage.getItem(STORAGE_KEYS.INDEX);
+              const batchIsSaved = !!(result.batchId &&
+                localStorage.getItem(`${STORAGE_KEYS.BATCH_PREFIX}${result.batchId}`) &&
+                savedIndex && JSON.parse(savedIndex).batches?.[result.batchId]);
+              if (result.success && batchIsSaved) {
+                markPackSeeded(seededIds);
+              } else {
+                console.error('[UnifiedCardStore] Failed to preinstall 希望与恐惧:', result.errors);
+              }
+            }
+          }
+        }
+
         requestedRuleSets.forEach(id => readyRuleSets.add(id));
         set({ initialized: true, loading: false, stats: null });
         if (typeof performance !== 'undefined' && !performance.getEntriesByName('card-store-ready', 'mark').length) {
@@ -354,7 +401,7 @@ export const createStoreActions = (
         const keysToRemove: string[] = [];
         for (const key of Object.keys(localStorage)) {
           // Remove all batch data and index
-          if (key.startsWith(STORAGE_KEYS.BATCH_PREFIX) || key === STORAGE_KEYS.INDEX) {
+          if (key.startsWith(STORAGE_KEYS.BATCH_PREFIX) || key === STORAGE_KEYS.INDEX || key === PREINSTALLED_PACKS_KEY) {
             keysToRemove.push(key);
           }
         }
@@ -1243,6 +1290,7 @@ export const createStoreActions = (
 
   getBatchManagementRows: () => {
     const state = get();
+    loadStorageSizes();
 
     return Array.from(state.batches.values()).map((batch): BatchManagementRow => {
       const normalizedBatch = normalizeBatchInfo(batch);
@@ -1255,7 +1303,9 @@ export const createStoreActions = (
         lastUpdatedAt: normalizedBatch.lastUpdatedAt ?? normalizedBatch.importTime,
         cardCount: normalizedBatch.cardCount,
         cardTypes: normalizedBatch.cardTypes,
-        storageSize: normalizedBatch.size,
+        storageSize: normalizedBatch.isSystemBatch
+          ? normalizedBatch.size
+          : storedBatchSizes.get(`${STORAGE_KEYS.BATCH_PREFIX}${normalizedBatch.id}`) ?? normalizedBatch.size,
         isSystemBatch: normalizedBatch.isSystemBatch ?? false,
         disabled: normalizedBatch.disabled ?? false,
         sourceKind: normalizedBatch.sourceKind ?? inferSourceKind(normalizedBatch.fileName, normalizedBatch.isSystemBatch),

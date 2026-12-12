@@ -29,6 +29,7 @@ describe("unified card store initialization", () => {
 
   it("shares one in-flight promise across concurrent callers", async () => {
     vi.useFakeTimers()
+    localStorage.setItem('dh_preinstalled_packs_v1', '["hope-fear-v1"]')
     const migration = deferred<null>()
     let state: any
     const set = vi.fn((partial: any) => {
@@ -72,6 +73,7 @@ describe("unified card store initialization", () => {
 
   it("clears the in-flight cache after a failed attempt so initialization can retry", async () => {
     vi.useFakeTimers()
+    localStorage.setItem('dh_preinstalled_packs_v1', '["hope-fear-v1"]')
     vi.spyOn(console, "error").mockImplementation(() => {})
     let state: any
     const set = vi.fn((partial: any) => {
@@ -128,10 +130,11 @@ describe("unified card store initialization", () => {
 
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })
       const otherRuleSet = firstRuleSet === "daggerheart" ? "rhodes-island" : "daggerheart"
-      expect(state.cards.size).toBe(firstRuleSet === "daggerheart" ? 321 : 363)
+      expect(state.cards.size).toBe(firstRuleSet === "daggerheart" ? 388 : 430)
       expect(state.batches.get(BUILTIN_BATCH_ID)?.disabled).toBe(true)
       expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(firstRuleSet, CardType.Domain))?.length).toBeGreaterThan(0)
-      expect(state.cardsByRuleSetAndType.has(createRuleSetTypeKey(otherRuleSet, CardType.Domain))).toBe(false)
+      expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(otherRuleSet, CardType.Domain))?.length ?? 0)
+        .toBe(firstRuleSet === 'rhodes-island' ? 21 : 0)
       expect(preprocess).not.toHaveBeenCalled()
       expect(computeStats).not.toHaveBeenCalled()
       await vi.runOnlyPendingTimersAsync()
@@ -140,14 +143,14 @@ describe("unified card store initialization", () => {
 
       activeRuleSet = otherRuleSet
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })
-      expect(state.cards.size).toBe(684)
+      expect(state.cards.size).toBe(751)
       expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(otherRuleSet, CardType.Domain))?.length).toBeGreaterThan(0)
       activeRuleSet = undefined
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })
       await vi.runOnlyPendingTimersAsync()
       expect(state.batches.get(BUILTIN_BATCH_ID)?.disabled).toBe(true)
       expect(localStorage.getItem(STORAGE_KEYS.INDEX)).toBe(savedIndex)
-      expect(convert).not.toHaveBeenCalled()
+      expect(convert).toHaveBeenCalledTimes(1)
       expect(preprocess).toHaveBeenCalledTimes(1)
     },
   )
