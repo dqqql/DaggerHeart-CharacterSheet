@@ -130,7 +130,7 @@ describe("unified card store initialization", () => {
 
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })
       const otherRuleSet = firstRuleSet === "daggerheart" ? "rhodes-island" : "daggerheart"
-      expect(state.cards.size).toBe(firstRuleSet === "daggerheart" ? 388 : 430)
+      expect(state.cards.size).toBe(firstRuleSet === "daggerheart" ? 388 : 475)
       expect(state.batches.get(BUILTIN_BATCH_ID)?.disabled).toBe(true)
       expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(firstRuleSet, CardType.Domain))?.length).toBeGreaterThan(0)
       expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(otherRuleSet, CardType.Domain))?.length ?? 0)
@@ -143,7 +143,7 @@ describe("unified card store initialization", () => {
 
       activeRuleSet = otherRuleSet
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })
-      expect(state.cards.size).toBe(751)
+      expect(state.cards.size).toBe(796)
       expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(otherRuleSet, CardType.Domain))?.length).toBeGreaterThan(0)
       activeRuleSet = undefined
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })

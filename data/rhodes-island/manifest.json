@@ -4,18 +4,19 @@
   "generatedFrom": "《共赴明日：罗德岛旅记》TTTRI全资源",
   "counts": {
     "professions": 7,
-    "branches": 70,
+    "branches": 73,
     "ancestries": 35,
     "communities": 15,
-    "domains": 11,
-    "domainCards": 236
+    "domains": 13,
+    "domainCards": 278
   },
   "normalizationNotes": [
     "最终资源共收录231张普通领域卡与5张说明卡牌；说明卡牌继承父卡等级、回想费用记为0，并通过parentCardId关联父卡。",
     "工业领域的“涤净流程”和“前方施工”已由最终卡图确认发布，从旧未发布清单转入正式卡池。",
     "失乡之民的社群能力补全了旧导入结果遗漏的永久替换社群卡规则。",
     "将来源中合并描述的菲林/阿斯兰、埃拉菲亚/麒麟、萨卡兹/鬼/阿纳萨拆分为独立种族，并分别配置推荐经历。",
-    "收录 2026/09/20 快照新增的 14 个职业分支；本源铁卫的元素损伤释义拆分为两张随分支自动配置的损伤卡。"
+    "收录 2026/09/20 快照新增的 14 个职业分支；本源铁卫的元素损伤释义拆分为两张随分支自动配置的损伤卡。",
+    "收录 2026/11/26 快照新增的 3 个近卫职业分支，以及暗流、聚焦各 21 张领域卡。"
   ],
   "files": {
     "catalog": "./catalog.json",
@@ -24,10 +25,10 @@
   },
   "placeholderImage": "/assets/rhodes-island/rhodes-terminal-card-placeholder.webp",
   "bundledDomainImages": {
-    "source": "《共赴明日：罗德岛旅记》TTTRI全资源",
-    "assets": 236,
-    "linkedCards": 236,
-    "regularDomainCards": 231,
+    "source": "《共赴明日：罗德岛旅记》TTTRI全资源 + 2026/11/26 暗流聚焦补充包",
+    "assets": 278,
+    "linkedCards": 278,
+    "regularDomainCards": 273,
     "supplementalCards": 5,
     "missingCards": []
   }

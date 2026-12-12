@@ -32,10 +32,19 @@ interface RhodesBranchStatRule {
 const EMPTY_EFFECTS: RhodesStageEffects = {}
 
 /**
- * 全量审计罗德岛 70 个分支后确认的常驻角色卡数值。
+ * 全量审计罗德岛 73 个分支后确认的常驻角色卡数值。
  * 临时状态、单次掷骰加值和触发式阈值变化不在此处持久化。
  */
 const RHODES_BRANCH_STAT_RULES: Record<string, RhodesBranchStatRule> = {
+  // 近卫 / 撼地者：资深干员起获得一个压力槽。
+  "ri-branch-8cfa6383e6ca": {
+    stages: [
+      {},
+      {},
+      { stressMax: 1 },
+    ],
+    stageLabels: ["撼地震击", "撼地震击+", "撼地震击++"],
+  },
   // 近卫 / 教官。
   "ri-branch-dcb2660eeda4": {
     stages: [

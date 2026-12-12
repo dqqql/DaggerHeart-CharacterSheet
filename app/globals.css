@@ -1837,6 +1837,43 @@ body[data-ruleset="rhodes-island"] [data-ri-archive-manager] .border-t {
   animation: ri-slash-fly-in .25s .35s ease-out forwards;
 }
 
+.rhodes-domain-undercurrent.rhodes-domain-icon--animated .ak-wave1 {
+  animation: ri-wave-in .6s .05s ease-out forwards;
+}
+.rhodes-domain-undercurrent.rhodes-domain-icon--animated .ak-wave2 {
+  animation: ri-wave-in .6s .18s ease-out forwards;
+}
+.rhodes-domain-undercurrent.rhodes-domain-icon--animated .ak-wave3 {
+  animation: ri-wave-in .6s .31s ease-out forwards;
+}
+.rhodes-domain-focus.rhodes-domain-icon--animated .ak-blade-top {
+  animation: ri-focus-top .5s .05s ease-out forwards;
+}
+.rhodes-domain-focus.rhodes-domain-icon--animated .ak-blade-left {
+  animation: ri-focus-left .5s .05s ease-out forwards;
+}
+.rhodes-domain-focus.rhodes-domain-icon--animated .ak-blade-bottom {
+  animation: ri-focus-bottom .5s .05s ease-out forwards;
+}
+.rhodes-domain-focus.rhodes-domain-icon--animated .ak-blade-right {
+  animation: ri-focus-right .5s .05s ease-out forwards;
+}
+.rhodes-domain-focus.rhodes-domain-icon--animated .ak-ring1 {
+  animation: ri-focus-ring .4s .3s cubic-bezier(.34,1.56,.64,1) forwards, ri-focus-pulse-outer 2.8s 1.1s ease-in-out 3;
+}
+.rhodes-domain-focus.rhodes-domain-icon--animated .ak-ring2 {
+  animation: ri-focus-ring .4s .4s cubic-bezier(.34,1.56,.64,1) forwards, ri-focus-pulse-inner 2.8s 1.1s ease-in-out 3;
+}
+
+@keyframes ri-wave-in { from { opacity: 0; transform: translateY(34px); } to { opacity: 1; transform: none; } }
+@keyframes ri-focus-top { from { opacity: 0; transform: translateY(-48px) rotate(-18deg); } to { opacity: 1; transform: none; } }
+@keyframes ri-focus-left { from { opacity: 0; transform: translateX(-48px) rotate(18deg); } to { opacity: 1; transform: none; } }
+@keyframes ri-focus-bottom { from { opacity: 0; transform: translateY(48px) rotate(18deg); } to { opacity: 1; transform: none; } }
+@keyframes ri-focus-right { from { opacity: 0; transform: translateX(48px) rotate(-18deg); } to { opacity: 1; transform: none; } }
+@keyframes ri-focus-ring { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes ri-focus-pulse-outer { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes ri-focus-pulse-inner { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+
 @keyframes ri-center-fade-in { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: scale(1); } }
 @keyframes ri-center-float { 0%,100% { opacity: 1; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2.5px); } }
 @keyframes ri-wing-spread-l { from { opacity: 0; transform: scaleX(.15); } to { opacity: 1; transform: scaleX(1); } }

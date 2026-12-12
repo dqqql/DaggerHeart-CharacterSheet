@@ -10,12 +10,12 @@ describe("getRhodesDomainFilterOptions", () => {
   it("orders primary and secondary domains and marks their boundary", () => {
     const options = getRhodesDomainFilterOptions([
       "工业", "坚阵", "奇迹", "迅攻", "远见", "秘行",
-      "奥术", "心界", "精准", "支柱", "攻坚",
+      "奥术", "心界", "精准", "支柱", "攻坚", "暗流", "聚焦",
     ])
 
     expect(options.map(option => option.value)).toEqual([
       "迅攻", "攻坚", "坚阵", "精准", "奥术", "支柱", "秘行",
-      "远见", "奇迹", "心界", "工业",
+      "远见", "奇迹", "心界", "工业", "暗流", "聚焦",
     ])
     expect(options.filter(option => option.separatorBefore)).toEqual([
       { value: "远见", label: "远见", separatorBefore: "主次领域分界线" },
@@ -64,7 +64,7 @@ describe("getRhodesDomainFilterOptions", () => {
 
     expect(options.map(option => option.value)).toEqual([
       "迅攻", "攻坚", "坚阵", "奥术", "支柱", "秘行",
-      "远见", "奇迹", "心界", "工业",
+      "远见", "奇迹", "心界", "工业", "暗流", "聚焦",
     ])
     expect(options.some(option => option.value === "精准")).toBe(false)
     expect(options.find(option => option.separatorBefore)).toEqual({
