@@ -221,13 +221,25 @@ describe('phase 6 import flow regression coverage', () => {
     const firstImport = await importCustomCards(normalizationImportData, 'initial.json')
     expect(firstImport.success).toBe(true)
 
+    const firstIndex = localStorage.getItem(STORAGE_KEYS.INDEX)
+    const firstPayload = localStorage.getItem(`${STORAGE_KEYS.BATCH_PREFIX}batch-initial`)
     const duplicateImport = await importCustomCards(normalizationImportData, 'duplicate.json')
 
     expect(duplicateImport.success).toBe(false)
     expect(duplicateImport.imported).toBe(0)
-    expect(duplicateImport.errors).toEqual([
-      'Duplicate card IDs found: profession-1, subclass-1, domain-1, variant-1, variant-2',
-    ])
+    const conflicts = [
+      ['profession-1', '夜行者'], ['subclass-1', '夜影'], ['domain-1', '风暴冲击'],
+      ['variant-1', '古代神器'], ['variant-2', '圣物护符'],
+    ]
+    expect(duplicateImport.errors).toHaveLength(conflicts.length)
+    for (const [id, name] of conflicts) {
+      const message = duplicateImport.errors.find(error => error.includes(`ID「${id}」`))
+      expect(message).toContain(name)
+      expect(message).toContain('Phase 6 metadata bootstrap')
+    }
+    expect(localStorage.getItem(STORAGE_KEYS.INDEX)).toBe(firstIndex)
+    expect(localStorage.getItem(`${STORAGE_KEYS.BATCH_PREFIX}batch-initial`)).toBe(firstPayload)
+    expect(useUnifiedCardStore.getState().batches.size).toBe(1)
   })
 
   it('still fails when required fields are missing in relaxed import mode', async () => {
