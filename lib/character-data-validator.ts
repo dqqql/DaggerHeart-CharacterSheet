@@ -57,7 +57,10 @@ export function validateSheetData(data: any): data is SheetData {
   // 检查cards数组中的对象结构
   if (data.cards && data.cards.length > 0) {
     const sampleCard = data.cards[0]
-    if (!sampleCard.id || !sampleCard.name || !sampleCard.type) {
+    // A new sheet has a real placeholder in slot zero until a profession is chosen.
+    const emptySlot = isValidCard(sampleCard) && sampleCard.id.startsWith('empty-') &&
+      sampleCard.name === '' && sampleCard.standarized === true
+    if (!sampleCard?.id || (!sampleCard.name && !emptySlot) || !sampleCard.type) {
       console.warn('Invalid card structure in cards array')
       return false
     }

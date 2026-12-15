@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { extractCharacterDataFromHTML } from '@/lib/html-importer'
-import { cleanAndNormalizeData } from '@/lib/character-data-validator'
+import { cleanAndNormalizeData, validateJSONCharacterData } from '@/lib/character-data-validator'
 import legacySheet from '../fixtures/legacy-sheet.json'
 import { getHTMLContent } from '@/lib/html-exporter'
 import { createDefaultSheetData } from '@/lib/default-sheet-data'
@@ -31,12 +31,22 @@ describe('standalone HTML export layout', () => {
     const request = vi.fn().mockResolvedValue(new Response(css, { headers: { 'Content-Type': 'text/css' } }))
     vi.stubGlobal('fetch', request)
     const sheet = { ...createDefaultSheetData(), ...cleanAndNormalizeData(legacySheet) }
+    sheet.cards = createDefaultSheetData().cards
     const html = await getHTMLContent(sheet)
     expect(html).toContain('href="https://dhsheet.top"')
-    expect(extractCharacterDataFromHTML(html).data).toMatchObject(legacySheet)
+    const imported = extractCharacterDataFromHTML(html)
+    expect(imported.data).toMatchObject(legacySheet)
+    expect(imported.data?.cards).toEqual(sheet.cards)
+    expect(validateJSONCharacterData(JSON.stringify(sheet)).data?.cards).toEqual(sheet.cards)
     expect(request).toHaveBeenCalledWith(expect.stringContaining('/export-styles.css'), { cache: 'no-cache' })
     expect(html).toContain(css)
     expect(html).not.toContain('/export-styles.css')
+  })
+
+  it('rejects a malformed first card that is not an empty slot', () => {
+    const sheet = createDefaultSheetData()
+    sheet.cards[0] = { ...sheet.cards[0], id: 'broken', name: '' }
+    expect(validateJSONCharacterData(JSON.stringify(sheet)).valid).toBe(false)
   })
 
   it('keeps current page selectors and embeds the local Daggerheart font', async () => {
