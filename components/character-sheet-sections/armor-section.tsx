@@ -15,14 +15,20 @@ export const ArmorSection = memo(function ArmorSection({ onOpenArmorModal }: Arm
   const setSheetData = useSheetStore(state => state.setSheetData)
   const [isEditingName, setIsEditingName] = useState(false)
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    const hasCustomArmorContent = !!(formData.armorName || formData.armorBaseScore || formData.armorThreshold || formData.armorFeature || value)
-    const nextSelection = hasCustomArmorContent
-      ? { mode: "custom" as const, id: formData.armorName || undefined }
-      : { mode: "none" as const }
+  const editArmor = (name: string, value: string) => {
+    setSheetData(prev => {
+      const armor = { ...prev, [name]: value }
+      const hasContent = [armor.armorName, armor.armorBaseScore, armor.armorThreshold, armor.armorFeature]
+        .some(part => part?.trim())
+      return {
+        [name]: value,
+        armorSelection: hasContent ? { mode: "custom", id: armor.armorName || undefined } : { mode: "none" },
+      }
+    })
+  }
 
-    setSheetData({ [name]: value, armorSelection: nextSelection })
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    editArmor(e.target.name, e.target.value)
   }
 
   const openArmorModal = () => {
@@ -33,13 +39,7 @@ export const ArmorSection = memo(function ArmorSection({ onOpenArmorModal }: Arm
     setIsEditingName(true)
   }
 
-  const handleNameChange = (value: string) => {
-    setSheetData((prev) => ({
-      ...prev,
-      armorName: value,
-      armorSelection: value ? { mode: "custom", id: value } : { mode: "none" },
-    }))
-  }
+  const handleNameChange = (value: string) => editArmor("armorName", value)
 
   const handleNameSubmit = () => {
     setIsEditingName(false)

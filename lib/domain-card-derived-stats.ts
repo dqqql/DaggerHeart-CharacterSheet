@@ -138,8 +138,10 @@ function createCombatContext(data: CombatContextInput) {
   return {
     equipment: aggregatePresetEquipmentEffects(data),
     ruleSources: getRuleSetDerivedStatSources(data),
+    // A legacy unarmored sheet can retain thresholds without an equipped item.
     wearingArmor: inferArmorSelection(data).mode === "preset"
-      || (data.ruleSetId !== "rhodes-island" && !!(data.armorName || data.armorBaseScore || data.armorThreshold || data.armorFeature)),
+      || (data.ruleSetId !== "rhodes-island" && !!(data.armorName || data.armorBaseScore || data.armorFeature
+        || (data.armorSelection?.mode === "custom" && data.armorThreshold?.trim()))),
     cardIds,
     domainCardIds,
     domainCounts,
