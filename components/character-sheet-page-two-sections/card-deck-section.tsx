@@ -15,6 +15,12 @@ import {
   type RhodesIslandCounterColor,
 } from "@/card/card-types"
 import { isVariantCard, getVariantRealType } from "@/card/card-types"
+import { CustomCardCreatorModal } from "@/components/modals/custom-card-creator-modal"
+import { holdCard, restoreHeldCard, updateHeldCard } from "@/lib/held-card"
+import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
+import { useSheetStore } from "@/lib/sheet-store"
+import { confirm } from "@/components/ui/confirm-dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { CardSelectionModal } from "@/components/modals/card-selection-modal"
 import { CardHoverPreview } from "@/components/ui/card-hover-preview"
 import { useTextModeStore } from "@/lib/text-mode-store"
@@ -378,6 +384,19 @@ export function CardDeckSection({
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const [cardSelectionModalOpen, setCardSelectionModalOpen] = useState(false)
   const [selectedCardIndex, setSelectedCardIndex] = useState<number | null>(null)
+  const [privateCard, setPrivateCard] = useState<{ index: number; deck: "cards" | "inventory_cards"; expected?: StandardCard; editing: boolean }>()
+  const editTarget = (index: number, editing: boolean) => {
+    const deck = activeDeck === "focused" ? "cards" : "inventory_cards"
+    return { index, deck, expected: useSheetStore.getState().sheetData[deck]?.[index], editing } as const
+  }
+  const savePrivateCard = (target: NonNullable<typeof privateCard>, card: StandardCard) => {
+    const store = useSheetStore.getState()
+    if (store.sheetData[target.deck]?.[target.index] !== target.expected) {
+      showFadeNotification({ message: "卡位已变动，未覆盖其他卡牌。", type: "error" })
+      return
+    }
+    store.updateCard(target.index, card.instanceId ? card : holdCard(card), target.deck === "inventory_cards")
+  }
 
   const getActualDeckCards = (deckType: 'focused' | 'inventory'): StandardCard[] => {
     return deckType === 'focused'
@@ -615,6 +634,8 @@ export function CardDeckSection({
           </button>
         </div>
 
+        {daggerheart && <button type="button" disabled={firstEmpty < 0} className="underline text-xs"
+          onClick={() => setPrivateCard(editTarget(firstEmpty, false))}>创建私有卡牌</button>}
         {/* 操作提示 */}
         <div className="!text-xs text-gray-500">
           💡 {daggerheart ? "左键进入卡牌选择，右键移动卡牌到其他卡组" : "左键选择卡牌，右键打开卡牌操作"}
@@ -637,7 +658,7 @@ export function CardDeckSection({
               if (!expanded && index !== firstEmpty) return null
               return <button key={index} type="button" className="dh-add-card print:hidden"
                 onClick={() => handleCardClick(index)}>
-                <span aria-hidden="true">＋</span> 点击添加新领域卡
+                <span aria-hidden="true">＋</span> 点击添加卡牌
               </button>
             }
             const isSelected = false; // 移除选中状态，双卡组系统不需要此功能
@@ -679,6 +700,34 @@ export function CardDeckSection({
                 />
               </div>
             )
+
+            if (daggerheart && !isEmptyCard(card) && getActualDeckCards(activeDeck)[index]?.id === card.id) {
+              return <div key={`card-${activeDeck}-${index}`} className="relative">
+                {cardElement}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="absolute right-1 bottom-1 z-10 bg-white/95 rounded px-1 print:hidden"
+                      aria-label={`${card.name}的副本操作`}>⋯</button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onSelect={() => setPrivateCard(editTarget(index, true))}>编辑当前副本</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!card.originalCard || !card.editedInSheet}
+                      onSelect={() => savePrivateCard(editTarget(index, true), restoreHeldCard(card))}>恢复选入时原版</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={async () => {
+                      const target = editTarget(index, true)
+                      const newest = useUnifiedCardStore.getState().getCardById(card.id)
+                      if (!newest) {
+                        showFadeNotification({ message: "卡库中找不到原卡，当前副本仍保留。", type: "info" }); return
+                      }
+                      if (await confirm({ title: "更新此副本？", description: "用当前卡库版本替换这张卡；此副本的手动编辑会被清除。", confirmText: "更新副本" })) {
+                        savePrivateCard(target, updateHeldCard(card, newest))
+                      }
+                    }}>更新到当前卡库版本</DropdownMenuItem>
+                    {!isSpecial && <DropdownMenuItem onSelect={() => handleMoveCard(index)}>移动到另一卡组</DropdownMenuItem>}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            }
 
             if (formData.ruleSetId !== "rhodes-island" || isEmptyCard(card)) {
               return <div key={`card-${activeDeck}-${index}`}>{cardElement}</div>
@@ -732,6 +781,10 @@ export function CardDeckSection({
         {expanded ? "收起空白卡位" : "展开空白卡位"}
       </button>}
 
+      {privateCard && <CustomCardCreatorModal isOpen characterId="private"
+        editCard={privateCard.editing ? privateCard.expected : undefined}
+        onClose={() => setPrivateCard(undefined)}
+        onCreate={card => { savePrivateCard(privateCard, card); setPrivateCard(undefined) }} />}
       {/* 卡牌选择模态框 */}
       {selectedCardIndex !== null && (
         <CardSelectionModal

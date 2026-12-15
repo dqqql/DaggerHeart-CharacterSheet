@@ -21,14 +21,15 @@ import {
   clearAllCustomCards,
   getBatchDetail,
   getBatchManagementRows,
-  importCustomCards,
   removeBatches,
   setBatchDisabled,
   type ExtendedStandardCard,
-  type ImportData,
   type ImportResult,
 } from '@/card/index'
-import { DhcbImportError, importDhcbCardPackage } from '@/card/utils/dhcb-importer'
+import { DhcbImportError, installCardPackage, listPackageIds, readCardPackage } from '@/card/utils/dhcb-importer'
+import { importOfficialImagePack } from "@/lib/official-image-pack"
+import { useOfficialImagePackStore } from "@/lib/official-image-pack-store"
+import JSZip from "jszip"
 import { CARD_PACKAGE_IMPORT_ACCEPT, isCardPackageArchiveFileName } from '@/card/utils/card-package-file'
 import { STORAGE_KEYS, useUnifiedCardStore } from '@/card/stores/unified-card-store'
 import type { BatchDetail, BatchManagementRow } from '@/card/stores/store-types'
@@ -504,27 +505,42 @@ export default function CardManagerPage() {
 
     for (const file of files) {
       try {
-        if (isCardPackageArchiveFileName(file.name)) {
-          const dhcbResult = await importDhcbCardPackage(file)
-          allResults.push({
-            success: true,
-            imported: dhcbResult.totalCards,
-            errors: dhcbResult.validationErrors,
-            warnings: dhcbResult.warnings,
-            imageErrors: dhcbResult.imageErrors,
-            fileName: file.name,
-            batchId: dhcbResult.batchId,
-            imageCount: dhcbResult.imageCount,
-          })
-        } else {
-          const text = await file.text()
-          const importData: ImportData = JSON.parse(text)
-          const result = await importCustomCards(importData, file.name)
-          allResults.push({ ...result, fileName: file.name })
+        const pack = await readCardPackage(file)
+        if (pack.kind === "official") {
+          const result = await importOfficialImagePack(file)
+          // The import also persists image records. Refresh the same status
+          // store that the home-page official images shortcut uses.
+          useOfficialImagePackStore.getState().setMetadata(result.metadata)
+          allResults.push({ success: true, imported: 0, errors: [], warnings: result.warnings,
+            fileName: file.name, imageCount: result.metadata.imageCount })
+          continue
         }
+        const store = useUnifiedCardStore.getState()
+        if (!store.initialized) await store.initializeSystem()
+        const ids = new Set(listPackageIds(pack.data))
+        const similar = [...useUnifiedCardStore.getState().batches.values()].filter(batch => {
+          if (batch.isSystemBatch) return false
+          if (pack.data.packageId && batch.packageId) return pack.data.packageId === batch.packageId
+          return pack.data.name === batch.name && (pack.data.author || "") === (batch.author || "")
+            && batch.cardIds.some(id => ids.has(id))
+        })
+        if (similar.length > 1) throw new DhcbImportError("发现多个可能的旧包，无法安全判断要更新哪一个。请明确卡包 ID 或检查冲突包。")
+        const target = similar[0]
+        if (target && !await confirm({
+          title: "替换已安装卡包？",
+          description: `「${target.name}」 ${target.version || "未标版本"} → ${pack.data.version || "未标版本"}。保留启停状态，已选入角色的卡牌不变。`,
+          confirmText: "替换卡包",
+        })) {
+          allResults.push({ success: false, imported: 0, errors: ["已取消替换，原卡包未改动。"], fileName: file.name })
+          continue
+        }
+        const result = await installCardPackage(pack.data, pack.images, file.name,
+          target ? { replaceBatchId: target.id, replacement: target } : undefined)
+        allResults.push({ success: true, imported: result.totalCards, errors: result.validationErrors,
+          warnings: result.warnings, fileName: file.name, batchId: result.batchId, imageCount: result.imageCount })
       } catch (error) {
         allResults.push(
-          isCardPackageArchiveFileName(file.name)
+          error instanceof DhcbImportError || isCardPackageArchiveFileName(file.name)
             ? buildFailedDhcbResultHelper(file.name, error)
             : {
                 success: false,
@@ -543,6 +559,40 @@ export default function CardManagerPage() {
     })
 
     await refreshData()
+  }
+
+  const restoreHopeFear = async () => {
+    try {
+      const result = await useUnifiedCardStore.getState().restoreHopeFearPack()
+      if (!result.success) throw new Error(result.errors.join("；"))
+      await refreshData()
+      toast({ title: "《希望与恐惧》已启用" })
+    } catch (error) {
+      toast({ variant: "destructive", title: "恢复预装包失败", description: String(error) })
+    }
+  }
+
+  const copyImportReport = async () => {
+    const results = !importStatus.result ? [] : Array.isArray(importStatus.result) ? importStatus.result : [importStatus.result]
+    const lines = results.flatMap(result => getImportIssueSectionsHelper(result).flatMap(section => section.items))
+    const scrub = (value: string) => value.replace(/(?:[a-z]:[\\/]|file:\/\/|\/(?:home|Users|tmp|workspace)\/)[^\s，；]+/gi, "[本地路径]")
+    try {
+      await navigator.clipboard.writeText(lines.map(scrub).join("\n"))
+      toast({ title: "已复制导入问题" })
+    } catch {
+      toast({ variant: "destructive", title: "无法访问剪贴板，请手动复制导入结果" })
+    }
+  }
+
+  const downloadExampleZip = async () => {
+    const zip = new JSZip()
+    zip.file("cards.json", exampleJsonContent)
+    const blob = await zip.generateAsync({ type: "blob" })
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = "卡包示例.zip"
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
   const handleDrag = (event: React.DragEvent) => {
@@ -812,6 +862,17 @@ export default function CardManagerPage() {
                     {importStatus.error}
                   </div>
                 )}
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" disabled={importStatus.isImporting} onClick={restoreHopeFear}>恢复预装《希望与恐惧》</Button>
+                  <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(aiGuideContent)
+                    .then(() => toast({ title: "已复制 AI 卡包提示词" }))
+                    .catch(() => setDocumentModalOpen(true))}>复制 AI 提示词</Button>
+                  <Button asChild variant="outline" size="sm">
+                    <a href="/自定义卡包指南和示例/神州战役卡牌包.json" download>下载示例 JSON</a>
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={downloadExampleZip}>下载示例 ZIP</Button>
+                  {importStatus.result && <Button variant="outline" size="sm" onClick={copyImportReport}>复制导入问题</Button>}
+                </div>
               </CardContent>
             </Card>
 

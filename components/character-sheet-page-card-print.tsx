@@ -54,7 +54,7 @@ const CardDeckPrintSection: React.FC<CardDeckPrintSectionProps> = ({ cards, titl
                                 key={`${rowIndex}-${cardIndex}`}
                                 className={isTextMode ? "card-item-text" : "card-item"}
                             >
-                                {isTextMode ? (
+                                {isTextMode || card.editedInSheet ? (
                                     <div className="border rounded p-2 bg-white text-xs h-full flex flex-col">
                                         <CardContent card={card} />
                                     </div>

@@ -1,3 +1,5 @@
+import { findPackageConflicts, stagePackageImages, persistPackageChange, cleanupPackageImages, type PackageInstallOptions } from "./package-transaction";
+import { isHopeFearBatch } from "../utils/hope-fear-identity";
 /**
  * Unified Card Store Actions
  * All business logic and actions for the card system
@@ -50,12 +52,7 @@ const builtinLoaders = {
 const builtinRuleSets: RuleSetId[] = ['daggerheart', 'rhodes-island'];
 const PREINSTALLED_PACKS_KEY = 'dh_preinstalled_packs_v1';
 const HOPE_FEAR_PACK_ID = 'hope-fear-v1';
-const HOPE_FEAR_PACK_NAME = '希望与恐惧';
 const HOPE_FEAR_PACK_FILE = '希望与恐惧dhsheet卡包v1.0.json';
-const normalizePackName = (name: string) => name.normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
-const isHopeFearBatch = (batch: Pick<BatchInfo, 'name' | 'fileName'>) =>
-  normalizePackName(batch.name) === normalizePackName(HOPE_FEAR_PACK_NAME) ||
-  batch.fileName === HOPE_FEAR_PACK_FILE;
 
 function getSeededPackIds(): string[] {
   const stored = localStorage.getItem(PREINSTALLED_PACKS_KEY);
@@ -163,6 +160,7 @@ function getDefaultActivityLog(batch: {
 
 function createBatchIndexEntry(batch: BatchInfo): BatchIndexEntry {
   return {
+    packageId: batch.packageId,
     id: batch.id,
     name: batch.name,
     fileName: batch.fileName,
@@ -324,7 +322,7 @@ export const createStoreActions = (
               markPackSeeded(seededIds);
             } else {
               const { default: pack } = await import('../../data/cards/preinstalled-hope-fear.json');
-              const result = await get().importCards(pack as ImportData, HOPE_FEAR_PACK_FILE);
+              const result = await get().importCards({ ...pack, packageId: HOPE_FEAR_PACK_ID } as ImportData, HOPE_FEAR_PACK_FILE);
               const savedIndex = localStorage.getItem(STORAGE_KEYS.INDEX);
               const batchIsSaved = !!(result.batchId &&
                 localStorage.getItem(`${STORAGE_KEYS.BATCH_PREFIX}${result.batchId}`) &&
@@ -387,12 +385,9 @@ export const createStoreActions = (
     readyRuleSets.clear();
     builtinPayloads.clear();
     customCardsLoaded = false;
-    // Clear IndexedDB images table first
-    try {
-      await get().clearAllBatchImages();
-    } catch (error) {
-      console.error('[UnifiedCardStore] Error clearing IndexedDB during reset:', error);
-    }
+    const retiredImages = [...get().batches.values()].flatMap(batch => batch.imageCardIds ?? []);
+    // Remove only unused package-scoped images, never a live character image.
+    void cleanupPackageImages(retiredImages);
 
     // Clean up all batch keys from localStorage
     if (typeof window !== 'undefined' && !isServer) {
@@ -519,7 +514,19 @@ export const createStoreActions = (
   },
 
   // Custom card management
-  importCards: async (importData: ImportData, batchName?: string) => {
+  restoreHopeFearPack: async () => {
+    const state = get();
+    if (!state.initialized) await state.initializeSystem();
+    const existing = [...get().batches.values()].find(isHopeFearBatch);
+    if (existing) {
+      const success = await get().setBatchDisabled(existing.id, false);
+      return { batchId: existing.id, success, imported: 0, errors: success ? [] : ["启用失败"] };
+    }
+    const { default: pack } = await import('../../data/cards/preinstalled-hope-fear.json');
+    return get().importCards({ ...pack, packageId: HOPE_FEAR_PACK_ID } as ImportData, HOPE_FEAR_PACK_FILE);
+  },
+
+  importCards: async (importData: ImportData, batchName?: string, options?: PackageInstallOptions) => {
     console.log('[UnifiedCardStore] Starting card import...');
 
     try {
@@ -535,6 +542,7 @@ export const createStoreActions = (
       }
 
       // 🎯 预处理新格式：将新的 variants 数组转换为旧的 variantTypes 对象
+      if (!importData || typeof importData !== "object" || Array.isArray(importData)) throw new Error("不是有效的卡包对象");
       const processedData = preprocessVariantFormat(importData);
 
       // Validate import data
@@ -594,30 +602,10 @@ export const createStoreActions = (
       });
       const warnings = mergeImportWarnings(validation.warnings, normalizedMetadata.warnings);
 
-      // Check for ID conflicts with existing cards
-      const existingCards = Array.from(state.cards.values());
-      const allImportedCards: any[] = [];
-
-      // Collect all cards from import data
-      Object.entries(processedData).forEach(([, cards]) => {
-        if (Array.isArray(cards)) {
-          allImportedCards.push(...cards);
-        }
-      });
-
-      // Check for duplicate IDs
-      const duplicateIds = allImportedCards
-        .filter(card => existingCards.some(existing => existing.id === card.id))
-        .map(card => card.id);
-
-      if (duplicateIds.length > 0) {
-        return {
-          success: false,
-          imported: 0,
-          errors: [`Duplicate card IDs found: ${duplicateIds.join(', ')}`],
-          warnings,
-          batchId: ''
-        };
+      const replacement = options?.replaceBatchId ? state.batches.get(options.replaceBatchId) : undefined;
+      if (options?.replaceBatchId && (!replacement || replacement.isSystemBatch
+        || (options.replacement && options.replacement !== replacement))) {
+        return { success: false, imported: 0, errors: ["待替换的卡包已变更，请重新确认。"], warnings, batchId: "" };
       }
 
       // Convert import data to standard cards
@@ -632,74 +620,75 @@ export const createStoreActions = (
         };
       }
 
-      // Generate batch ID and create batch info
       const batchId = get().generateBatchId();
-      const cardTypes = [...new Set(convertResult.cards.map(card => card.type))];
-      const batchDisplayName = processedData.name || batchName || `Import ${new Date().toLocaleDateString()}`;
-      const importTime = new Date().toISOString();
-      const healthMessages = dedupeMessages(warnings);
+      const packageId = typeof processedData.packageId === "string" && processedData.packageId.trim()
+        ? processedData.packageId.trim() : replacement?.packageId;
+      const indexBefore = !isServer ? localStorage.getItem(STORAGE_KEYS.INDEX) : null;
+      const check = () => findPackageConflicts(get(), convertResult.cards, packageId, replacement?.id);
+      const conflict = check();
+      if (conflict.length) return { success: false, imported: 0, errors: conflict, warnings, batchId: "" };
 
-      // Create batch info
-      const batchInfo = normalizeBatchInfo({
-        id: batchId,
-        name: batchDisplayName,
-        fileName: batchName || 'Imported Cards',
-        importTime,
-        lastUpdatedAt: importTime,
-        version: processedData.version,
-        description: processedData.description,
-        author: processedData.author,
-        cardCount: convertResult.cards.length,
-        cardTypes,
-        size: JSON.stringify(convertResult.cards).length,
-        isSystemBatch: false,
-        disabled: false,
-        sourceKind: inferSourceKind(batchName || 'Imported Cards', false),
-        healthStatus: getHealthStatus(healthMessages),
-        healthMessages,
-        activityLog: [
-          createActivityLogEntry(
-            'imported',
-            importTime,
-            warnings.length > 0
-              ? `导入 ${convertResult.cards.length} 张卡牌，并记录 ${warnings.length} 条提示`
-              : `导入 ${convertResult.cards.length} 张卡牌`
-          ),
-        ],
-        cardIds: convertResult.cards.map(card => card.id),
-        customFieldDefinitions: normalizedMetadata.customFieldDefinitions as CustomFieldsForBatch,
-        variantTypes: normalizedMetadata.variantTypes,
-        imageCount: 0,
-        totalImageSize: 0
-      });
+      const imageKeys = await stagePackageImages(batchId, convertResult.cards, options?.images);
+      const releaseStaged = () => cleanupPackageImages([...imageKeys.values()], { force: true });
+      try {
+        const current = get();
+        const changedTarget = replacement && current.batches.get(replacement.id) !== replacement;
+        if (!isServer && current.index === state.index && localStorage.getItem(STORAGE_KEYS.INDEX) !== indexBefore) {
+          return { success: false, imported: 0, errors: ["卡库已在其他标签页变更，请刷新后重试。"], warnings, batchId: "" };
+        }
+        const errors = changedTarget ? ["待替换的卡包已变更，请重新确认。"] : check();
+        if (errors.length) return { success: false, imported: 0, errors, warnings, batchId: "" };
 
-      // Update store state
-      const newBatches = new Map(state.batches);
-      newBatches.set(batchId, batchInfo);
-
-      const newCards = new Map(state.cards);
-      // 直接将卡牌数据存储到全局状态中
-      convertResult.cards.forEach(card => {
-        const cardWithBatchId = { ...card, batchId, source: CardSource.CUSTOM };
-        newCards.set(card.id, cardWithBatchId);
-      });
-
-      // Update index
-      const newIndex = { ...state.index };
-      newIndex.batches[batchId] = createBatchIndexEntry(batchInfo);
-      newIndex.totalCards = newCards.size;
-      newIndex.totalBatches = newBatches.size;
-      newIndex.lastUpdate = new Date().toISOString();
-
-      set({
-        batches: newBatches,
-        cards: newCards,
-        index: newIndex,
-        cacheValid: false
-      });
-
-      // Sync to localStorage
-      get()._syncToLocalStorage();
+        const importTime = new Date().toISOString();
+        const batchInfo = normalizeBatchInfo({
+          id: batchId, packageId,
+          name: processedData.name || batchName || `Import ${new Date().toLocaleDateString()}`,
+          fileName: batchName || "Imported Cards", importTime, lastUpdatedAt: importTime,
+          version: processedData.version, description: processedData.description, author: processedData.author,
+          cardCount: convertResult.cards.length, cardTypes: [...new Set(convertResult.cards.map(card => card.type))],
+          size: JSON.stringify(convertResult.cards).length, isSystemBatch: false, disabled: replacement?.disabled ?? false,
+          sourceKind: inferSourceKind(batchName || "Imported Cards", false),
+          healthStatus: getHealthStatus(warnings), healthMessages: warnings,
+          activityLog: [createActivityLogEntry("imported", importTime, `${replacement ? "更新" : "导入"} ${convertResult.cards.length} 张卡牌`)],
+          cardIds: convertResult.cards.map(card => card.id),
+          customFieldDefinitions: normalizedMetadata.customFieldDefinitions as CustomFieldsForBatch,
+          variantTypes: normalizedMetadata.variantTypes,
+          imageCardIds: [...imageKeys.values()], imageCount: imageKeys.size,
+          totalImageSize: [...(options?.images?.values() ?? [])].reduce((sum, blob) => sum + blob.size, 0),
+        });
+        const newBatches = new Map(current.batches);
+        const newCards = new Map(current.cards);
+        const nextEntries = { ...current.index.batches };
+        if (replacement) {
+          newBatches.delete(replacement.id);
+          delete nextEntries[replacement.id];
+          replacement.cardIds.forEach(id => newCards.delete(id));
+        }
+        newBatches.set(batchId, batchInfo);
+        const installedCards = convertResult.cards.map(card => ({
+          ...card, batchId, source: CardSource.CUSTOM, packageImageKey: imageKeys.get(card.id),
+          hasLocalImage: imageKeys.has(card.id),
+        }));
+        installedCards.forEach(card => newCards.set(card.id, card));
+        nextEntries[batchId] = createBatchIndexEntry(batchInfo);
+        // On a scoped route, the persisted index must still describe both built-in pools.
+        const index = { ...current.index, batches: nextEntries, totalCards: newCards.size,
+          totalBatches: newBatches.size, lastUpdate: importTime };
+        const builtin = index.batches[BUILTIN_BATCH_ID];
+        const durable = builtin && builtinPayloads.size > 0 ? {
+          ...index, totalCards: index.totalCards - builtin.cardCount + fullBuiltinSummary.cardCount,
+          batches: { ...nextEntries, [BUILTIN_BATCH_ID]: { ...builtin, ...fullBuiltinSummary } },
+        } : index;
+        if (!isServer) {
+          persistPackageChange(durable, { metadata: batchInfo, cards: installedCards,
+            customFieldDefinitions: batchInfo.customFieldDefinitions, variantTypes: batchInfo.variantTypes }, replacement?.id);
+          storageSizesLoaded = false;
+        }
+        set({ batches: newBatches, cards: newCards, index, cacheValid: false });
+        if (replacement?.imageCardIds) void cleanupPackageImages(replacement.imageCardIds);
+      } finally {
+        if (!get().batches.has(batchId)) await releaseStaged();
+      }
 
       // Recompute aggregations
       get()._recomputeAggregations();
@@ -743,13 +732,6 @@ export const createStoreActions = (
       return false;
     }
 
-    // Delete batch images from IndexedDB if they exist
-    if (batch.imageCardIds && batch.imageCardIds.length > 0) {
-      get().deleteBatchImages(batch.imageCardIds).catch(error => {
-        console.error(`[UnifiedCardStore] Failed to delete images for batch ${batchId}:`, error);
-      });
-    }
-
     // Remove batch and its cards
     const newBatches = new Map(state.batches);
     newBatches.delete(batchId);
@@ -761,32 +743,27 @@ export const createStoreActions = (
     });
 
     // Update index
-    const newIndex = { ...state.index };
+    const newIndex = { ...state.index, batches: { ...state.index.batches } };
     delete newIndex.batches[batchId];
     newIndex.totalBatches = newBatches.size;
     newIndex.totalCards = newCards.size;
     newIndex.lastUpdate = new Date().toISOString();
 
-    set({
-      batches: newBatches,
-      cards: newCards,
-      index: newIndex,
-      cacheValid: false
-    });
-
-    // Remove the batch from localStorage explicitly
-    if (typeof window !== 'undefined' && !isServer) {
-      try {
-        localStorage.removeItem(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
-        storedBatchSizes.delete(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
-        console.log(`[UnifiedCardStore] Removed batch ${batchId} from localStorage`);
-      } catch (error) {
-        console.error(`[UnifiedCardStore] Failed to remove batch ${batchId} from localStorage:`, error);
+    try {
+      if (!isServer) {
+        const builtin = newIndex.batches[BUILTIN_BATCH_ID];
+        persistPackageChange(builtin && builtinPayloads.size > 0 ? {
+          ...newIndex, totalCards: newIndex.totalCards - builtin.cardCount + fullBuiltinSummary.cardCount,
+          batches: { ...newIndex.batches, [BUILTIN_BATCH_ID]: { ...builtin, ...fullBuiltinSummary } },
+        } : newIndex, undefined, batchId);
+        storageSizesLoaded = false;
       }
+    } catch (error) {
+      console.error("[UnifiedCardStore] Could not remove batch", error);
+      return false;
     }
-
-    // Sync to localStorage (updates index and remaining batches)
-    get()._syncToLocalStorage();
+    set({ batches: newBatches, cards: newCards, index: newIndex, cacheValid: false });
+    if (batch.imageCardIds) void cleanupPackageImages(batch.imageCardIds);
 
     // Rebuild cardsByType map after removing cards
     get()._rebuildCardsByType();
@@ -802,12 +779,7 @@ export const createStoreActions = (
     const newBatches = new Map();
     const newCards = new Map();
 
-    // Clear all IndexedDB images (builtin batch doesn't store images in IndexedDB)
-    try {
-      await get().clearAllBatchImages();
-    } catch (error) {
-      console.error('[UnifiedCardStore] Error clearing IndexedDB during clearAllCustomCards:', error);
-    }
+    void cleanupPackageImages([...state.batches.values()].flatMap(batch => batch.imageCardIds ?? []));
 
     // Remove all custom batch keys from localStorage
     if (typeof window !== 'undefined' && !isServer) {
@@ -1817,6 +1789,7 @@ export const createStoreActions = (
           }
 
           const batch = normalizeBatchInfo({
+            packageId: batchInfo.packageId,
             id: batchData.metadata.id || batchId,
             name: batchInfo.name,
             fileName: batchInfo.fileName,
@@ -2015,6 +1988,14 @@ export const createStoreActions = (
     try {
       const cards: ExtendedStandardCard[] = [];
 
+      // Older card-manager archives exported standardized arrays.
+      if (Array.isArray(importData.cards)) {
+        for (const item of importData.cards) {
+          const { originalCard, editedInSheet, instanceId, packageImageKey, ...card } = item;
+          cards.push({ ...card, cardSelectDisplay: card.cardSelectDisplay ?? {}, source: CardSource.CUSTOM });
+        }
+      }
+
       // Import converters dynamically to avoid circular dependencies
       const [
         { professionCardConverter }, { ancestryCardConverter }, { communityCardConverter },
@@ -2092,9 +2073,14 @@ export const createStoreActions = (
       return { isValid: false, errors, warnings };
     }
 
+    if (importData.cards !== undefined && (!Array.isArray(importData.cards) || importData.cards.some(card =>
+      !card?.standarized || typeof card.id !== "string" || !card.id.trim() || typeof card.name !== "string" || !card.name.trim()
+      || !Object.values(CardType).includes(card.type as CardType)))) {
+      return { isValid: false, errors: ["旧版 cards 数组中存在无效卡牌。"], warnings };
+    }
     // Check if at least one card type is present
     const cardTypes = ['profession', 'ancestry', 'community', 'subclass', 'domain', 'variant'];
-    const hasCards = cardTypes.some(type => {
+    const hasCards = !!importData.cards?.length || cardTypes.some(type => {
       const cards = (importData as any)[type];
       return cards && Array.isArray(cards) && cards.length > 0;
     });

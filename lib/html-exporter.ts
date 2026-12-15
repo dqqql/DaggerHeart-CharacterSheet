@@ -1,3 +1,4 @@
+import { exportCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
 /**
  * HTML导出器 - 从打印预览页面提取HTML并导出
@@ -798,6 +799,7 @@ async function generateFullHTML(formData: SheetData, options: HTMLExportOptions 
     const title = await generateDocumentTitle(formData)
     const extractedHTML = await extractPrintPreviewHTML(onProgress)
     const styles = options.includeStyles !== false ? await extractPageStyles() : ''
+    const portableData = await exportCardImageAttachments(formData)
 
     const html = `<!DOCTYPE html>
 <html lang="zh-CN" data-version="1.0" data-exporter="daggerheart-character-sheet">
@@ -817,7 +819,7 @@ async function generateFullHTML(formData: SheetData, options: HTMLExportOptions 
   <script>
     ${generateStorageDisableScript()}
     ${generateCheckboxScript()}
-    ${generateInitScript(formData)}
+    ${generateInitScript(portableData)}
   </script>
   
   <div class="no-print" style="position: fixed; bottom: 10px; left: 10px; font-size: 12px; color: #999; pointer-events: auto; z-index: 1000; line-height: 1.4;">

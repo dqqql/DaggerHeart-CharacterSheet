@@ -17,6 +17,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import { reviseHeldCard } from "@/lib/held-card"
 import { CardSource, ExtendedStandardCard } from "@/card/card-types"
 import { generateSheetCustomCardId } from "@/lib/sheet-custom-card-utils"
 import {
@@ -32,6 +33,7 @@ interface CustomCardCreatorModalProps {
   onClose: () => void
   onCreate: (card: ExtendedStandardCard) => void
   characterId: string
+  editCard?: ExtendedStandardCard
 }
 
 export function CustomCardCreatorModal({
@@ -39,6 +41,7 @@ export function CustomCardCreatorModal({
   onClose,
   onCreate,
   characterId,
+  editCard,
 }: CustomCardCreatorModalProps) {
   const [currentCardId, setCurrentCardId] = useState<string>("")
   const [previewMode, setPreviewMode] = useState<'image' | 'selectable'>('image')
@@ -72,11 +75,19 @@ export function CustomCardCreatorModal({
     if (isOpen) {
       const newId = generateSheetCustomCardId(characterId)
       setCurrentCardId(newId)
-      form.reset()
+      const recall = editCard?.cardSelectDisplay?.[editCard.type === "domain" ? "item3" : "item4"]?.match(/^RC\.(\d+)$/)?.[1]
+      form.reset(editCard ? {
+        name: editCard.name,
+        realType: editCard.variantSpecial?.realType ?? editCard.type,
+        description: editCard.description ?? "",
+        imageUrl: editCard.imageUrl ?? "",
+        level: editCard.level?.toString() ?? "",
+        recall: recall ?? "",
+      } : undefined)
       setTags([])
       setTagInput("")
     }
-  }, [isOpen, characterId, form])
+  }, [isOpen, characterId, form, editCard])
 
   const addTag = () => {
     const trimmed = tagInput.trim()
@@ -92,8 +103,7 @@ export function CustomCardCreatorModal({
 
   const handleClose = useCallback(async () => {
     // 检测是否有未保存的内容
-    const formValues = form.getValues()
-    const formHasContent = formValues.name || formValues.realType
+    const formHasContent = form.formState.isDirty || tags.length > 0
 
     if (formHasContent) {
       const confirmed = await confirm({
@@ -109,15 +119,23 @@ export function CustomCardCreatorModal({
     } else {
       onClose()
     }
-  }, [form, onClose])
+  }, [form, onClose, tags.length])
 
   const onSubmit = (data: CustomCardFormValues) => {
+    const level = data.level ? Number(data.level) : undefined
+    const recall = data.recall ? Number(data.recall) : undefined
+    if (editCard) {
+      onCreate(reviseHeldCard(editCard, { name: data.name, description: data.description,
+        imageUrl: data.imageUrl, realType: data.realType, level, recall }))
+      return
+    }
     const card: ExtendedStandardCard = {
       standarized: true,
       id: currentCardId,
       name: data.name,
       type: "variant",
       class: "",
+      level,
       description: data.description || "",
       imageUrl: data.imageUrl || "",
       hasLocalImage: false,
@@ -125,7 +143,7 @@ export function CustomCardCreatorModal({
         item1: tags[0] || "",
         item2: tags[1] || "",
         item3: tags[2] || "",
-        item4: "",
+        item4: recall === undefined ? "" : "RC." + recall,
       },
       variantSpecial: {
         realType: data.realType,
@@ -149,8 +167,8 @@ export function CustomCardCreatorModal({
       size="xl"
       header={
         <ModalHeader
-          title="创建自定义卡牌"
-          subtitle="快速创建一张变体类型的自定义卡牌"
+          title={editCard ? "编辑当前角色的卡牌副本" : "创建自定义卡牌"}
+          subtitle="仅保存到当前角色，不影响公共卡库"
           onClose={handleClose}
         />
       }
@@ -184,9 +202,10 @@ export function CustomCardCreatorModal({
               name="realType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>卡牌类型 *</FormLabel>
+                  <FormLabel>卡牌类型（可选）</FormLabel>
                   <FormControl>
                     <Input
+                      disabled={!!editCard && editCard.type !== "variant"}
                       placeholder="例如：武器、技能、物品"
                       {...field}
                     />
@@ -196,8 +215,13 @@ export function CustomCardCreatorModal({
               )}
             />
 
+            <div className="grid grid-cols-2 gap-3">
+              <label>等级<Input inputMode="numeric" {...form.register("level")} /></label>
+              <label>召回费用<Input inputMode="numeric" {...form.register("recall")} /></label>
+            </div>
+
             {/* 简略信息 */}
-            <div className="space-y-3">
+            {!editCard && <div className="space-y-3">
               <FormLabel>简略信息（最多3个）</FormLabel>
 
                 {/* 已添加的标签 */}
@@ -251,7 +275,7 @@ export function CustomCardCreatorModal({
                   </Button>
                 </div>
               )}
-            </div>
+            </div>}
 
             <FormField
               control={form.control}
@@ -285,7 +309,7 @@ export function CustomCardCreatorModal({
                   <FormLabel>图片 URL（可选）</FormLabel>
                   <FormControl>
                     <Input
-                      type="url"
+                      type="text"
                       placeholder="https://example.com/image.png"
                       {...field}
                     />
@@ -308,7 +332,7 @@ export function CustomCardCreatorModal({
                   type="submit"
                   className="bg-blue-500 hover:bg-blue-600 text-white"
                 >
-                  创建卡牌
+                  {editCard ? "保存副本" : "创建卡牌"}
                 </Button>
               </div>
             </form>

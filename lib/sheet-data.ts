@@ -343,6 +343,8 @@ export interface SheetData {
     relationships: string[]
   }>
   cards: StandardCard[]
+  /** JSON/HTML transport only. Archive import stages these in IndexedDB. */
+  cardImages?: Record<string, string>
   inventory_cards?: StandardCard[] // 新增：库存卡组
   checkedUpgrades?: CheckedUpgrades
   growth?: import("./growth-data").Growth

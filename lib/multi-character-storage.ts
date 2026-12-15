@@ -1,3 +1,4 @@
+import { importCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
 import { hydrateImages, prepareImages, removeArchive, stageImages, writeArchive } from "@/character/storage/images"
 import { commitStorage, roomKeys, writeVerified } from "@/character/storage/commit"
@@ -258,8 +259,8 @@ export async function importArchive(name: string, data: SheetData, targetId?: st
   const id = targetId ?? generateCharacterId()
   const sourceId = getActiveCharacterId()
   const before = targetId ? localStorage.getItem(keyOf(id)) : null
-  const candidate = migrateSheetData(structuredClone(portableSheet(data)))
-  return stageImages(keyOf(id), candidate, () => {
+  const raw = migrateSheetData(structuredClone(portableSheet(data)))
+  return importCardImageAttachments(raw, candidate => stageImages(keyOf(id), candidate, () => {
     flushPendingSheetSaves()
     const list = loadCharacterList()
     if (sourceId !== getActiveCharacterId() || candidate.ruleSetId !== list.activeRuleSetId)
@@ -269,7 +270,7 @@ export async function importArchive(name: string, data: SheetData, targetId?: st
     const item = targetId ? list.characters.find(c => c.id === id) : add(list, id, name, candidate.ruleSetId)
     if (!item) throw new Error("找不到目标存档")
     return publish(list, item, candidate, !targetId)
-  })
+  }))
 }
 
 export function switchToRuleSet(rule: RuleSetId): RuleSetSwitchResult {

@@ -89,8 +89,8 @@ export async function sendCharacterToDhol({
   const endpoint = `${baseUrl.trim().replace(/\/+$/, '')}/api/v2/rooms/${normalizedCode}/characters`
   const resolvedSpellcastTrait = resolveDholSpellcastTrait(sheetData, spellcastTrait)
   // Growth receipts and local instance keys only belong in editable backups.
-  const { growth, inventoryWeapon1Selection, inventoryWeapon2Selection, ...publicSheet } = sheetData
-  const withoutInstance = ({ instanceId, ...card }: SheetData["cards"][number]) => card
+  const { growth, cardImages, inventoryWeapon1Selection, inventoryWeapon2Selection, ...publicSheet } = sheetData
+  const withoutInstance = ({ instanceId, originalCard, packageImageKey, editedInSheet, ...card }: SheetData["cards"][number]) => card
   let response: Response
   try {
     response = await fetch(endpoint, {

@@ -33,6 +33,7 @@ export interface BatchActivityLogEntry {
 }
 
 export interface BatchIndexEntry {
+  packageId?: string;
   id: string;
   name: string;
   fileName: string;
@@ -159,6 +160,7 @@ export interface StorageConfig {
 
 // Batch info for internal management
 export interface BatchInfo {
+  packageId?: string;
   id: string;
   name: string;
   fileName: string;
@@ -291,7 +293,8 @@ export interface UnifiedCardActions {
   reloadCustomCards: () => void;
   
   // Custom card management
-  importCards: (data: ImportData, batchName?: string) => Promise<ImportResult>;
+  importCards: (data: ImportData, batchName?: string, options?: import("./package-transaction").PackageInstallOptions) => Promise<ImportResult>;
+  restoreHopeFearPack: () => Promise<ImportResult>;
   removeBatch: (batchId: string) => boolean;
   clearAllCustomCards: () => Promise<void>;
   getAllBatches: () => BatchStats[];
