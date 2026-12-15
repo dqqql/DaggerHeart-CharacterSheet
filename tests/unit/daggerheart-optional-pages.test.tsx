@@ -7,6 +7,8 @@ import { useSheetStore } from "@/lib/sheet-store"
 import { cleanAndNormalizeData } from "@/lib/character-data-validator"
 import { migrateSheetData } from "@/lib/sheet-data-migration"
 
+import legacySheet from "../fixtures/legacy-sheet.json"
+
 const initial = useSheetStore.getState()
 afterEach(() => {
   cleanup()
@@ -37,21 +39,27 @@ describe("Daggerheart optional pages", () => {
     expect(migrateSheetData({}).pageVisibility?.beastForms).toBeFalsy()
   })
 
-  it("spends Focus once, then exits at the displayed HP limit even with the stance page closed", () => {
+  it("preserves retired fields across JSON import and repeated migration", () => {
+    const first = migrateSheetData(cleanAndNormalizeData(legacySheet))
+    const second = migrateSheetData(cleanAndNormalizeData(JSON.parse(JSON.stringify(first))))
+    expect(second).toMatchObject(legacySheet)
+  })
+
+  it("renders a read-only reference and keeps old records when HP changes", () => {
     const cards = [...initial.sheetData.cards]
     cards[5] = { ...cards[5], id: "Giant-Endurance", name: "坚韧" }
     initial.setSheetData({ level: "1", hpMax: 6, cards })
     const editor = render(<MartialStances />)
-    fireEvent.click(screen.getByLabelText("掌握应手"))
-    fireEvent.click(screen.getByLabelText("专注第3点"))
-    fireEvent.click(screen.getByLabelText("激活应手，花费1专注点"))
+    expect(editor.container.querySelectorAll("[data-stance-id]")).toHaveLength(16)
+    expect(editor.container.querySelector(".martial-stance-tier :is(button,[role=checkbox])")).toBeNull()
+    initial.setSheetData({ martialStances: { known: ["favored"], active: "favored", focus: 3 } })
     editor.unmount()
     render(<HitPointsSection />)
     fireEvent.click(screen.getByLabelText("生命第 6 格"))
     expect(screen.getByText("已标记 6 / 7")).toBeInTheDocument()
-    expect(useSheetStore.getState().sheetData.martialStances).toMatchObject({ active: "favored", focus: 2 })
+    expect(useSheetStore.getState().sheetData.martialStances).toMatchObject({ active: "favored", focus: 3 })
     fireEvent.click(screen.getByLabelText("生命第 7 格"))
-    expect(useSheetStore.getState().sheetData.martialStances?.active).toBeNull()
+    expect(useSheetStore.getState().sheetData.martialStances?.active).toBe("favored")
     fireEvent.click(screen.getByLabelText("减少生命上限"))
     expect(screen.getByText("已标记 6 / 6")).toBeInTheDocument()
     expect(useSheetStore.getState().sheetData.hpMax).toBe(5)

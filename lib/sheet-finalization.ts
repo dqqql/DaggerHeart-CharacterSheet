@@ -1,4 +1,3 @@
-import { applyMartialStanceHealthInvariant } from "@/character/martial-stances/health"
 import {
   calculateCombatBreakdowns,
   COMBAT_STAT_FIELDS,
@@ -132,9 +131,7 @@ export function finalizeSheetEdit(
       return FINALIZATION_FIELDS.has(key)
     })
     ? finalizeSheetData(nextData, oldData, explicitlyClearedFields)
-    : "hp" in updates || "hpMax" in updates || "martialStances" in updates
-      ? applyMartialStanceHealthInvariant(nextData)
-      : nextData
+    : nextData
 }
 
 let cachedCombat: { data: SheetData; breakdowns: ReturnType<typeof calculateCombatBreakdowns> } | undefined
@@ -198,5 +195,5 @@ export function finalizeSheetData(
   const withSubclass = syncSubclassSpellcasting(newData, oldData)
   const withRuleSet = getRuleSetModule(withSubclass.ruleSetId).normalizeSheetData(withSubclass)
   const normalized = reuseUnchangedNormalizedFields(withRuleSet, withSubclass, oldData)
-  return applyMartialStanceHealthInvariant(syncDerivedCombatStats(normalized, explicitlyClearedFields))
+  return syncDerivedCombatStats(normalized, explicitlyClearedFields)
 }

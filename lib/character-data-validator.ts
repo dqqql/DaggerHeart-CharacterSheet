@@ -183,6 +183,7 @@ export function cleanAndNormalizeData(data: any): SheetData {
           )
         : undefined,
     professionStory: normalizeProfessionStory(data.professionStory),
+    notebook: data.notebook,
     martialStances: data.martialStances,
     characterImage: data.characterImage ? String(data.characterImage) : undefined,
 
