@@ -5,8 +5,8 @@ import {
   parseCardId,
   buildCardId,
   isIdUniqueInPackage
-} from '@/app/card-editor/utils/id-generator'
-import type { CardPackageState } from '@/app/card-editor/types'
+} from '@/card/package-import/id-generator'
+import type { CardPackageState } from '@/card/package-import/types'
 
 function createMockProfessionCard(id: string, 名称: string) {
   return {

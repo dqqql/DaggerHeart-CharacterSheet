@@ -4,7 +4,7 @@ import {
   estimateQuality,
   findOptimalQuality,
   type CompressionResult
-} from '@/app/card-editor/utils/image-compression'
+} from '@/card/package-import/image-compression'
 
 describe('calculateTargetDimensions', () => {
   it('should not resize when image is smaller than max dimension', () => {

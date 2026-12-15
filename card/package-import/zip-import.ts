@@ -5,7 +5,7 @@
 
 import JSZip from 'jszip';
 import { replaceAllEditorImages } from './image-db-helpers';
-import type { CardPackageState } from '../types';
+import type { CardPackageState } from './types';
 
 /**
  * Import card package from .dhcb/.zip file

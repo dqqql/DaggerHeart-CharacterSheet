@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import type { AncestryCard } from '@/card/ancestry-card/convert'
 import type { SubClassCard } from '@/card/subclass-card/convert'
-import type { CardPackageState } from '@/app/card-editor/types'
+import type { CardPackageState } from '@/card/package-import/types'
 
 // 导入需要测试的实际函数
 import {
   ensureAncestryPairs,
   ensureSubclassTriples
-} from '@/app/card-editor/utils/import-export'
+} from '@/card/package-import/import-export'
 
 // 测试用的包数据
 const mockPackageData: CardPackageState = {

@@ -1,4 +1,4 @@
-import type { CardPackageState, CardType } from '../types'
+import type { CardPackageState, CardType } from './types'
 
 /**
  * 生成防碰撞的短ID

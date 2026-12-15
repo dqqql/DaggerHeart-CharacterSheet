@@ -4,7 +4,7 @@ import type { AncestryCard } from '@/card/ancestry-card/convert'
 import type { CommunityCard } from '@/card/community-card/convert'
 import type { SubClassCard } from '@/card/subclass-card/convert'
 import type { DomainCard } from '@/card/domain-card/convert'
-import type { CardPackageState, CardType } from '../types'
+import type { CardPackageState, CardType } from './types'
 import { generateRobustCardId } from './id-generator'
 
 // 创建默认卡牌

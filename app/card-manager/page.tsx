@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Edit3, Eye, FileText, HardDrive, Home, Info, Layers3, LayoutList, Package, PenSquare, Power, PowerOff, RefreshCw, Search, ShieldAlert, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import { AlertCircle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, HardDrive, Home, Info, Layers3, LayoutList, Package, PenSquare, Power, PowerOff, RefreshCw, Search, ShieldAlert, Trash2, TriangleAlert, Upload } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -876,10 +876,6 @@ export default function CardManagerPage() {
                     <Button variant="outline" size="sm" className="rounded-md" onClick={() => setDocumentModalOpen(true)}>
                       <BookOpen className="h-4 w-4" />
                       高级卡包创作指南
-                    </Button>
-                    <Button variant="outline" size="sm" className="rounded-md" onClick={() => navigateToPage('/card-editor')}>
-                      <Edit3 className="h-4 w-4" />
-                      卡包编辑器
                     </Button>
                     <Button variant="outline" size="sm" className="rounded-md" onClick={() => handleViewCards()}>
                       <Eye className="h-4 w-4" />

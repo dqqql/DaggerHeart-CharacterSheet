@@ -25,7 +25,7 @@ import {
 } from "@/lib/sheet-custom-card-types"
 import { useCardFormPreview } from "@/hooks/use-card-form-preview"
 import { PreviewPanel } from "./custom-card-creator-modal/PreviewPanel"
-import MarkdownEditor from "@/components/card-editor/markdown-editor"
+import MarkdownEditor from "@/components/ui/markdown-editor"
 
 interface CustomCardCreatorModalProps {
   isOpen: boolean

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { copyCard } from "@/app/card-editor/utils/card-factory"
-import type { CardPackageState } from "@/app/card-editor/types"
+import { copyCard } from "@/card/package-import/card-factory"
+import type { CardPackageState } from "@/card/package-import/types"
 import type { ProfessionCard } from "@/card/profession-card/convert"
 
 const packageData: CardPackageState = {

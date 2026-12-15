@@ -6,7 +6,7 @@ import {
   CARD_PACKAGE_IMPORT_ACCEPT,
   isCardPackageArchiveFileName,
 } from '@/card/utils/card-package-file'
-import type { CardPackageState } from '../types'
+import type { CardPackageState } from './types'
 import { createDefaultCard } from './card-factory'
 
 // 创建空白种族卡
@@ -154,40 +154,6 @@ export function ensureSubclassTriples(subclassCards: SubClassCard[], packageData
   })
 
   return completeCards
-}
-
-// 导出卡包 (支持ZIP格式)
-export async function exportCardPackage(data: CardPackageState, exportWithImages: boolean = true): Promise<void> {
-  if (exportWithImages) {
-    // Export as .dhcb/.zip with images
-    try {
-      const { exportCardPackageWithImages, downloadZipFile } = await import('./zip-export');
-      toast.info('正在导出卡包...');
-      const zipBlob = await exportCardPackageWithImages(data, data.name || '卡包');
-      downloadZipFile(zipBlob, data.name || '卡包');
-      toast.success('卡包已导出（含图片）');
-    } catch (error) {
-      console.error('[Export] Failed to export with images:', error);
-      toast.error('导出失败');
-    }
-  } else {
-    // Export as JSON (legacy format)
-    const exportData = { ...data }
-    // 移除编辑器状态字段
-    delete exportData.isModified
-    delete exportData.lastSaved
-
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-      type: 'application/json'
-    })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${data.name || '卡包'}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    toast.success('卡包已导出')
-  }
 }
 
 // 导入卡包 (支持 .json 和 .dhcb/.zip)

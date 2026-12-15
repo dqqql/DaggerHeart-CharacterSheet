@@ -14,12 +14,12 @@ vi.mock('sonner', () => ({
   toast: mockToast,
 }))
 
-vi.mock('@/app/card-editor/utils/image-db-helpers', () => ({
+vi.mock('@/card/package-import/image-db-helpers', () => ({
   replaceAllEditorImages: mockReplaceAllEditorImages,
 }))
 
-import { importCardPackage } from '@/app/card-editor/utils/import-export'
-import { importCardPackageWithImages } from '@/app/card-editor/utils/zip-import'
+import { importCardPackage } from '@/card/package-import/import-export'
+import { importCardPackageWithImages } from '@/card/package-import/zip-import'
 
 function mockFilePicker(file: File) {
   const originalCreateElement = document.createElement.bind(document)
