@@ -23,7 +23,6 @@ export interface RuleSetCapabilities {
   managedPrimaryWeapon: boolean
   extendedCardTypes: boolean
   guide: boolean
-  gmPanel: boolean
   officialImagePack: boolean
   printPreview: boolean
   keyboardPageNavigation: boolean

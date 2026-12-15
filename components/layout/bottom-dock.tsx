@@ -11,9 +11,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import {
-  BookOpen,
   Code,
-  Dice5,
   Download,
   FileJson,
   FileText,
@@ -25,7 +23,6 @@ import {
   Send,
   Sparkles,
   Upload,
-  UsersRound,
 } from "lucide-react"
 import { DualPageToggle } from "@/components/ui/dual-page-toggle"
 import { cn, navigateToPage } from "@/lib/utils"
@@ -45,9 +42,7 @@ interface MainModeProps extends BottomDockBaseProps {
   characterCount: number
   onToggleCardDrawer: () => void
   onToggleGuide: () => void
-  onToggleNotebook: () => void
   onPrintAll: () => void
-  onOpenSealDiceExport: () => void
   onQuickExportJSON: () => void
   onQuickExportPDF: () => void
   onQuickExportHTML: () => void
@@ -65,7 +60,6 @@ interface PreviewModeProps extends BottomDockBaseProps {
   onExportPDF: () => void
   onExportHTML: () => void
   onExportJSON: () => void
-  onOpenSealDiceExport: () => void
   onOpenZootExport?: () => void
   onOpenDholExport: () => void
   onClose: () => void
@@ -128,43 +122,6 @@ function MainModeContent(props: MainModeProps) {
           </TooltipContent>
         </Tooltip>}
 
-        {ruleSet.capabilities.gmPanel && <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              onClick={() => navigateToPage("/gm-panel")}
-              className={cn(
-                "gap-1.5 bg-primary text-sm text-primary-foreground hover:bg-primary/90",
-                isMobile ? "px-4 py-2.5" : "px-3 py-1.5",
-              )}
-            >
-              <UsersRound className="h-3.5 w-3.5" />
-              玩家面板
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            <p>GM 玩家面板</p>
-            <p className="mt-1 text-xs text-muted-foreground">上传多个角色 JSON，集中追踪玩家数值</p>
-          </TooltipContent>
-        </Tooltip>}
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              onClick={props.onToggleNotebook}
-              className={cn(
-                "gap-1.5 bg-primary text-sm text-primary-foreground hover:bg-primary/90",
-                isMobile ? "px-4 py-2.5" : "px-3 py-1.5",
-              )}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              笔记
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            <p>笔记本</p>
-            <p className="mt-1 text-xs text-muted-foreground">记录游戏中的笔记、计数器和骰子</p>
-          </TooltipContent>
-        </Tooltip>
       </div>
 
       <Separator orientation="vertical" className="h-5 bg-slate-500/30" />
@@ -201,10 +158,6 @@ function MainModeContent(props: MainModeProps) {
               打开导出预览界面
             </DropdownMenuItem>}
             {ruleSet.capabilities.printPreview && <DropdownMenuSeparator />}
-            {ruleSet.id === "daggerheart" && <DropdownMenuItem onClick={props.onOpenSealDiceExport} className={cn(isMobile && "px-4 py-3")}>
-              <Dice5 className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              导出到骰子
-            </DropdownMenuItem>}
             <DropdownMenuItem onClick={props.onQuickExportJSON} className={cn(isMobile && "px-4 py-3")}>
               <FileJson className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
               导出 JSON
@@ -217,14 +170,14 @@ function MainModeContent(props: MainModeProps) {
               <Code className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
               导出 HTML
             </DropdownMenuItem>
-            <DropdownMenuItem
+            {ruleSet.id === "daggerheart" && <DropdownMenuItem
               data-testid="export-dhol-item"
               onClick={props.onOpenDholExport}
               className={cn(isMobile && "px-4 py-3")}
             >
               <Send className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
               发送到匕首港
-            </DropdownMenuItem>
+            </DropdownMenuItem>}
             {ruleSet.capabilities.zootExport && (
               <DropdownMenuItem
                 data-testid="export-zoot-item"
@@ -355,15 +308,6 @@ function PreviewModeContent(props: PreviewModeProps) {
       >
         导出为 JSON
       </Button>
-      {ruleSet.id === "daggerheart" && <Button
-        onClick={props.onOpenSealDiceExport}
-        className={cn(
-          "whitespace-nowrap bg-primary text-primary-foreground hover:bg-primary/90 focus:outline-none",
-          isMobile ? "px-6 py-3 text-base" : "px-4 py-2 text-sm",
-        )}
-      >
-        导出到骰子
-      </Button>}
       {ruleSet.capabilities.zootExport && <Button
         data-testid="preview-export-zoot-button"
         onClick={props.onOpenZootExport}
@@ -374,7 +318,7 @@ function PreviewModeContent(props: PreviewModeProps) {
       >
         发送到 ZOOT
       </Button>}
-      <Button
+      {ruleSet.id === "daggerheart" && <Button
         data-testid="preview-export-dhol-button"
         onClick={props.onOpenDholExport}
         className={cn(
@@ -383,7 +327,7 @@ function PreviewModeContent(props: PreviewModeProps) {
         )}
       >
         发送到匕首港
-      </Button>
+      </Button>}
       <Button
         onClick={props.onClose}
         className={cn(

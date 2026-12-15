@@ -5,6 +5,17 @@ import { describe, expect, it, vi } from "vitest"
 import { BottomDock } from "@/components/layout/bottom-dock"
 
 describe("Rhodes Island export menu", () => {
+  it.each(["daggerheart", "rhodes-island"] as const)("limits preview destinations for %s", ruleSetId => {
+    render(
+      <BottomDock mode="preview" ruleSetId={ruleSetId} isMobile={false}
+        onExportPDF={vi.fn()} onExportHTML={vi.fn()} onExportJSON={vi.fn()}
+        onOpenDholExport={vi.fn()} onOpenZootExport={vi.fn()} onClose={vi.fn()} />
+    )
+    expect(!!screen.queryByTestId("preview-export-dhol-button")).toBe(ruleSetId === "daggerheart")
+    expect(!!screen.queryByTestId("preview-export-zoot-button")).toBe(ruleSetId === "rhodes-island")
+    expect(screen.queryByText("导出到骰子")).not.toBeInTheDocument()
+  })
+
   it("offers JSON, PDF, HTML, and ZOOT exports, but not daggerheart-only options", async () => {
     const user = userEvent.setup()
     const onOpenZootExport = vi.fn()
@@ -17,9 +28,7 @@ describe("Rhodes Island export menu", () => {
         characterCount={1}
         onToggleCardDrawer={() => {}}
         onToggleGuide={() => {}}
-        onToggleNotebook={() => {}}
         onPrintAll={() => {}}
-        onOpenSealDiceExport={() => {}}
         onOpenZootExport={onOpenZootExport}
         onOpenDholExport={() => {}}
         onQuickExportJSON={() => {}}
@@ -58,9 +67,7 @@ describe("Rhodes Island export menu", () => {
         characterCount={1}
         onToggleCardDrawer={() => {}}
         onToggleGuide={() => {}}
-        onToggleNotebook={() => {}}
         onPrintAll={() => {}}
-        onOpenSealDiceExport={() => {}}
         onOpenDholExport={() => {}}
         onQuickExportJSON={() => {}}
         onQuickExportPDF={() => {}}

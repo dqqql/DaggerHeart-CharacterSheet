@@ -62,9 +62,7 @@ describe('DholExportModal', () => {
         characterCount={1}
         onToggleCardDrawer={() => {}}
         onToggleGuide={() => {}}
-        onToggleNotebook={() => {}}
         onPrintAll={() => {}}
-        onOpenSealDiceExport={() => {}}
         onOpenDholExport={openDhol}
         onQuickExportJSON={() => {}}
         onQuickExportPDF={() => {}}
@@ -76,7 +74,15 @@ describe('DholExportModal', () => {
       />,
     )
     await user.click(screen.getByTestId('export-menu-trigger'))
-    await user.click(await screen.findByTestId('export-dhol-item'))
+    await screen.findByText('导出 JSON')
+    expect(screen.queryByText('导出到骰子')).not.toBeInTheDocument()
+    if (ruleSetId === 'rhodes-island') {
+      expect(screen.queryByTestId('export-dhol-item')).not.toBeInTheDocument()
+      expect(screen.getByText('发送到 ZOOT')).toBeInTheDocument()
+      return
+    }
+    expect(screen.queryByText('发送到 ZOOT')).not.toBeInTheDocument()
+    await user.click(screen.getByTestId('export-dhol-item'))
     expect(openDhol).toHaveBeenCalledTimes(1)
   })
 

@@ -167,8 +167,6 @@ const CharacterCreationGuide = dynamic(
 
 const loadCharacterManagementModal = () =>
   import("@/components/modals/character-management-modal")
-const loadSealDiceExportModal = () =>
-  import("@/components/modals/seal-dice-export-modal")
 const loadZootExportModal = () =>
   import("@/components/modals/zoot-export-modal")
 const loadDholExportModal = () =>
@@ -189,13 +187,6 @@ const CharacterManagementModal = dynamic(
     ),
   { ssr: false, loading: DeferredModalSkeleton },
 )
-const SealDiceExportModal = dynamic(
-  () =>
-    loadSealDiceExportModal().then(
-      (mod) => mod.SealDiceExportModal,
-    ),
-  { ssr: false, loading: DeferredModalSkeleton },
-)
 const ZootExportModal = dynamic(
   () =>
     loadZootExportModal().then(
@@ -207,31 +198,10 @@ const DholExportModal = dynamic(
   () => loadDholExportModal().then((mod) => mod.DholExportModal),
   { ssr: false, loading: DeferredModalSkeleton },
 )
-const FloatingNotebook = dynamic(
-  () => import("@/components/notebook").then((mod) => mod.FloatingNotebook),
-  { ssr: false, loading: () => null },
-)
 
 function StoreConnectedPrintPageRenderer() {
   const sheetData = useSheetStore((state) => state.sheetData)
   return <PrintPageRenderer sheetData={sheetData} />
-}
-
-function StoreConnectedSealDiceExportModal({
-  isOpen,
-  onClose,
-}: {
-  isOpen: boolean
-  onClose: () => void
-}) {
-  const sheetData = useSheetStore((state) => state.sheetData)
-  return (
-    <SealDiceExportModal
-      isOpen={isOpen}
-      onClose={onClose}
-      sheetData={sheetData}
-    />
-  )
 }
 
 function StoreConnectedZootExportModal({
@@ -312,7 +282,6 @@ export default function Home() {
     ruleSetId: state.sheetData.ruleSetId,
     pageVisibility: state.sheetData.pageVisibility,
   })))
-  const notebookOpen = useSheetStore((state) => state.sheetData.notebook?.isOpen ?? false)
 
   // 钉住卡牌状态
   const { pinnedCards } = usePinnedCardsStore();
@@ -351,7 +320,6 @@ export default function Home() {
   const [isPrintingAll, setIsPrintingAll] = useState(false)
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [characterManagementModalOpen, setCharacterManagementModalOpen] = useState(false)
-  const [sealDiceExportModalOpen, setSealDiceExportModalOpen] = useState(false)
   const [zootExportModalOpen, setZootExportModalOpen] = useState(false)
   const [dholExportModalOpen, setDholExportModalOpen] = useState(false)
   const [currentTabValue, setCurrentTabValue] = useState("page1")
@@ -640,16 +608,6 @@ export default function Home() {
     setIsGuideOpen(!isGuideOpen)
   }
 
-  // 切换笔记本显示状态
-  const toggleNotebook = () => {
-    setFormData(prev => ({
-      ...prev,
-      notebook: {
-        ...(prev.notebook || { pages: [{ id: 'page-1', lines: [] }], currentPageIndex: 0, isOpen: false }),
-        isOpen: !(prev.notebook?.isOpen ?? false)
-      }
-    }))
-  }
 
   // 快速新建存档
 
@@ -954,10 +912,6 @@ export default function Home() {
               onExportPDF={() => window.print()}
               onExportHTML={handleExportHTML}
               onExportJSON={handleExportJSON}
-              onOpenSealDiceExport={() => {
-                setSealDiceExportModalOpen(true)
-                setIsPrintingAll(false)
-              }}
               onOpenZootExport={() => {
                 setZootExportModalOpen(true)
                 setIsPrintingAll(false)
@@ -1208,9 +1162,7 @@ export default function Home() {
         characterCount={characterList.length}
         onToggleCardDrawer={() => setIsCardDrawerOpen(!isCardDrawerOpen)}
         onToggleGuide={toggleGuide}
-        onToggleNotebook={toggleNotebook}
         onPrintAll={() => withPrintPages(handlePrintAll)}
-        onOpenSealDiceExport={() => setSealDiceExportModalOpen(true)}
         onOpenZootExport={() => setZootExportModalOpen(true)}
         onOpenDholExport={() => setDholExportModalOpen(true)}
         onQuickExportJSON={() => withPrintPages(handleQuickExportJSON)}
@@ -1252,7 +1204,7 @@ export default function Home() {
           onClose={() => setZootExportModalOpen(false)}
         />
       )}
-      {dholExportModalOpen && (
+      {activeRuleSetId === "daggerheart" && dholExportModalOpen && (
         <StoreConnectedDholExportModal
           isOpen={dholExportModalOpen}
           onClose={() => setDholExportModalOpen(false)}
@@ -1295,14 +1247,6 @@ export default function Home() {
         />
       )}
 
-      {/* 骰子导出模态框 */}
-
-      {sealDiceExportModalOpen && (
-        <StoreConnectedSealDiceExportModal
-          isOpen={sealDiceExportModalOpen}
-          onClose={() => setSealDiceExportModalOpen(false)}
-        />
-      )}
 
       {/* 钉住的卡牌窗口 - 全局渲染，不受页面切换影响 */}
       {pinnedCards.map((pinnedCard) => (
@@ -1312,8 +1256,6 @@ export default function Home() {
         />
       ))}
 
-      {/* 悬浮笔记本 */}
-      {notebookOpen && <FloatingNotebook />}
     </main>
   )
 }
