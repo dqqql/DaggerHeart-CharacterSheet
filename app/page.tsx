@@ -5,7 +5,7 @@ import dynamic from "next/dynamic"
 import type { StandardCard } from "@/card/card-types"
 import { CardDrawer } from "@/components/card-drawer"
 import { showFadeNotification } from "@/components/ui/fade-notification"
-import { confirm, promptDialog } from "@/components/ui/confirm-dialog"
+import { confirm } from "@/components/ui/confirm-dialog"
 import { CardSelectionModal } from "@/components/modals/card-selection-modal"
 import { useSheetStore, useCardActions } from "@/lib/sheet-store"
 import { useShallow } from "zustand/react/shallow"
@@ -36,6 +36,8 @@ import { CardSystemInitializer } from "@/components/card-system-initializer"
 import { scopeCardStoreToHomeRuleSet, useUnifiedCardStore } from "@/card/stores/unified-card-store"
 import { RULE_SET_LABELS, RULE_SET_METADATA } from "@/lib/rulesets/metadata"
 import { RULE_SET_IDS } from "@/lib/sheet-data"
+import { SaveStatus } from "@/components/ui/save-status"
+import { CharacterImport, type Candidate } from "@/components/modals/character-import"
 import { validateJSONCharacterData } from "@/lib/character-data-validator"
 import { defaultSheetData } from "@/lib/default-sheet-data"
 
@@ -145,11 +147,16 @@ const PrintPageRenderer = lazy(loadPrintPageRenderer)
 
 async function withPrintPages(handler: () => Promise<void>) {
   try {
+    const snapshot = useSheetStore.getState().sheetData
     await Promise.all([
-      preloadVisibleSheetPages(useSheetStore.getState().sheetData),
+      preloadVisibleSheetPages(snapshot),
       loadPrintHelper(),
       loadPrintPageRenderer(),
     ])
+    if (snapshot !== useSheetStore.getState().sheetData) {
+      showFadeNotification({ message: "角色已变化，请重新导出。", type: "error" })
+      return
+    }
     await handler()
   } catch (error) {
     console.error("[App] Failed to load print pages:", error)
@@ -207,13 +214,16 @@ function StoreConnectedPrintPageRenderer() {
 function StoreConnectedZootExportModal({
   isOpen,
   onClose,
+  archiveId,
 }: {
+  archiveId: string | null
   isOpen: boolean
   onClose: () => void
 }) {
   const sheetData = useSheetStore((state) => state.sheetData)
   return (
     <ZootExportModal
+      archiveId={archiveId}
       isOpen={isOpen}
       onClose={onClose}
       sheetData={sheetData}
@@ -224,13 +234,16 @@ function StoreConnectedZootExportModal({
 function StoreConnectedDholExportModal({
   isOpen,
   onClose,
+  archiveId,
 }: {
+  archiveId: string | null
   isOpen: boolean
   onClose: () => void
 }) {
   const sheetData = useSheetStore((state) => state.sheetData)
   return (
     <DholExportModal
+      archiveId={archiveId}
       isOpen={isOpen}
       onClose={onClose}
       sheetData={sheetData}
@@ -276,7 +289,7 @@ function StoreConnectedCardDrawer({
 registerPages(CHARACTER_SHEET_PAGES)
 
 export default function Home() {
-  const setFormData = useSheetStore((state) => state.setSheetData)
+  const [candidate, setCandidate] = useState<Candidate | null>(null)
   // 顶层导航只关心页面可见性；角色字段编辑不再让 Home 整体重渲染。
   const navigationData = useSheetStore(useShallow((state) => ({
     ruleSetId: state.sheetData.ruleSetId,
@@ -337,7 +350,7 @@ export default function Home() {
 
   // 使用角色管理Hook
   const {
-    currentCharacterId,
+    currentCharacterId, loadError, trash, manageTrash, refreshManagement, importCharacter,
     activeRuleSetId,
     characterList,
     isLoading,
@@ -355,8 +368,6 @@ export default function Home() {
   const printContainerRef = useRef<HTMLDivElement>(null)
   const officialImagePackInputRef = useRef<HTMLInputElement>(null)
 
-  // 额外需要的MAX_CHARACTERS常量
-  const MAX_CHARACTERS = 10
   const announcements = useMemo(() => getAnnouncements(), [])
   const latestAnnouncementId = useMemo(() => getLatestAnnouncementId(), [])
   const hasOfficialImagePack = !!officialImagePackMetadata?.available
@@ -641,130 +652,30 @@ export default function Home() {
 
 
 
-  // 从 JSON 导入新建存档
-  const handleQuickImportFromJSON = () => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.json,application/json'
-    input.onchange = async (event) => {
-      const file = (event.target as HTMLInputElement).files?.[0]
+  function chooseImport(format: "JSON" | "HTML") {
+    const target = characterList.find(c => c.id === currentCharacterId)
+    if (!target) return
+    const input = document.createElement("input")
+    input.type = "file"
+    input.accept = format === "JSON" ? ".json" : ".html,.htm"
+    input.onchange = async () => {
+      const file = input.files?.[0]
       if (!file) return
-
       try {
-        const validation = validateJSONCharacterData(await file.text())
-
-        if (!validation.valid || !validation.data) {
-          showFadeNotification({
-            message: `JSON 导入失败：${validation.error || '文件格式不正确'}`,
-            type: 'error',
-          })
-          return
-        }
-
-        if (validation.data.ruleSetId !== activeRuleSetId) {
-          showFadeNotification({
-            message: `该存档属于“${RULE_SET_LABELS[validation.data.ruleSetId]}”，请先切换到对应规则后再导入`,
-            type: 'error',
-          })
-          return
-        }
-
-        const characterName = validation.data.name || '未命名角色'
-        const saveName = await promptDialog({
-          title: '从 JSON 新建存档',
-          label: '存档名称',
-          defaultValue: `${characterName} (JSON导入)`,
-          confirmText: '创建',
-        })
-
-        if (!saveName?.trim()) return
-
-        const success = createNewCharacterHandler(saveName.trim())
-        if (!success) {
-          showFadeNotification({
-            message: '创建新存档失败，可能已达到存档数量上限',
-            type: 'error',
-          })
-          return
-        }
-
-        setFormData(validation.data)
-        setCurrentTabValue('page1')
-
-        if (validation.warnings.length > 0) {
-          showFadeNotification({
-            message: `JSON 导入成功并创建新存档“${saveName.trim()}”，但有警告：${validation.warnings.join('；')}`,
-            type: 'info',
-          })
-        } else {
-          showFadeNotification({
-            message: `JSON 导入成功并创建新存档“${saveName.trim()}”`,
-            type: 'success',
-          })
-        }
+        const result = format === "JSON"
+          ? validateJSONCharacterData(await file.text())
+          : await (await import("@/lib/html-importer")).importCharacterFromHTMLFile(file)
+        if (!result.data) throw new Error(result.error || "文件无法读取")
+        if (result.data.ruleSetId !== activeRuleSetId)
+          throw new Error("请通过顶部「切换规则」切换到" + RULE_SET_LABELS[result.data.ruleSetId] + "后再导入")
+        setCharacterManagementModalOpen(false)
+        setCandidate({ data: result.data, target, format, warnings: result.warnings ?? [] })
       } catch (error) {
-        console.error('JSON 导入失败:', error)
-        showFadeNotification({
-          message: `JSON 导入失败：${error instanceof Error ? error.message : '未知错误'}`,
-          type: 'error',
-        })
+        showFadeNotification({ type: "error", message: error instanceof Error ? error.message : "导入失败" })
       }
     }
     input.click()
   }
-
-  // 从HTML导入新建存档
-  const handleQuickImportFromHTML = () => {
-    // 创建文件输入元素
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.html'
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0]
-      if (file) {
-        try {
-          const { importCharacterFromHTMLFile } = await import('@/lib/html-importer')
-          const result = await importCharacterFromHTMLFile(file)
-
-          if (result.success && result.data) {
-            // 从导入的数据中提取角色名称作为默认存档名
-            const characterName = result.data.name || "未命名角色"
-            const defaultSaveName = `${characterName} (HTML导入)`
-
-            // 提示用户输入存档名称
-            const saveName = await promptDialog({
-              title: '新建存档',
-              label: '存档名称',
-              defaultValue: defaultSaveName,
-              confirmText: '创建',
-            })
-            if (saveName && saveName.trim()) {
-              // 先创建新存档
-              const success = createNewCharacterHandler(saveName.trim())
-              if (success) {
-                // 创建成功后导入数据
-                setFormData(result.data)
-                if (result.warnings && result.warnings.length > 0) {
-                  showFadeNotification({ message: `HTML导入成功并创建新存档"${saveName}"，但有警告：${result.warnings.join('；')}`, type: 'info' })
-                } else {
-                  showFadeNotification({ message: `HTML导入成功并创建新存档"${saveName}"`, type: 'success' })
-                }
-              } else {
-                showFadeNotification({ message: '创建新存档失败，可能已达到存档数量上限', type: 'error' })
-              }
-            }
-          } else {
-            showFadeNotification({ message: `HTML导入失败：${result.error}`, type: 'error' })
-          }
-        } catch (error) {
-          console.error('HTML导入失败:', error)
-          showFadeNotification({ message: 'HTML导入失败: ' + (error instanceof Error ? error.message : '未知错误'), type: 'error' })
-        }
-      }
-    }
-    input.click()
-  }
-
 
   // 键盘快捷键 - 页面切换 + 存档切换 + ESC退出预览
   useEffect(() => {
@@ -861,6 +772,13 @@ export default function Home() {
   }
 
   // 客户端已挂载，但数据还在加载
+  if (loadError) return <main className="mx-auto max-w-lg space-y-4 p-8">
+    <h1 className="text-xl font-semibold">未能打开存档</h1>
+    <p>{loadError}</p>
+    <p>已暂停自动保存，原始记录仍保留在浏览器中。请勿清除站点数据。</p>
+    <Button onClick={() => window.location.reload()}>重新读取</Button>
+  </main>
+
   if (isLoading) {
     return (
       <div className="flex flex-col justify-center items-center h-screen">
@@ -1004,6 +922,7 @@ export default function Home() {
                 >
                   切换规则
                 </Button>
+                <SaveStatus id={currentCharacterId} />
                 <SaveSwitcher
                   characterList={characterList}
                   currentCharacterId={currentCharacterId}
@@ -1165,13 +1084,13 @@ export default function Home() {
         onPrintAll={() => withPrintPages(handlePrintAll)}
         onOpenZootExport={() => setZootExportModalOpen(true)}
         onOpenDholExport={() => setDholExportModalOpen(true)}
-        onQuickExportJSON={() => withPrintPages(handleQuickExportJSON)}
+        onQuickExportJSON={handleQuickExportJSON}
         onQuickExportPDF={() => withPrintPages(handleQuickExportPDF)}
         onQuickExportHTML={() => withPrintPages(handleQuickExportHTML)}
-        onOpenCharacterManagement={() => setCharacterManagementModalOpen(true)}
+        onOpenCharacterManagement={() => { refreshManagement(); setCharacterManagementModalOpen(true) }}
         onQuickCreateArchive={handleQuickCreateArchive}
-        onQuickImportFromJSON={handleQuickImportFromJSON}
-        onQuickImportFromHTML={handleQuickImportFromHTML}
+        onQuickImportFromJSON={() => chooseImport("JSON")}
+        onQuickImportFromHTML={() => chooseImport("HTML")}
       />
 
       {/* 快捷键提示 */}
@@ -1200,12 +1119,16 @@ export default function Home() {
 
       {zootExportModalOpen && (
         <StoreConnectedZootExportModal
+          key={currentCharacterId}
+          archiveId={currentCharacterId}
           isOpen={zootExportModalOpen}
           onClose={() => setZootExportModalOpen(false)}
         />
       )}
       {activeRuleSetId === "daggerheart" && dholExportModalOpen && (
         <StoreConnectedDholExportModal
+          key={currentCharacterId}
+          archiveId={currentCharacterId}
           isOpen={dholExportModalOpen}
           onClose={() => setDholExportModalOpen(false)}
         />
@@ -1217,11 +1140,17 @@ export default function Home() {
         />
       )}
 
+      {candidate && candidate.target.id === currentCharacterId && <CharacterImport
+        candidate={candidate} count={characterList.length} onClose={() => setCandidate(null)} onSave={importCharacter}
+      />}
       {/* 存档管理模态框 */}
       {characterManagementModalOpen && (
         <CharacterManagementModal
           isOpen={characterManagementModalOpen}
           onClose={closeCharacterManagementModal}
+          trash={trash}
+          onManageTrash={manageTrash}
+          onImport={chooseImport}
           characterList={characterList}
           currentCharacterId={currentCharacterId}
           onSwitchCharacter={switchToCharacter}

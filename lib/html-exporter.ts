@@ -1,3 +1,4 @@
+import { portableSheet } from "@/character/storage/portable"
 /**
  * HTML导出器 - 从打印预览页面提取HTML并导出
  * 
@@ -1321,7 +1322,7 @@ function generateStorageDisableScript(): string {
  */
 function generateInitScript(formData: SheetData): string {
   return `
-    window.characterData = ${JSON.stringify(formData, null, 2)};
+    window.characterData = ${JSON.stringify(portableSheet(formData), null, 2).replace(/</g, '\\u003c')};
     
     function printCharacterSheet() {
       window.print();

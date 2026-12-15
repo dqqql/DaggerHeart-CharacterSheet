@@ -21,7 +21,8 @@ export interface CharacterMetadata {
 }
 
 export interface CharacterList {
-  characters: CharacterMetadata[]  // 最多10个
+  characters: CharacterMetadata[]
+  trash?: (CharacterMetadata & { deletedAt: number })[]
   activeCharacterId: string | null // 当前活动角色ID
   activeCharacterIds?: Partial<Record<RuleSetId, string | null>> // 各规则最近活动存档
   activeRuleSetId?: RuleSetId

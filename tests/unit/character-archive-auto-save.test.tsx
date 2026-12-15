@@ -86,10 +86,9 @@ describe("character archive autosave", () => {
     expect(write).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(250)
-    expect(read.mock.calls).toEqual([[CHARACTER_LIST_KEY]])
+    expect(read.mock.calls).toEqual([[CHARACTER_LIST_KEY], [CHARACTER_DATA_PREFIX + first]])
     expect(write.mock.calls.map(([key]) => key)).toEqual([
       CHARACTER_DATA_PREFIX + first,
-      CHARACTER_LIST_KEY,
     ])
     expect(readStoredName(first)).toBe("Final")
   })

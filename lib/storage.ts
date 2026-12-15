@@ -1,3 +1,4 @@
+import { portableSheet } from "@/character/storage/portable"
 import {
   getStandardCardsByTypeAsync,
   CardType, // Import CardType
@@ -94,7 +95,7 @@ export async function exportCharacterData(formData: SheetData): Promise<void> {
 
     const exportFileDefaultName = `${name}-${professionClass}-${ancestry1Class}-${ancestry2Class}-${communityClass}-LV${level}.json`;
 
-    const dataStr = JSON.stringify(formData, null, 2);
+    const dataStr = JSON.stringify(portableSheet(formData), null, 2);
     const dataUri = `data:application/json;charset=utf-8,${encodeURIComponent(dataStr)}`;
 
     const linkElement = document.createElement("a");
@@ -153,7 +154,7 @@ export function generatePrintableName(formData: SheetData): string {
 // 这些函数与原有函数保持相同的API，但用于多角色系统
 
 export function exportCharacterDataForMultiCharacter(data: SheetData): void {
-  const jsonString = JSON.stringify(data, null, 2);
+  const jsonString = JSON.stringify(portableSheet(data), null, 2);
   const blob = new Blob([jsonString], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   

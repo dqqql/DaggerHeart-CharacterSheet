@@ -1,3 +1,4 @@
+import { writeVerified } from "./commit"
 import type { Table } from "dexie"
 
 const fields = ["characterImage", "companionImage"] as const
@@ -26,6 +27,40 @@ export function flushImageWrites() { return pending }
 function enqueue(job: () => Promise<void>) {
   pending = pending.then(job).catch(error => console.error("Character image storage failed", error))
   return pending
+}
+
+export function assertImagesSaved(key: string) {
+  if (uploads.has(key)) throw new Error("图片尚未保存，请稍后重试")
+}
+
+// Imports and copies must not publish their index until both images are durable.
+// Each archive owns its references, so removing a copy cannot affect its source.
+export async function stageImages<T>(key: string, data: ImageFields, commit: () => T) {
+  await flushImageWrites()
+  const staged: Asset[] = []
+  if (typeof indexedDB !== "undefined") {
+    for (const field of fields) {
+      if (inline(data, field)) {
+        staged.push({ archive: key, field, key: crypto.randomUUID(), url: data[field]! })
+      }
+    }
+  }
+  if (staged.length === 0) return commit()
+  const table = await images()
+  await table.db.transaction("rw", table, async () => {
+    await table.bulkPut(staged)
+    for (const asset of staged) {
+      if ((await table.get(asset.key))?.url !== asset.url) throw new Error("图片校验失败")
+    }
+  })
+  for (const asset of staged) cache.set(asset.key, asset)
+  try {
+    return commit()
+  } catch (error) {
+    for (const asset of staged) cache.delete(asset.key)
+    await table.bulkDelete(staged.map(asset => asset.key))
+    throw error
+  }
 }
 
 function readArchive(key: string): ImageFields | null {
@@ -80,7 +115,7 @@ async function reconcile(key: string) {
     if (latest && uploads.get(key) === upload && (upload || fields.some(field => inline(latest, field)))) {
       Object.assign(latest, upload)
       project(key, latest)
-      localStorage.setItem(key, JSON.stringify(latest))
+      writeVerified(key, latest)
       uploads.delete(key)
     }
   }
@@ -96,7 +131,7 @@ export function writeArchive(key: string, record: ImageFields) {
   delete record.imageAssets
   project(key, record)
   if (typeof indexedDB === "undefined") {
-    localStorage.setItem(key, JSON.stringify(record))
+    writeVerified(key, record)
     return
   }
   if (fields.some(field => inline(record, field))) {
@@ -112,7 +147,7 @@ export function writeArchive(key: string, record: ImageFields) {
         record.imageAssets[field] = prior
       }
     }
-    localStorage.setItem(key, JSON.stringify(record))
+    writeVerified(key, record)
     uploads.set(key, upload)
     enqueue(async () => {
       if (uploads.get(key) !== upload) return
@@ -122,15 +157,15 @@ export function writeArchive(key: string, record: ImageFields) {
         const latest = readArchive(key)
         if (latest && uploads.get(key) === upload) {
           for (const field of fields) if (upload[field]) delete latest.imageAssets?.[field]
-          localStorage.setItem(key, JSON.stringify(Object.assign(latest, upload)))
+          writeVerified(key, Object.assign(latest, upload))
           uploads.delete(key)
         }
-        throw error
+        if (uploads.get(key) === upload) throw error
       }
     })
     return
   }
-  localStorage.setItem(key, JSON.stringify(record))
+  writeVerified(key, record)
   uploads.delete(key)
   if ([...cache.values()].some(a => a.archive === key && record.imageAssets?.[a.field] !== a.key)) {
     enqueue(() => reconcile(key))
@@ -155,7 +190,7 @@ export function prepareImages(prefix: string) {
     }
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
-      if (key?.startsWith(prefix) && localStorage.getItem(key)?.includes("data:image/")) keys.add(key)
+      if (key !== prefix + "list" && key?.startsWith(prefix) && localStorage.getItem(key)?.includes("data:image/")) keys.add(key)
     }
     for (const key of keys) {
       try { await reconcile(key) }

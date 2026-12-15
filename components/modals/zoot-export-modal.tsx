@@ -29,6 +29,7 @@ const STORAGE_KEY_SERVER_URL = "zoot_server_url"
 export interface ZootExportModalProps {
   isOpen: boolean
   onClose: () => void
+  archiveId: string | null
   sheetData: SheetData
 }
 
@@ -36,7 +37,9 @@ export function ZootExportModal({
   isOpen,
   onClose,
   sheetData,
+  archiveId,
 }: ZootExportModalProps) {
+  const roomKey = archiveId ? STORAGE_KEY_ROOM_CODE + ":" + archiveId : null
   const [roomCode, setRoomCode] = useState("")
   const [serverUrl, setServerUrl] = useState(DEFAULT_ZOOT_BASE_URL)
   const [showServerSettings, setShowServerSettings] = useState(false)
@@ -49,10 +52,8 @@ export function ZootExportModal({
       setError(null)
       setIsSending(false)
       try {
-        const savedCode = localStorage.getItem(STORAGE_KEY_ROOM_CODE)
-        if (savedCode) {
-          setRoomCode(formatRoomCodeDisplay(savedCode))
-        }
+        const savedCode = (roomKey && localStorage.getItem(roomKey))
+        setRoomCode(savedCode ? formatRoomCodeDisplay(savedCode) : "")
         const savedUrl = localStorage.getItem(STORAGE_KEY_SERVER_URL)
         if (savedUrl) {
           setServerUrl(savedUrl)
@@ -63,7 +64,7 @@ export function ZootExportModal({
         // Ignore localStorage access errors
       }
     }
-  }, [isOpen])
+  }, [isOpen, roomKey])
 
   const characterName = sheetData.name?.trim() || ""
   const normalizedCode = normalizeRoomCode(roomCode)
@@ -114,7 +115,7 @@ export function ZootExportModal({
 
       // 记住房间码和服务器地址
       try {
-        localStorage.setItem(STORAGE_KEY_ROOM_CODE, normalizedCode)
+        if (roomKey) localStorage.setItem(roomKey, normalizedCode)
         if (serverUrl.trim() && serverUrl.trim() !== DEFAULT_ZOOT_BASE_URL) {
           localStorage.setItem(STORAGE_KEY_SERVER_URL, serverUrl.trim())
         } else {

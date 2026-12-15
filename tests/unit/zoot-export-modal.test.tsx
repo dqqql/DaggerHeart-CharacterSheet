@@ -22,7 +22,7 @@ describe("ZootExportModal", () => {
 
   it("renders modal with room code input, character name, and action buttons", () => {
     render(
-      <ZootExportModal
+      <ZootExportModal archiveId="test-save"
         isOpen={true}
         onClose={() => {}}
         sheetData={createSampleSheet()}
@@ -45,7 +45,7 @@ describe("ZootExportModal", () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(
-      <ZootExportModal
+      <ZootExportModal archiveId="test-save"
         isOpen={true}
         onClose={onClose}
         sheetData={createSampleSheet()}
@@ -59,7 +59,7 @@ describe("ZootExportModal", () => {
   it("formats room code as user types and enables Send button once 8 chars entered", async () => {
     const user = userEvent.setup()
     render(
-      <ZootExportModal
+      <ZootExportModal archiveId="test-save"
         isOpen={true}
         onClose={() => {}}
         sheetData={createSampleSheet()}
@@ -86,7 +86,7 @@ describe("ZootExportModal", () => {
       })
 
     render(
-      <ZootExportModal
+      <ZootExportModal archiveId="test-save"
         isOpen={true}
         onClose={onClose}
         sheetData={createSampleSheet()}
@@ -107,7 +107,7 @@ describe("ZootExportModal", () => {
     })
 
     expect(onClose).toHaveBeenCalledTimes(1)
-    expect(localStorage.getItem("zoot_last_room_code")).toBe("12345678")
+    expect(localStorage.getItem("zoot_last_room_code:test-save")).toBe("12345678")
   })
 
   it("shows error banner when delivery fails", async () => {
@@ -118,7 +118,7 @@ describe("ZootExportModal", () => {
     )
 
     render(
-      <ZootExportModal
+      <ZootExportModal archiveId="test-save"
         isOpen={true}
         onClose={onClose}
         sheetData={createSampleSheet()}

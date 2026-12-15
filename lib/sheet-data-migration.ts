@@ -94,7 +94,7 @@ function migrateAttributeSpellcasting(data: SheetData): SheetData {
     const attrValue = migrated[key] as AttributeValue | undefined
     if (attrValue && typeof attrValue === 'object' && 'checked' in attrValue && 'value' in attrValue) {
       if (!('spellcasting' in attrValue)) {
-        (attrValue as AttributeValue).spellcasting = false
+        Object.assign(migrated, { [key]: { ...attrValue, spellcasting: false } })
         hasChanges = true
       }
     }
@@ -517,6 +517,9 @@ export function migrateSheetData(
   }
 
   // 2. 应用各项迁移（按依赖顺序执行）
+  if (!sourceData.pageVisibility && hasOwnField('includePageThreeInExport')) {
+    migrated.pageVisibility = undefined
+  }
   migrated = migratePageVisibility(migrated)
   migrated = migrateInventoryCards(migrated)
   migrated = migrateAttributeSpellcasting(migrated)

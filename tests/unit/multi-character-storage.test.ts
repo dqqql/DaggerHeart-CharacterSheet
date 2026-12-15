@@ -117,16 +117,16 @@ describe("multi-character storage", () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it("keeps a ten-save limit independently for each ruleset", () => {
-    for (let index = 0; index < 10; index += 1) {
+  it("keeps a thirty-save limit independently for each ruleset", () => {
+    for (let index = 0; index < 30; index += 1) {
       expect(addCharacterToMetadataList(`D${index}`, "daggerheart")).not.toBeNull()
       expect(addCharacterToMetadataList(`R${index}`, "rhodes-island")).not.toBeNull()
     }
 
-    expect(addCharacterToMetadataList("D10", "daggerheart")).toBeNull()
-    expect(addCharacterToMetadataList("R10", "rhodes-island")).toBeNull()
-    expect(getCharactersForRuleSet("daggerheart")).toHaveLength(10)
-    expect(getCharactersForRuleSet("rhodes-island")).toHaveLength(10)
+    expect(addCharacterToMetadataList("D30", "daggerheart")).toBeNull()
+    expect(addCharacterToMetadataList("R30", "rhodes-island")).toBeNull()
+    expect(getCharactersForRuleSet("daggerheart")).toHaveLength(30)
+    expect(getCharactersForRuleSet("rhodes-island")).toHaveLength(30)
   })
 
   it("rebuilds an unreadable list from a versioned archive", () => {
@@ -137,7 +137,7 @@ describe("multi-character storage", () => {
     expect(recoverCharacterListFromDataKeys()).toMatchObject({
       schemaVersion: CHARACTER_LIST_SCHEMA_VERSION,
       activeCharacterId: metadata.id,
-      characters: [{ id: metadata.id, saveName: "恢复的角色" }],
+      characters: [{ id: metadata.id, saveName: "存档" }],
     })
     expect(loadCharacterList().schemaVersion).toBe(CHARACTER_LIST_SCHEMA_VERSION)
     expect(loadCharacterById(metadata.id)?.name).toBe("恢复的角色")

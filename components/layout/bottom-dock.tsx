@@ -29,7 +29,7 @@ import { cn, navigateToPage } from "@/lib/utils"
 import type { RuleSetId } from "@/lib/sheet-data"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 
-const MAX_CHARACTERS = 10
+import { MAX_CHARACTERS } from "@/lib/multi-character-storage"
 
 interface BottomDockBaseProps {
   isMobile: boolean
@@ -229,7 +229,6 @@ function MainModeContent(props: MainModeProps) {
             <DropdownMenuItem
               data-testid="import-json-archive-item"
               onClick={props.onQuickImportFromJSON}
-              disabled={props.characterCount >= MAX_CHARACTERS}
               className={cn(isMobile && "px-4 py-3")}
             >
               <FileJson className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
@@ -237,7 +236,6 @@ function MainModeContent(props: MainModeProps) {
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={props.onQuickImportFromHTML}
-              disabled={props.characterCount >= MAX_CHARACTERS}
               className={cn(isMobile && "px-4 py-3")}
             >
               <Upload className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />

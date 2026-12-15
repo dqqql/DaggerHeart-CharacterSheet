@@ -15,7 +15,7 @@ describe('DholExportModal', () => {
   })
 
   it('shows the room code, character name, and modal title', () => {
-    render(<DholExportModal isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
+    render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
     expect(screen.getByText('发送到匕首港')).toBeInTheDocument()
     expect(screen.getByText('阿岚')).toBeInTheDocument()
     expect(screen.queryByText(/全部数据和资源.*覆盖/)).not.toBeInTheDocument()
@@ -35,11 +35,11 @@ describe('DholExportModal', () => {
     globalThis.fetch = vi.fn()
       .mockResolvedValue(Response.json({ ok: true, action: 'created' }))
     try {
-      render(<DholExportModal isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
+      render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
       await user.type(screen.getByLabelText('房间码'), 'ABC123')
       await user.click(screen.getByRole('button', { name: '发送' }))
       expect(await screen.findByText(/响应异常/)).toBeInTheDocument()
-      expect(localStorage.getItem('dhol_last_room_code')).toBeNull()
+      expect(localStorage.getItem('dhol_last_room_code:test-save')).toBeNull()
       await user.click(screen.getByRole('button', { name: '发送' }))
       await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2))
       const firstHeaders = vi.mocked(globalThis.fetch).mock.calls[0][1]?.headers as Record<string, string>
@@ -93,16 +93,16 @@ describe('DholExportModal', () => {
       .mockResolvedValueOnce({ ok: true, action: 'updated', name: '阿岚', generation: 8, seq: 8 })
       .mockResolvedValueOnce({ ok: true, action: 'updated', name: '阿岚', generation: 9, seq: 9 })
 
-    render(<DholExportModal isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
+    render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
     await user.type(screen.getByLabelText('房间码'), 'abc123')
     await user.click(screen.getByRole('button', { name: '发送' }))
     expect(await screen.findByText('无法连接到桌面房间')).toBeInTheDocument()
     expect(screen.getByLabelText('房间码')).toHaveValue('ABC123')
-    expect(localStorage.getItem('dhol_last_room_code')).toBeNull()
+    expect(localStorage.getItem('dhol_last_room_code:test-save')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: '发送' }))
     expect(await screen.findByText('已覆盖：阿岚')).toBeInTheDocument()
-    expect(localStorage.getItem('dhol_last_room_code')).toBe('ABC123')
+    expect(localStorage.getItem('dhol_last_room_code:test-save')).toBe('ABC123')
     expect(send.mock.calls[1][0].baseUrl).toBe(dholClient.DEFAULT_DHOL_BASE_URL)
     expect(send.mock.calls[1][0].idempotencyKey).toBe(send.mock.calls[0][0].idempotencyKey)
 
@@ -116,7 +116,7 @@ describe('DholExportModal', () => {
     let finish!: (value: dholClient.DholSendResult) => void
     const pending = new Promise<dholClient.DholSendResult>(resolve => { finish = resolve })
     const send = vi.spyOn(dholClient, 'sendCharacterToDhol').mockReturnValueOnce(pending)
-    render(<DholExportModal isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
+    render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
     await user.type(screen.getByLabelText('房间码'), 'ABC123')
     const button = screen.getByRole('button', { name: '发送' })
     await user.click(button)
@@ -140,7 +140,7 @@ describe('DholExportModal', () => {
         ancestryExperienceValues: [''],
       } : {}),
     }
-    render(<DholExportModal isOpen onClose={() => {}} sheetData={sheet} />)
+    render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={sheet} />)
     await user.type(screen.getByLabelText('房间码'), 'ABC123')
     await user.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => expect(send).toHaveBeenCalled())
@@ -165,7 +165,7 @@ describe('DholExportModal', () => {
       presence: { checked: false, value: '', ...base.presence, spellcasting: true },
     }
 
-    render(<DholExportModal isOpen onClose={() => {}} sheetData={sheet} />)
+    render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={sheet} />)
     expect(screen.queryByRole('group', { name: '本次投递的施法属性' })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('房间码'), 'ABC123')
     await user.click(screen.getByRole('button', { name: '发送' }))
@@ -187,7 +187,7 @@ describe('DholExportModal', () => {
       knowledge: { checked: false, value: '', ...base.knowledge, spellcasting: true },
     }
 
-    render(<DholExportModal isOpen onClose={() => {}} sheetData={sheet} />)
+    render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={sheet} />)
     expect(screen.getByRole('group', { name: '本次投递的施法属性' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '本能' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: '知识' })).toHaveAttribute('aria-pressed', 'false')

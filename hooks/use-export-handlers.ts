@@ -1,6 +1,7 @@
 import { useCallback } from "react"
 import { exportCharacterData } from "@/lib/storage"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
+import type { SheetData } from "@/lib/sheet-data"
 import { useSheetStore } from "@/lib/sheet-store"
 
 const WAIT_TIMEOUT = 10000
@@ -80,9 +81,8 @@ export function useExportHandlers({
     await new Promise((resolve) => setTimeout(resolve, 100))
   }, [setIsPrintingAll])
 
-  const handleExportHTML = useCallback(async () => {
+  const exportHTMLSnapshot = useCallback(async (formData: SheetData) => {
     try {
-      const formData = useSheetStore.getState().sheetData
       const module = getRuleSetModule(formData.ruleSetId)
       const exportData = module.prepareForExport(formData)
       console.log("[ExportHandlers] Starting HTML export")
@@ -94,6 +94,8 @@ export function useExportHandlers({
       alert(`HTML导出失败: ${error instanceof Error ? error.message : "未知错误"}`)
     }
   }, [])
+
+  const handleExportHTML = useCallback(() => exportHTMLSnapshot(useSheetStore.getState().sheetData), [exportHTMLSnapshot])
 
   const handleExportJSON = useCallback(() => {
     try {
@@ -129,31 +131,20 @@ export function useExportHandlers({
 
   const handleQuickExportHTML = useCallback(async () => {
     try {
-      console.log("[ExportHandlers] Starting quick HTML export")
+      const snapshot = useSheetStore.getState().sheetData
       await handlePrintAll()
       await waitForAllImagesLoaded()
-      await handleExportHTML()
+      await exportHTMLSnapshot(snapshot)
       setIsPrintingAll(false)
       document.title = "Character Sheet"
     } catch (error) {
       console.error("[ExportHandlers] Quick HTML export failed:", error)
       alert(`HTML导出失败: ${error instanceof Error ? error.message : "未知错误"}`)
     }
-  }, [handlePrintAll, handleExportHTML, setIsPrintingAll])
+  }, [handlePrintAll, exportHTMLSnapshot, setIsPrintingAll])
 
-  const handleQuickExportJSON = useCallback(async () => {
-    try {
-      console.log("[ExportHandlers] Starting quick JSON export")
-      await handlePrintAll()
-      await waitForAllImagesLoaded()
-      handleExportJSON()
-      setIsPrintingAll(false)
-      document.title = "Character Sheet"
-    } catch (error) {
-      console.error("[ExportHandlers] Quick JSON export failed:", error)
-      alert(`JSON导出失败: ${error instanceof Error ? error.message : "未知错误"}`)
-    }
-  }, [handlePrintAll, handleExportJSON, setIsPrintingAll])
+  // JSON needs neither a print tree nor an asynchronous image wait.
+  const handleQuickExportJSON = handleExportJSON
 
   return {
     handlePrintAll,

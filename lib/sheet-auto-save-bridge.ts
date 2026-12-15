@@ -1,3 +1,5 @@
+import { reportSaving, reportFailure, trackSave } from "@/character/storage/save-state"
+import { assertImagesSaved, flushImageWrites } from "@/character/storage/images"
 import type { SheetData } from "@/lib/sheet-data"
 
 interface SheetAutoSaveState {
@@ -85,7 +87,9 @@ export function subscribeToSheetAutoSave({
 
     try {
       save(snapshot.characterId, snapshot.data, snapshot.isReplacement)
+      trackSave(flushImageWrites(), () => assertImagesSaved("dh_character_" + snapshot.characterId))
     } catch (error) {
+      reportFailure(error)
       pending ??= snapshot
       onError?.(error, snapshot.characterId)
       throw error
@@ -121,6 +125,7 @@ export function subscribeToSheetAutoSave({
       return
     }
 
+    reportSaving()
     pending = {
       characterId: activeArchive.characterId,
       archiveGeneration: activeArchive.generation,

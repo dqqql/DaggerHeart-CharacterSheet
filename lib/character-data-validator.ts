@@ -1,3 +1,4 @@
+import { portableSheet } from "@/character/storage/portable"
 import { normalizeProfessionStory } from "@/character/profession-setup/story"
 /**
  * 角色数据验证器 - 通用的数据验证和清理功能
@@ -11,7 +12,6 @@ import { normalizeProfessionStory } from "@/character/profession-setup/story"
 
 import { normalizeRuleSetId, type SheetData, type AttributeValue } from './sheet-data'
 import { StandardCard } from '@/card/card-types'
-import { defaultSheetData } from './default-sheet-data'
 import { migrateSheetData } from './sheet-data-migration'
 import type { EquipmentSelectionState } from '@/types/preset-equipment'
 
@@ -31,6 +31,7 @@ export function validateSheetData(data: any): data is SheetData {
   }
 
   // 检查必需字段
+  if (data.ruleSetId != null && normalizeRuleSetId(data.ruleSetId) !== data.ruleSetId) return false
   const requiredFields = ['name', 'level', 'gold', 'experience', 'hope', 'inventory', 'cards']
   for (const field of requiredFields) {
     if (!(field in data)) {
@@ -54,15 +55,14 @@ export function validateSheetData(data: any): data is SheetData {
     return false
   }
 
-  // 检查cards数组中的对象结构
-  if (data.cards && data.cards.length > 0) {
-    const sampleCard = data.cards[0]
-    // A new sheet has a real placeholder in slot zero until a profession is chosen.
-    const emptySlot = isValidCard(sampleCard) && sampleCard.id.startsWith('empty-') &&
-      sampleCard.name === '' && sampleCard.standarized === true
-    if (!sampleCard?.id || (!sampleCard.name && !emptySlot) || !sampleCard.type) {
-      console.warn('Invalid card structure in cards array')
-      return false
+  // Reject a broken slot before importing instead of shifting later cards into it.
+  for (const slots of [data.cards, data.inventory_cards ?? []]) {
+    if (!Array.isArray(slots)) return false
+    for (const card of slots) {
+      if (!isValidCard(card) || !card.type) return false
+      const placeholder = card.standarized === true && card.name === '' &&
+        (card.id.startsWith('empty-') || card.id === '')
+      if (!placeholder && (!card.id || !card.name)) return false
     }
   }
 
@@ -88,16 +88,16 @@ export function cleanAndNormalizeData(data: any): SheetData {
   const cleaned: SheetData = {
     ruleSetId: normalizeRuleSetId(data.ruleSetId),
     name: String(data.name || ''),
-    level: String(data.level || '1'),
+    level: String(data.level ?? '1'),
     proficiency: Array.isArray(data.proficiency) ? data.proficiency : (typeof data.proficiency === 'number' ? data.proficiency : 0),
 
     // 字符串字段
-    ancestry1: data.ancestry1 ? String(data.ancestry1) : undefined,
-    ancestry2: data.ancestry2 ? String(data.ancestry2) : undefined,
+    ancestry1: data.ancestry1 != null ? String(data.ancestry1) : undefined,
+    ancestry2: data.ancestry2 != null ? String(data.ancestry2) : undefined,
     mixedAncestryEnabled: typeof data.mixedAncestryEnabled === 'boolean' ? data.mixedAncestryEnabled : undefined,
     profession: String(data.profession || ''),
     community: String(data.community || ''),
-    subclass: data.subclass ? String(data.subclass) : undefined,
+    subclass: data.subclass != null ? String(data.subclass) : undefined,
 
     // 卡牌引用
     professionRef: data.professionRef || undefined,
@@ -110,8 +110,8 @@ export function cleanAndNormalizeData(data: any): SheetData {
       : undefined,
 
     // 属性值 - 添加施法标记迁移逻辑
-    evasion: data.evasion ? String(data.evasion) : undefined,
-    evasionManualModifier: data.evasionManualModifier ? String(data.evasionManualModifier) : undefined,
+    evasion: data.evasion != null ? String(data.evasion) : undefined,
+    evasionManualModifier: data.evasionManualModifier != null ? String(data.evasionManualModifier) : undefined,
     agility: migrateAttributeValue(data.agility),
     strength: migrateAttributeValue(data.strength),
     finesse: migrateAttributeValue(data.finesse),
@@ -160,9 +160,9 @@ export function cleanAndNormalizeData(data: any): SheetData {
     companionExperienceValue: Array.isArray(data.companionExperienceValue) ? data.companionExperienceValue : undefined,
 
     // 角色描述
-    characterBackground: data.characterBackground ? String(data.characterBackground) : undefined,
-    characterAppearance: data.characterAppearance ? String(data.characterAppearance) : undefined,
-    characterMotivation: data.characterMotivation ? String(data.characterMotivation) : undefined,
+    characterBackground: data.characterBackground != null ? String(data.characterBackground) : undefined,
+    characterAppearance: data.characterAppearance != null ? String(data.characterAppearance) : undefined,
+    characterMotivation: data.characterMotivation != null ? String(data.characterMotivation) : undefined,
     rhodesIslandRelationshipAnswers:
       data.rhodesIslandRelationshipAnswers &&
       typeof data.rhodesIslandRelationshipAnswers === 'object'
@@ -188,7 +188,7 @@ export function cleanAndNormalizeData(data: any): SheetData {
     professionStory: normalizeProfessionStory(data.professionStory),
     notebook: data.notebook,
     martialStances: data.martialStances,
-    characterImage: data.characterImage ? String(data.characterImage) : undefined,
+    characterImage: data.characterImage != null ? String(data.characterImage) : undefined,
 
     // 卡牌
     cards: Array.isArray(data.cards) ? data.cards.filter(isValidCard) : [],
@@ -198,57 +198,57 @@ export function cleanAndNormalizeData(data: any): SheetData {
     checkedUpgrades: data.checkedUpgrades || undefined,
 
     // 战斗相关
-    minorThreshold: data.minorThreshold ? String(data.minorThreshold) : undefined,
-    majorThreshold: data.majorThreshold ? String(data.majorThreshold) : undefined,
-    armorValue: data.armorValue ? String(data.armorValue) : undefined,
-    armorValueManualModifier: data.armorValueManualModifier ? String(data.armorValueManualModifier) : undefined,
-    armorBonus: data.armorBonus ? String(data.armorBonus) : undefined,
+    minorThreshold: data.minorThreshold != null ? String(data.minorThreshold) : undefined,
+    majorThreshold: data.majorThreshold != null ? String(data.majorThreshold) : undefined,
+    armorValue: data.armorValue != null ? String(data.armorValue) : undefined,
+    armorValueManualModifier: data.armorValueManualModifier != null ? String(data.armorValueManualModifier) : undefined,
+    armorBonus: data.armorBonus != null ? String(data.armorBonus) : undefined,
     armorMax: typeof data.armorMax === 'number' ? data.armorMax : undefined,
     hpMax: typeof data.hpMax === 'number' ? data.hpMax : undefined,
     stressMax: typeof data.stressMax === 'number' ? data.stressMax : undefined,
 
     // 武器信息
-    primaryWeaponName: data.primaryWeaponName ? String(data.primaryWeaponName) : undefined,
+    primaryWeaponName: data.primaryWeaponName != null ? String(data.primaryWeaponName) : undefined,
     primaryWeaponSelection: normalizeEquipmentSelection(data.primaryWeaponSelection),
-    primaryWeaponTrait: data.primaryWeaponTrait ? String(data.primaryWeaponTrait) : undefined,
-    primaryWeaponDamage: data.primaryWeaponDamage ? String(data.primaryWeaponDamage) : undefined,
-    primaryWeaponFeature: data.primaryWeaponFeature ? String(data.primaryWeaponFeature) : undefined,
-    secondaryWeaponName: data.secondaryWeaponName ? String(data.secondaryWeaponName) : undefined,
+    primaryWeaponTrait: data.primaryWeaponTrait != null ? String(data.primaryWeaponTrait) : undefined,
+    primaryWeaponDamage: data.primaryWeaponDamage != null ? String(data.primaryWeaponDamage) : undefined,
+    primaryWeaponFeature: data.primaryWeaponFeature != null ? String(data.primaryWeaponFeature) : undefined,
+    secondaryWeaponName: data.secondaryWeaponName != null ? String(data.secondaryWeaponName) : undefined,
     secondaryWeaponSelection: normalizeEquipmentSelection(data.secondaryWeaponSelection),
-    secondaryWeaponTrait: data.secondaryWeaponTrait ? String(data.secondaryWeaponTrait) : undefined,
-    secondaryWeaponDamage: data.secondaryWeaponDamage ? String(data.secondaryWeaponDamage) : undefined,
-    secondaryWeaponFeature: data.secondaryWeaponFeature ? String(data.secondaryWeaponFeature) : undefined,
+    secondaryWeaponTrait: data.secondaryWeaponTrait != null ? String(data.secondaryWeaponTrait) : undefined,
+    secondaryWeaponDamage: data.secondaryWeaponDamage != null ? String(data.secondaryWeaponDamage) : undefined,
+    secondaryWeaponFeature: data.secondaryWeaponFeature != null ? String(data.secondaryWeaponFeature) : undefined,
 
     // 护甲信息
-    armorName: data.armorName ? String(data.armorName) : undefined,
+    armorName: data.armorName != null ? String(data.armorName) : undefined,
     armorSelection: normalizeEquipmentSelection(data.armorSelection),
-    armorBaseScore: data.armorBaseScore ? String(data.armorBaseScore) : undefined,
-    armorThreshold: data.armorThreshold ? String(data.armorThreshold) : undefined,
-    armorFeature: data.armorFeature ? String(data.armorFeature) : undefined,
+    armorBaseScore: data.armorBaseScore != null ? String(data.armorBaseScore) : undefined,
+    armorThreshold: data.armorThreshold != null ? String(data.armorThreshold) : undefined,
+    armorFeature: data.armorFeature != null ? String(data.armorFeature) : undefined,
 
     // 库存武器
-    inventoryWeapon1Name: data.inventoryWeapon1Name ? String(data.inventoryWeapon1Name) : undefined,
-    inventoryWeapon1Trait: data.inventoryWeapon1Trait ? String(data.inventoryWeapon1Trait) : undefined,
-    inventoryWeapon1Damage: data.inventoryWeapon1Damage ? String(data.inventoryWeapon1Damage) : undefined,
-    inventoryWeapon1Feature: data.inventoryWeapon1Feature ? String(data.inventoryWeapon1Feature) : undefined,
+    inventoryWeapon1Name: data.inventoryWeapon1Name != null ? String(data.inventoryWeapon1Name) : undefined,
+    inventoryWeapon1Trait: data.inventoryWeapon1Trait != null ? String(data.inventoryWeapon1Trait) : undefined,
+    inventoryWeapon1Damage: data.inventoryWeapon1Damage != null ? String(data.inventoryWeapon1Damage) : undefined,
+    inventoryWeapon1Feature: data.inventoryWeapon1Feature != null ? String(data.inventoryWeapon1Feature) : undefined,
     inventoryWeapon1Primary: typeof data.inventoryWeapon1Primary === 'boolean' ? data.inventoryWeapon1Primary : undefined,
     inventoryWeapon1Secondary: typeof data.inventoryWeapon1Secondary === 'boolean' ? data.inventoryWeapon1Secondary : undefined,
-    inventoryWeapon2Name: data.inventoryWeapon2Name ? String(data.inventoryWeapon2Name) : undefined,
-    inventoryWeapon2Trait: data.inventoryWeapon2Trait ? String(data.inventoryWeapon2Trait) : undefined,
-    inventoryWeapon2Damage: data.inventoryWeapon2Damage ? String(data.inventoryWeapon2Damage) : undefined,
-    inventoryWeapon2Feature: data.inventoryWeapon2Feature ? String(data.inventoryWeapon2Feature) : undefined,
+    inventoryWeapon2Name: data.inventoryWeapon2Name != null ? String(data.inventoryWeapon2Name) : undefined,
+    inventoryWeapon2Trait: data.inventoryWeapon2Trait != null ? String(data.inventoryWeapon2Trait) : undefined,
+    inventoryWeapon2Damage: data.inventoryWeapon2Damage != null ? String(data.inventoryWeapon2Damage) : undefined,
+    inventoryWeapon2Feature: data.inventoryWeapon2Feature != null ? String(data.inventoryWeapon2Feature) : undefined,
     inventoryWeapon2Primary: typeof data.inventoryWeapon2Primary === 'boolean' ? data.inventoryWeapon2Primary : undefined,
     inventoryWeapon2Secondary: typeof data.inventoryWeapon2Secondary === 'boolean' ? data.inventoryWeapon2Secondary : undefined,
 
     // 伙伴相关
-    companionImage: data.companionImage ? String(data.companionImage) : undefined,
-    companionDescription: data.companionDescription ? String(data.companionDescription) : undefined,
-    companionRange: data.companionRange ? String(data.companionRange) : undefined,
+    companionImage: data.companionImage != null ? String(data.companionImage) : undefined,
+    companionDescription: data.companionDescription != null ? String(data.companionDescription) : undefined,
+    companionRange: data.companionRange != null ? String(data.companionRange) : undefined,
     companionStress: Array.isArray(data.companionStress) ? data.companionStress : undefined,
-    companionEvasion: data.companionEvasion ? String(data.companionEvasion) : undefined,
+    companionEvasion: data.companionEvasion != null ? String(data.companionEvasion) : undefined,
     companionStressMax: typeof data.companionStressMax === 'number' ? data.companionStressMax : undefined,
-    companionName: data.companionName ? String(data.companionName) : undefined,
-    companionWeapon: data.companionWeapon ? String(data.companionWeapon) : undefined,
+    companionName: data.companionName != null ? String(data.companionName) : undefined,
+    companionWeapon: data.companionWeapon != null ? String(data.companionWeapon) : undefined,
 
     // 伙伴训练选项
     trainingOptions: data.trainingOptions && typeof data.trainingOptions === 'object' ? {
@@ -370,21 +370,10 @@ export function validateAndProcessCharacterData(rawData: any, source: 'json' | '
     // 3. 数据清理和标准化
     const cleanedData = cleanAndNormalizeData(rawData)
 
-    // 4. 与默认数据合并（保持向后兼容）
-    let mergedData: any = { 
-      ...defaultSheetData, 
-      ...cleanedData
-    }
-
-    // 保留特殊字段到合并后的数据中（用于向后兼容）
-    if ((rawData as any).focused_card_ids) {
-      mergedData.focused_card_ids = (rawData as any).focused_card_ids
-    }
-
-    // 5. 应用数据迁移
-    mergedData = migrateSheetData(mergedData);
-    console.log(`[Data Validation] Applied data migrations for ${source.toUpperCase()}`)
-
+    // Preserve extension fields, but never accept local storage bindings from a file.
+    const portable = portableSheet(rawData)
+    const normalized = Object.fromEntries(Object.entries(cleanedData).filter(([, value]) => value !== undefined))
+    const mergedData = migrateSheetData({ ...portable, ...normalized })
     // 6. 兼容性检查
     const compatibility = validateCompatibility(mergedData)
 
@@ -435,7 +424,7 @@ function migrateAttributeValue(attrValue: any): AttributeValue | undefined {
     // 如果缺少spellcasting字段，则添加默认值
     return {
       checked: Boolean(attrValue.checked),
-      value: String(attrValue.value || ''),
+      value: String(attrValue.value ?? ''),
       spellcasting: Boolean(attrValue.spellcasting || false)
     }
   }

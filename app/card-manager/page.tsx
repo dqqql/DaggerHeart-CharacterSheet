@@ -32,7 +32,6 @@ import { DhcbImportError, importDhcbCardPackage } from '@/card/utils/dhcb-import
 import { CARD_PACKAGE_IMPORT_ACCEPT, isCardPackageArchiveFileName } from '@/card/utils/card-package-file'
 import { STORAGE_KEYS, useUnifiedCardStore } from '@/card/stores/unified-card-store'
 import type { BatchDetail, BatchManagementRow } from '@/card/stores/store-types'
-import { getAllCharacterStorageKeys } from '@/lib/multi-character-storage'
 import { toast } from '@/hooks/use-toast'
 import { navigateToPage } from '@/lib/utils'
 import aiGuideContent from '@/public/自定义卡包指南和示例/AI-卡包创作指南.md'
@@ -92,7 +91,6 @@ function clearProjectLocalStorage(): string[] {
 
   const keysToRemove = Array.from(
     new Set([
-      ...getAllCharacterStorageKeys(),
       ...PROJECT_LOCAL_STORAGE_KEYS,
     ])
   ).filter((key) => localStorage.getItem(key) !== null)
@@ -655,7 +653,7 @@ export default function CardManagerPage() {
   const handleClearAllLocalStorage = async () => {
     const confirmed = await confirm({
       title: '⚠️ 危险操作确认',
-      description: '确定要清空本项目的本地数据吗？\n\n这将删除：\n• 所有自定义卡牌\n• 内置卡牌缓存\n• 所有角色数据和角色卡\n• 本项目的公告阅读状态等本地设置\n\n不会删除同源下其他页面的本地数据。\n\n此操作不可恢复！请确保您已备份重要数据。',
+      description: '确定要重置本项目的卡牌和设置吗？\n\n这将删除：\n• 所有自定义卡牌\n• 内置卡牌缓存\n• 角色存档和回收站将保留\n• 本项目的公告阅读状态等本地设置\n\n不会删除同源下其他页面的本地数据。\n\n此操作不可恢复！请确保您已备份重要数据。',
       confirmText: '我已了解，继续',
       variant: 'destructive',
     })
@@ -663,10 +661,10 @@ export default function CardManagerPage() {
       return
     }
 
-    const confirmationText = '删除全部本地数据'
+    const confirmationText = '重置卡牌和设置'
     const typedConfirmation = await promptDialog({
       title: '请输入确认文本',
-      description: `此操作会永久删除本项目的角色存档、卡牌数据和相关本地设置。\n\n如确实需要继续，请输入：${confirmationText}`,
+      description: `此操作会永久删除本项目的卡牌数据和相关本地设置。\n\n如确实需要继续，请输入：${confirmationText}`,
       label: '确认文本',
       placeholder: confirmationText,
       requireMatch: confirmationText,
@@ -686,7 +684,7 @@ export default function CardManagerPage() {
       await store.initializeSystem()
       await refreshData()
 
-      toast({ title: '已清空', description: '本项目本地数据已清空！页面将自动刷新。' })
+      toast({ title: '已清空', description: '卡牌和设置已重置！页面将自动刷新。' })
       setTimeout(() => {
         window.location.reload()
       }, 1000)
@@ -852,12 +850,12 @@ export default function CardManagerPage() {
                   强制初始化
                 </CardTitle>
                 <CardDescription className="leading-6 text-red-500/80">
-                  彻底重置所有本地数据，包括卡牌、角色与本页面设置。操作不可逆，请谨慎执行。
+                  重置卡牌与本页面设置，保留角色存档和回收站。操作不可逆，请谨慎执行。
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <Button variant="destructive" className="h-11 w-full rounded-lg" onClick={handleClearAllLocalStorage}>
-                  强制初始化所有数据
+                  重置卡牌和设置
                 </Button>
                 <p className="text-xs text-red-500/80">此操作不会恢复历史存档，建议先导出或手动备份重要数据。</p>
               </CardContent>

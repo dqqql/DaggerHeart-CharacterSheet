@@ -129,7 +129,6 @@ export function createDefaultSheetData(
     // 注释：移除了 focused_card_ids 字段，聚焦功能由双卡组系统取代
 
     // 第三页导出控制
-    includePageThreeInExport: true, // @deprecated 向后兼容
     pageVisibility: {
         rangerCompanion: false,  // 默认隐藏游侠伙伴页
         armorTemplate: false,    // 默认隐藏护甲模板页

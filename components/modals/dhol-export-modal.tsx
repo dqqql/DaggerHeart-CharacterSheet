@@ -24,10 +24,12 @@ const STORAGE_KEY_ROOM_CODE = 'dhol_last_room_code'
 export interface DholExportModalProps {
   isOpen: boolean
   onClose: () => void
+  archiveId: string | null
   sheetData: SheetData
 }
 
-export function DholExportModal({ isOpen, onClose, sheetData }: DholExportModalProps) {
+export function DholExportModal({ isOpen, onClose, sheetData, archiveId }: DholExportModalProps) {
+  const roomKey = archiveId ? STORAGE_KEY_ROOM_CODE + ":" + archiveId : null
   const [roomCode, setRoomCode] = useState('')
   const [selectedSpellcastTrait, setSelectedSpellcastTrait] = useState<DholSpellcastTrait | null>(null)
   const [isSending, setIsSending] = useState(false)
@@ -45,10 +47,10 @@ export function DholExportModal({ isOpen, onClose, sheetData }: DholExportModalP
     setSelectedSpellcastTrait(markedSpellcastTraits[0] ?? null)
     retryId.current = null
     try {
-      setRoomCode(localStorage.getItem(STORAGE_KEY_ROOM_CODE) ?? '')
+      setRoomCode((roomKey && localStorage.getItem(roomKey)) ?? '')
     } catch { /* Browser storage is optional. */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, markedTraitsKey])
+  }, [isOpen, roomKey, markedTraitsKey])
 
   const characterName = sheetData.name?.trim() || ''
   const normalizedCode = normalizeDholRoomCode(roomCode)
@@ -79,7 +81,7 @@ export function DholExportModal({ isOpen, onClose, sheetData }: DholExportModalP
         spellcastTrait: effectiveSpellcastTrait,
       })
       try {
-        localStorage.setItem(STORAGE_KEY_ROOM_CODE, normalizedCode)
+        if (roomKey) localStorage.setItem(roomKey, normalizedCode)
       } catch {
         // Delivery succeeded even if browser storage is unavailable.
       }

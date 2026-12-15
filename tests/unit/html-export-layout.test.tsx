@@ -32,10 +32,14 @@ describe('standalone HTML export layout', () => {
     vi.stubGlobal('fetch', request)
     const sheet = { ...createDefaultSheetData(), ...cleanAndNormalizeData(legacySheet) }
     sheet.cards = createDefaultSheetData().cards
+    const custom = { text: '中文 "引号" }; </script> **测试**' }
+    Object.assign(sheet, { custom, roomCode: 'PRIVATE_TEST_CODE', archiveId: 'PRIVATE_TEST_ID' })
     const html = await getHTMLContent(sheet)
     expect(html).toContain('href="https://dhsheet.top"')
     const imported = extractCharacterDataFromHTML(html)
-    expect(imported.data).toMatchObject(legacySheet)
+    expect(imported.data).toMatchObject({ ...legacySheet, custom })
+    expect(html).not.toContain("PRIVATE_TEST_")
+    expect(html).not.toContain("}; </script>")
     expect(imported.data?.cards).toEqual(sheet.cards)
     expect(validateJSONCharacterData(JSON.stringify(sheet)).data?.cards).toEqual(sheet.cards)
     expect(request).toHaveBeenCalledWith(expect.stringContaining('/export-styles.css'), { cache: 'no-cache' })

@@ -29,7 +29,24 @@ interface ImportResult {
  * 从HTML文件内容中提取JSON数据的正则表达式
  * 匹配嵌入在script标签中的window.characterData赋值
  */
-const CHARACTER_DATA_REGEX = /window\.characterData\s*=\s*({[\s\S]*?});/
+// Find the matching closing brace without executing old files. Text fields can
+// contain nested JSON, escaped quotes and the literal sequence "};".
+function readEmbeddedJSON(html: string) {
+    const assignment = /window\.characterData\s*=\s*(?=\{)/g
+    if (!assignment.exec(html)) return null
+    const start = assignment.lastIndex
+    let depth = 0
+    let quoted = false
+    for (let i = start; i < html.length; i++) {
+        const c = html[i]
+        if (quoted && c === "\\") { i++; continue }
+        if (c === '"') quoted = !quoted
+        if (quoted) continue
+        if (c === "{") depth++
+        if (c === "}" && --depth === 0) return html.slice(start, i + 1)
+    }
+    return null
+}
 
 /**
  * 从HTML内容中提取元数据信息
@@ -94,8 +111,8 @@ export function extractCharacterDataFromHTML(htmlContent: string): ImportResult 
         const metadata = extractMetadata(htmlContent)
 
         // 4. 使用正则表达式提取JSON数据
-        const match = htmlContent.match(CHARACTER_DATA_REGEX)
-        if (!match || !match[1]) {
+        const embedded = readEmbeddedJSON(htmlContent)
+        if (!embedded) {
             return {
                 success: false,
                 error: '未找到角色数据，HTML文件可能已损坏'
@@ -105,7 +122,7 @@ export function extractCharacterDataFromHTML(htmlContent: string): ImportResult 
         // 5. 解析JSON数据
         let characterData: any
         try {
-            characterData = JSON.parse(match[1])
+            characterData = JSON.parse(embedded)
         } catch (parseError) {
             return {
                 success: false,

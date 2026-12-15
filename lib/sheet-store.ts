@@ -152,7 +152,7 @@ function getChangedSheetFields(updates: Partial<SheetData>, previous: SheetData)
     return changes;
 }
 
-function commitSheetEdit(state: SheetState, updates: Partial<SheetData>): SheetState | Partial<SheetState> {
+function commitSheetEdit(state: SheetState, updates: Partial<SheetData>, keepThresholds = false): SheetState | Partial<SheetState> {
     const previous = state.sheetData;
     const changes = getChangedSheetFields(updates, previous);
     if (Object.keys(changes).length === 0) return state;
@@ -162,7 +162,10 @@ function commitSheetEdit(state: SheetState, updates: Partial<SheetData>): SheetS
         if (!(field in changes) && !(`${field}ManualModifier` in changes)) clearedFields.delete(field);
     }
 
-    const finalized = finalizeSheetEdit(changes, previous, clearedFields);
+    let finalized = finalizeSheetEdit(changes, previous, clearedFields);
+    if (keepThresholds) {
+        finalized = { ...finalized, minorThreshold: previous.minorThreshold, majorThreshold: previous.majorThreshold };
+    }
     if (finalized.armorValue !== previous.armorValue) {
         return { sheetData: { ...finalized, armorBoxes: Array(12).fill(false) } };
     }
@@ -178,7 +181,7 @@ export const useSheetStore = create<SheetState>((set) => ({
     replaceSheetData: (newData) => set((state) => {
         const finalData = finalizeSheetData(
             normalizePresetArmorFeature(newData),
-            state.sheetData,
+            newData,
         );
 
         // 清空所有撤回快照，防止跨角色混淆
@@ -208,15 +211,9 @@ export const useSheetStore = create<SheetState>((set) => ({
     toggleAttributeChecked: (attribute) => set((state) => {
         const currentAttribute = state.sheetData[attribute];
         if (typeof currentAttribute === "object" && currentAttribute !== null && "checked" in currentAttribute) {
-            return {
-                sheetData: {
-                    ...state.sheetData,
-                    [attribute]: {
-                        ...currentAttribute,
-                        checked: !currentAttribute.checked
-                    },
-                }
-            };
+            return commitSheetEdit(state, {
+                [attribute]: { ...currentAttribute, checked: !currentAttribute.checked },
+            });
         }
         return state;
     }),
@@ -228,12 +225,7 @@ export const useSheetStore = create<SheetState>((set) => ({
             // 特殊处理：如果点击的是第 20 个金币（最后一个），只反转20的状态
             const newGold = [...gold];
             newGold[20] = !newGold[20];
-            return {
-                sheetData: {
-                    ...state.sheetData,
-                    gold: newGold
-                }
-            };
+            return commitSheetEdit(state, { gold: newGold });
         }
 
         // 计算属于哪一段
@@ -372,131 +364,11 @@ export const useSheetStore = create<SheetState>((set) => ({
             }
         }
 
-        // 如果等级为空字符串，只更新等级和熟练度，不计算阈值
-        if (level === "") {
-            const finalData = finalizeSheetData({
-                ...state.sheetData,
-                ...updates
-            }, state.sheetData);
-
-            return {
-                sheetData: {
-                    ...finalData,
-                    minorThreshold: state.sheetData.minorThreshold,
-                    majorThreshold: state.sheetData.majorThreshold,
-                }
-            };
-        }
-
-        const levelNum = parseInt(level);
-
-        // 验证等级范围 (1-10)，如果无效则只更新等级值和熟练度，不计算阈值
-        if (isNaN(levelNum) || levelNum < 1 || levelNum > 10) {
-            const finalData = finalizeSheetData({
-                ...state.sheetData,
-                ...updates
-            }, state.sheetData);
-
-            return {
-                sheetData: finalData
-            };
-        }
-
-        // 如果有护甲阈值，计算伤害阈值
-        if (state.sheetData.armorThreshold) {
-            const thresholds = state.sheetData.armorThreshold.split('/');
-            if (thresholds.length === 2) {
-                const minor = parseInt(thresholds[0]?.trim());
-                const major = parseInt(thresholds[1]?.trim());
-
-                if (!isNaN(minor) && !isNaN(major)) {
-                    const newMinor = minor + levelNum;
-                    const newMajor = major + levelNum;
-                    updates.minorThreshold = String(newMinor);
-                    updates.majorThreshold = String(newMajor);
-
-                    // 显示通知
-                    showFadeNotification({
-                        message: `因等级更新，自动更新伤害阈值`,
-                        type: "success"
-                    });
-                }
-            }
-        }
-
-        const finalData = finalizeSheetData({
-            ...state.sheetData,
-            ...getChangedSheetFields(updates, state.sheetData)
-        }, state.sheetData);
-
-        return {
-            sheetData: state.sheetData.armorThreshold
-                ? finalData
-                : {
-                    ...finalData,
-                    minorThreshold: state.sheetData.minorThreshold,
-                    majorThreshold: state.sheetData.majorThreshold,
-                }
-        };
+        return commitSheetEdit(state, updates, level === "" || !state.sheetData.armorThreshold);
     }),
 
-    updateArmorThresholdWithDamage: (armorThreshold) => set((state) => {
-        if (armorThreshold === state.sheetData.armorThreshold) return state;
-        const updates: Partial<SheetData> = { armorThreshold };
-
-        // 解析护甲阈值
-        const thresholds = armorThreshold.split('/');
-        if (thresholds.length !== 2) {
-            // 无效格式，只更新护甲阈值
-            const finalData = finalizeSheetData({
-                ...state.sheetData,
-                ...updates
-            }, state.sheetData);
-
-            return {
-                sheetData: finalData
-            };
-        }
-
-        const minor = parseInt(thresholds[0]?.trim());
-        const major = parseInt(thresholds[1]?.trim());
-
-        if (isNaN(minor) || isNaN(major)) {
-            // 无效数字，只更新护甲阈值
-            const finalData = finalizeSheetData({
-                ...state.sheetData,
-                ...updates
-            }, state.sheetData);
-
-            return {
-                sheetData: finalData
-            };
-        }
-
-        // 如果有等级，计算伤害阈值
-        const levelNum = parseInt(state.sheetData.level);
-        if (!isNaN(levelNum) && levelNum >= 1 && levelNum <= 10) {
-            const newMinor = minor + levelNum;
-            const newMajor = major + levelNum;
-            updates.minorThreshold = String(newMinor);
-            updates.majorThreshold = String(newMajor);
-
-            // 显示通知
-            showFadeNotification({
-                message: `因护甲信息更新，自动更新伤害阈值`,
-                type: "success"
-            });
-        }
-
-        const finalData = finalizeSheetData({
-            ...state.sheetData,
-            ...updates
-        }, state.sheetData);
-
-        return {
-            sheetData: finalData
-        };
-    }),
+    updateArmorThresholdWithDamage: (armorThreshold) =>
+        set(state => commitSheetEdit(state, { armorThreshold })),
 
     updateArmorBaseScore: (armorBaseScore) => set((state) => {
         if (armorBaseScore === state.sheetData.armorBaseScore) return state;
@@ -512,17 +384,7 @@ export const useSheetStore = create<SheetState>((set) => ({
             });
         }
 
-        const finalData = finalizeSheetData({
-            ...state.sheetData,
-            ...updates
-        }, state.sheetData);
-
-        if (shallow(finalData, state.sheetData)) return state;
-        return {
-            sheetData: finalData.armorValue !== state.sheetData.armorValue
-                ? { ...finalData, armorBoxes: Array(12).fill(false) }
-                : finalData,
-        };
+        return commitSheetEdit(state, updates);
     }),
 
     selectArmor: (armorId: string) => set((state) => {
@@ -676,17 +538,7 @@ export const useSheetStore = create<SheetState>((set) => ({
             }
         }
 
-        const finalData = finalizeSheetData({
-            ...state.sheetData,
-            ...getChangedSheetFields(updates, state.sheetData)
-        }, state.sheetData);
-
-        if (shallow(finalData, state.sheetData)) return state;
-        return {
-            sheetData: finalData.armorValue !== state.sheetData.armorValue
-                ? { ...finalData, armorBoxes: Array(12).fill(false) }
-                : finalData,
-        };
+        return commitSheetEdit(state, updates);
     }),
 
     // Card management actions
@@ -718,17 +570,7 @@ export const useSheetStore = create<SheetState>((set) => ({
             }
             newCards[index] = emptyCard;
 
-            const finalData = finalizeSheetData({
-                ...state.sheetData,
-                cards: newCards
-            }, state.sheetData);
-            const shouldResetArmorBoxes = finalData.armorValue !== state.sheetData.armorValue;
-
-            return {
-                sheetData: shouldResetArmorBoxes
-                    ? { ...finalData, armorBoxes: Array(12).fill(false) }
-                    : finalData
-            };
+            return commitSheetEdit(state, { cards: newCards });
         }
     }),
 
@@ -797,18 +639,7 @@ export const useSheetStore = create<SheetState>((set) => ({
             targetCards[targetIndex] = cardToMove;
 
             success = true;
-            const finalData = finalizeSheetData({
-                ...state.sheetData,
-                cards: newFocusedCards,
-                inventory_cards: newInventoryCards
-            }, state.sheetData);
-            const shouldResetArmorBoxes = finalData.armorValue !== state.sheetData.armorValue;
-
-            return {
-                sheetData: shouldResetArmorBoxes
-                    ? { ...finalData, armorBoxes: Array(12).fill(false) }
-                    : finalData
-            };
+            return commitSheetEdit(state, { cards: newFocusedCards, inventory_cards: newInventoryCards });
         });
 
         return success;
@@ -838,15 +669,12 @@ export const useSheetStore = create<SheetState>((set) => ({
                 checked: false,
                 text: slot?.text || ''
             }));
-            return {
-                sheetData: {
-                    ...state.sheetData,
-                    armorTemplate: {
-                        ...state.sheetData.armorTemplate,
-                        upgradeSlots: slots
-                    }
+            return commitSheetEdit(state, {
+                armorTemplate: {
+                    ...state.sheetData.armorTemplate,
+                    upgradeSlots: slots
                 }
-            };
+            });
         }
 
         // 其它情况，点亮前 n+1 个插槽
@@ -855,30 +683,24 @@ export const useSheetStore = create<SheetState>((set) => ({
             text: slot?.text || ''
         }));
 
-        return {
-            sheetData: {
-                ...state.sheetData,
-                armorTemplate: {
-                    ...state.sheetData.armorTemplate,
-                    upgradeSlots: slots
-                }
+        return commitSheetEdit(state, {
+            armorTemplate: {
+                ...state.sheetData.armorTemplate,
+                upgradeSlots: slots
             }
-        };
+        });
     }),
 
     updateUpgradeSlotText: (index, text) => set((state) => {
         if (state.sheetData.armorTemplate?.upgradeSlots?.[index]?.text === text) return state;
         const slots = [...(state.sheetData.armorTemplate?.upgradeSlots || [])];
         slots[index] = { checked: slots[index]?.checked || false, text };
-        return {
-            sheetData: {
-                ...state.sheetData,
-                armorTemplate: {
-                    ...state.sheetData.armorTemplate,
-                    upgradeSlots: slots
-                }
+        return commitSheetEdit(state, {
+            armorTemplate: {
+                ...state.sheetData.armorTemplate,
+                upgradeSlots: slots
             }
-        };
+        });
     }),
 
     updateUpgrade: (tier, upgradeName, value) => set((state) => {
@@ -887,21 +709,18 @@ export const useSheetStore = create<SheetState>((set) => ({
         const currentTierUpgrades: Record<string, boolean | boolean[]> = currentUpgrades[tier as keyof typeof currentUpgrades] || {};
         if (equalSheetValue(currentTierUpgrades[upgradeName], value)) return state;
 
-        return {
-            sheetData: {
-                ...state.sheetData,
-                armorTemplate: {
-                    ...currentArmor,
-                    upgrades: {
-                        ...currentUpgrades,
-                        [tier]: {
-                            ...currentTierUpgrades,
-                            [upgradeName]: value
-                        }
+        return commitSheetEdit(state, {
+            armorTemplate: {
+                ...currentArmor,
+                upgrades: {
+                    ...currentUpgrades,
+                    [tier]: {
+                        ...currentTierUpgrades,
+                        [upgradeName]: value
                     }
                 }
             }
-        };
+        });
     }),
 
     updateScrapMaterial: (category, index, value) => set((state) => {
@@ -929,15 +748,12 @@ export const useSheetStore = create<SheetState>((set) => ({
             return state;
         }
 
-        return {
-            sheetData: {
-                ...state.sheetData,
-                armorTemplate: {
-                    ...currentArmor,
-                    scrapMaterials: updatedMaterials
-                }
+        return commitSheetEdit(state, {
+            armorTemplate: {
+                ...currentArmor,
+                scrapMaterials: updatedMaterials
             }
-        };
+        });
     }),
 
     updateCard: (index, card, isInventory) => set((state) => {
@@ -962,17 +778,7 @@ export const useSheetStore = create<SheetState>((set) => ({
             }
             newCards[index] = card;
 
-            const finalData = finalizeSheetData({
-                ...state.sheetData,
-                cards: newCards
-            }, state.sheetData);
-            const shouldResetArmorBoxes = finalData.armorValue !== state.sheetData.armorValue;
-
-            return {
-                sheetData: shouldResetArmorBoxes
-                    ? { ...finalData, armorBoxes: Array(12).fill(false) }
-                    : finalData
-            };
+            return commitSheetEdit(state, { cards: newCards });
         }
     }),
 
@@ -1035,17 +841,12 @@ export const useSheetStore = create<SheetState>((set) => ({
             updates[key] = { ...record.beforeState[key as keyof typeof record.beforeState] };
         });
 
-        set((state) => ({
-            sheetData: {
-                ...state.sheetData,
-                ...updates,
-            },
-        }));
-
-        // Delete record
         const newHistory = { ...state.attributeUpgradeHistory };
         delete newHistory[tierKey];
-        set({ attributeUpgradeHistory: newHistory });
+        set(current => ({
+            ...commitSheetEdit(current, updates),
+            attributeUpgradeHistory: newHistory,
+        }));
 
         return { success: true, reason: 'success' as const };
     },
@@ -1101,10 +902,7 @@ export const useSheetStore = create<SheetState>((set) => ({
         });
 
         set((state) => ({
-            sheetData: {
-                ...state.sheetData,
-                experienceValues,
-            },
+            ...commitSheetEdit(state, { experienceValues }),
             experienceValuesSnapshot: undefined,
         }));
 
@@ -1144,12 +942,7 @@ export const useSheetStore = create<SheetState>((set) => ({
         // 无冲突，执行恢复
         const restoredManualModifier = convertDisplayedEvasionToManualModifier(state.sheetData, snapshot.before);
         set((state) => ({
-            sheetData: {
-                ...finalizeSheetData({
-                    ...state.sheetData,
-                    evasionManualModifier: restoredManualModifier,
-                }, state.sheetData),
-            },
+            ...commitSheetEdit(state, { evasionManualModifier: restoredManualModifier }),
             evasionSnapshot: undefined,
         }));
 
@@ -1168,15 +961,7 @@ export const useSheetStore = create<SheetState>((set) => ({
 
         // Handle profession deletion
         if (!newProfessionRef || !newProfessionRef.id) {
-            const clearedData = finalizeSheetData({
-                ...state.sheetData,
-                evasionManualModifier: "",
-                hpMax: 6,
-            }, state.sheetData);
-
-            set(() => ({
-                sheetData: clearedData
-            }));
+            state.setSheetData({ evasionManualModifier: "", hpMax: 6 });
 
             showFadeNotification({
                 message: "职业已清空，闪避值和最大生命值回到初始值。",
@@ -1191,15 +976,7 @@ export const useSheetStore = create<SheetState>((set) => ({
             const hp = newProfessionCard.professionSpecial["起始生命"];
 
             if (evasion !== undefined && hp !== undefined) {
-                const updatedData = finalizeSheetData({
-                    ...state.sheetData,
-                    evasionManualModifier: "",
-                    hpMax: hp,
-                }, state.sheetData);
-
-                set(() => ({
-                    sheetData: updatedData
-                }));
+                state.setSheetData({ evasionManualModifier: "", hpMax: hp });
 
                 showFadeNotification({
                     message: `因职业更新，已自动填写闪避值 ${evasion} 和最大生命值 ${hp}`,
