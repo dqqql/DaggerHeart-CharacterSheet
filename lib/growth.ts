@@ -1,7 +1,7 @@
 import { v4 as uuid } from "uuid"
 import { createEmptyCard, isEmptyCard, type StandardCard } from "@/card/card-types"
 import type { CharacterAttributeKey } from "@/types/preset-equipment"
-import { type Contribution, type Growth, totalUpgrade } from "./growth-data"
+import { adjustHpMax, type Contribution, type Growth, totalUpgrade } from "./growth-data"
 import type { SheetData } from "./sheet-data"
 import { safeEvaluateExpression as evaluate } from "./number-utils"
 import { convertDisplayedAttributeToStoredBase } from "./preset-equipment"
@@ -91,7 +91,7 @@ export function applyUpgrade(data: SheetData, key: string, index: number, choice
       const current = choice.type === "hp" ? getDisplayedHpMax(data) : getDisplayedStressMax(data)
       const delta = current < 18 ? 1 : 0
       const field = `${choice.type}Max` as const
-      next[field] = (data[field] ?? 6) + delta
+      next[field] = field === "hpMax" ? adjustHpMax(data.hpMax ?? 6, delta, growth) : (data.stressMax ?? 6) + delta
       effect = { type: choice.type, delta }
       break
     }
@@ -160,7 +160,8 @@ export function undoUpgrade(data: SheetData, key: string, index: number, removeC
   switch (effect.type) {
     case "hp": case "stress": {
       const field = `${effect.type}Max` as const
-      next[field] = Math.max(0, (data[field] ?? 6) - effect.delta)
+      next[field] = field === "hpMax" ? adjustHpMax(data.hpMax ?? 6, -effect.delta, growth)
+        : Math.max(0, (data.stressMax ?? 6) - effect.delta)
       break
     }
     case "proficiency":

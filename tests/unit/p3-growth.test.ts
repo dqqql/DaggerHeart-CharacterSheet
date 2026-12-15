@@ -56,6 +56,26 @@ describe("P3 creation and resource ownership", () => {
     expect(sheet().presence?.spellcasting).toBe(true)
   })
 
+  it("A01: preserves capped HP across profession changes, reopen, undo and manual edits", () => {
+    profession("Bard", 5, "")
+    store.updateHPMax(17)
+    edit(data => applyUpgrade(data, "tier1-1-0", 1, { type: "hp" }))
+    profession("Guardian", 7, "")
+    expect(sheet().hpMax).toBe(18)
+    reopen()
+    profession("Bard", 5, "")
+    expect(sheet().hpMax).toBe(18)
+    profession("Guardian", 7, "")
+    edit(data => undoUpgrade(data, "tier1-1-0", 1))
+    expect(sheet().hpMax).toBe(18)
+    profession("Bard", 5, "")
+    expect(sheet().hpMax).toBe(17)
+    profession("Guardian", 7, "")
+    store.updateHPMax(15)
+    profession("Bard", 5, "")
+    expect(sheet().hpMax).toBe(13)
+  })
+
   it("A03: separates equipment from a repeated final-value edit and reset", () => {
     profession("bard", 5, "信或琴")
     store.selectArmor("天空守望者鳞甲")
@@ -181,6 +201,15 @@ describe("A08 existing automation", () => {
     edit({ domainCardAutomation: { appliedPermanentCardIds: ["bone-touched"] } })
     store.moveCard(0, true, false)
     expect(agility()).toBe("2")
+  })
+
+  it("uses a custom armor threshold alone instead of bare bones until cleared", () => {
+    store.updateLevel("1")
+    store.updateCard(5, card("bare-bones"), false)
+    edit({ armorThreshold: "5/10", armorSelection: { mode: "custom" } })
+    expect(sheet()).toMatchObject({ minorThreshold: "6", majorThreshold: "11" })
+    edit({ armorThreshold: "" })
+    expect(sheet()).toMatchObject({ minorThreshold: "10", majorThreshold: "20" })
   })
 
   it("computes bare bones on a fresh sheet, respects custom armor and drops stale thresholds on removal", () => {

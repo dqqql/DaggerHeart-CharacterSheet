@@ -45,6 +45,20 @@ describe("Daggerheart optional pages", () => {
     expect(second).toMatchObject(legacySheet)
   })
 
+  it.each(["生命", "压力"])("only truncates %s marks on a committed reduction", name => {
+    render(<HitPointsSection />)
+    fireEvent.click(screen.getByLabelText(name + "第 5 格"))
+    const input = screen.getByLabelText(name + "上限")
+    fireEvent.change(input, { target: { value: "1" } })
+    expect(screen.getByText("已标记 5 / 6")).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: "12" } })
+    fireEvent.blur(input)
+    expect(screen.getByText("已标记 5 / 12")).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: "4" } })
+    fireEvent.blur(input)
+    expect(screen.getByText("已标记 4 / 4")).toBeInTheDocument()
+  })
+
   it("renders a read-only reference and keeps old records when HP changes", () => {
     const cards = [...initial.sheetData.cards]
     cards[5] = { ...cards[5], id: "Giant-Endurance", name: "坚韧" }
@@ -64,6 +78,7 @@ describe("Daggerheart optional pages", () => {
     expect(screen.getByText("已标记 6 / 6")).toBeInTheDocument()
     expect(useSheetStore.getState().sheetData.hpMax).toBe(5)
     fireEvent.change(screen.getByLabelText("压力上限"), { target: { value: "18" } })
+    fireEvent.blur(screen.getByLabelText("压力上限"))
     expect(screen.getByLabelText("增加压力上限")).toBeDisabled()
     expect(screen.getByLabelText("压力第 18 格")).toBeEnabled()
   })

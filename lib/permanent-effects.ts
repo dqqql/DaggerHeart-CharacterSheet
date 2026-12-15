@@ -1,5 +1,6 @@
 import { createEmptyCard, isEmptyCard } from "@/card/card-types"
 import { getDisplayedHpMax, getDisplayedStressMax } from "./domain-card-derived-stats"
+import { adjustHpMax } from "./growth-data"
 import { experienceIds, undoExperiences } from "./growth"
 import { safeEvaluateExpression } from "./number-utils"
 import type { DomainCardAutomationState, SheetData } from "./sheet-data"
@@ -31,7 +32,7 @@ export function removePermanent(data: SheetData, id: Id): Partial<SheetData> {
   const next: Partial<SheetData> = { growth, domainCardAutomation: state }
   if (id === "vitality") {
     if (growth.vitality) {
-      next.hpMax = Math.max(0, (data.hpMax ?? 6) - growth.vitality.hp)
+      next.hpMax = adjustHpMax(data.hpMax ?? 6, -growth.vitality.hp, growth)
       next.stressMax = Math.max(0, (data.stressMax ?? 6) - growth.vitality.stress)
     }
     delete growth.vitality
@@ -75,7 +76,7 @@ export function choosePermanent(data: SheetData, selection: Selection, reselect 
     if (choices.length !== 2 || new Set(choices).size !== 2) return {}
     const hp = choices.includes("hp") && getDisplayedHpMax(base) < 18 ? 1 : 0
     const stress = choices.includes("stress") && getDisplayedStressMax(base) < 18 ? 1 : 0
-    next.hpMax = (base.hpMax ?? 6) + hp
+    next.hpMax = adjustHpMax(base.hpMax ?? 6, hp, growth)
     next.stressMax = (base.stressMax ?? 6) + stress
     growth.vitality = { hp, stress }
     state.vitalityChoices = [...choices]

@@ -162,6 +162,12 @@ function commitSheetEdit(state: SheetState, updates: Partial<SheetData>, keepThr
     // Edits arriving outside the field components must retire preset effects
     // too. Explicit selections (including swaps) carry their own identity.
     if (previous.ruleSetId === "daggerheart") {
+        // A new manual target replaces the previous adjustment, including
+        // any part that was hidden by a profession change.
+        if ("hpMax" in changes && previous.growth?.hpOverflow && !changes.growth) {
+            changes.growth = { ...previous.growth };
+            delete changes.growth.hpOverflow;
+        }
         for (const prefix of ["primaryWeapon", "secondaryWeapon", "inventoryWeapon1", "inventoryWeapon2", "armor"] as const) {
             const field = `${prefix}Selection` as const
             if (previous[field]?.mode !== "preset" || (field in updates && updates[field] !== previous[field])) continue

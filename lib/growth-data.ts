@@ -12,6 +12,7 @@ export interface Growth {
   choices?: Record<string, Contribution>
   experienceIds?: string[]
   proficiencyBase?: number
+  hpOverflow?: number
   markEpoch?: number
   fixedItem?: string
   attributeBases?: Partial<Record<CharacterAttributeKey, number>>
@@ -26,6 +27,7 @@ export function normalizeGrowth(raw: unknown): Growth | undefined {
   const result: Growth = {}
   const deltas = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v)
     && Object.values(v).every(Number.isFinite)
+  if (Number.isSafeInteger(data.hpOverflow) && data.hpOverflow) result.hpOverflow = data.hpOverflow
   if (Number.isFinite(data.proficiencyBase)) result.proficiencyBase = data.proficiencyBase
   if (Number.isSafeInteger(data.markEpoch)) result.markEpoch = data.markEpoch
   if (typeof data.fixedItem === "string") result.fixedItem = data.fixedItem
@@ -52,6 +54,16 @@ export function normalizeGrowth(raw: unknown): Growth | undefined {
   }
   if (Object.keys(choices).length) result.choices = choices
   return result
+}
+
+// Preserve the part hidden by the 0–18 limit when switching professions or
+// undoing a contribution. Only the effective max belongs in resource controls.
+export function adjustHpMax(current: number, delta: number, nextGrowth: Growth) {
+  const raw = current + (nextGrowth.hpOverflow ?? 0) + delta
+  const max = Math.max(0, Math.min(18, raw))
+  if (raw === max) delete nextGrowth.hpOverflow
+  else nextGrowth.hpOverflow = raw - max
+  return max
 }
 
 export function totalUpgrade(growth: Growth | undefined, type: "hp" | "stress" | "proficiency" | "evasion") {

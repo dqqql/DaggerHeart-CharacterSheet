@@ -10,7 +10,7 @@ import {
   convertDisplayedStressMaxToStoredBase,
 } from "@/lib/domain-card-derived-stats"
 import type { SheetData } from "@/lib/sheet-data"
-import { useComposedInput, useExpressionInput } from "./use-composed-input"
+import { useExpressionInput } from "./use-composed-input"
 import { totalUpgrade } from "@/lib/growth-data"
 import { StatSourcePopover } from "@/components/ui/stat-source-popover"
 
@@ -75,8 +75,8 @@ export const HitPointsSection = memo(function HitPointsSection() {
     })
   }
 
-  const hpMaxInput = useComposedInput(String(displayedHpMax), value => handleMaxChange("hp", value))
-  const stressMaxInput = useComposedInput(String(displayedStressMax), value => handleMaxChange("stress", value))
+  const hpMaxInput = useExpressionInput(String(displayedHpMax), value => handleMaxChange("hp", value))
+  const stressMaxInput = useExpressionInput(String(displayedStressMax), value => handleMaxChange("stress", value))
 
   const handleIncreaseMax = (field: "hp" | "stress") => {
     const currentMax = field === "hp" ? displayedHpMax : displayedStressMax
@@ -209,19 +209,21 @@ export const HitPointsSection = memo(function HitPointsSection() {
         const base = hp ? resourceInputs.cards[0]?.professionSpecial?.起始生命 ?? 6 : 6
         const upgrades = totalUpgrade(resourceInputs.growth, field)
         const vitality = resourceInputs.growth?.vitality?.[field] ?? 0
-        const manual = breakdown.sources[0].value - base - upgrades - vitality
+        const overflow = hp ? resourceInputs.growth?.hpOverflow ?? 0 : 0
+        const manual = breakdown.sources[0].value + overflow - base - upgrades - vitality
         const sources = [
           { label: hp ? "职业基础生命" : "基础压力", value: base },
           { label: "升级选项", value: upgrades },
           { label: "蓬勃生命", value: vitality },
           { label: "手动修正", value: manual },
+          ...(overflow ? [{ label: "上限范围修正", value: -overflow }] : []),
           ...breakdown.sources.slice(1),
         ].filter(line => line.value !== 0)
         return <div key={field} className="dh-resource">
           <div className="dh-resource-heading">
             <b>{name}</b>
             <StatSourcePopover title={name + "上限"} value={breakdown.display} sources={sources}
-              onReset={manual ? () => handleMaxChange(field, String(Math.min(18, max - manual))) : undefined} />
+              onReset={manual ? () => handleMaxChange(field, String(Math.max(min, Math.min(18, max + overflow - manual)))) : undefined} />
             <span>已标记 {formData[field]?.filter(Boolean).length ?? 0} / {max}</span>
             <div className="dh-limit print:hidden">
               上限

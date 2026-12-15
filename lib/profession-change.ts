@@ -1,5 +1,6 @@
 import { createEmptyCard, type StandardCard } from "@/card/card-types"
 import { createProfessionStory } from "@/character/profession-setup/story"
+import { adjustHpMax } from "./growth-data"
 import type { SheetCardReference, SheetData } from "./sheet-data"
 
 export const basicSupplies = "一支火把、50 英尺长的绳索、基本补给品。"
@@ -36,12 +37,13 @@ export function changeProfession(data: SheetData, ref?: SheetCardReference, card
       })
     }
   }
+  const growth = { ...data.growth, fixedItem: fillItem ? fixedItem : undefined }
   return {
     cards, inventory,
     profession: id, professionRef: ref ?? { id: "", name: "" },
     subclass: "", subclassRef: { id: "", name: "" },
     professionStory: story,
-    growth: { ...data.growth, fixedItem: fillItem ? fixedItem : undefined },
-    hpMax: Math.max(0, Math.min(18, (data.hpMax ?? oldBase) - oldBase + newBase)),
+    growth,
+    hpMax: adjustHpMax(data.hpMax ?? oldBase, newBase - oldBase, growth),
   }
 }

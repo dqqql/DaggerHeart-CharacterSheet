@@ -139,7 +139,7 @@ function createCombatContext(data: CombatContextInput) {
     equipment: aggregatePresetEquipmentEffects(data),
     ruleSources: getRuleSetDerivedStatSources(data),
     wearingArmor: inferArmorSelection(data).mode === "preset"
-      || (data.ruleSetId !== "rhodes-island" && !!(data.armorName || data.armorBaseScore || data.armorFeature)),
+      || (data.ruleSetId !== "rhodes-island" && !!(data.armorName || data.armorBaseScore || data.armorThreshold || data.armorFeature)),
     cardIds,
     domainCardIds,
     domainCounts,
