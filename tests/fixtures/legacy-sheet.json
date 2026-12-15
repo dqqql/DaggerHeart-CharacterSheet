@@ -1,0 +1,14 @@
+{
+  "name": "旧档回归样本",
+  "level": "2",
+  "characterBackground": "合成角色",
+  "notebook": {
+    "pages": [{"id": "page-1", "lines": [
+      {"type": "text", "id": "n1", "label": "线索", "content": "渡口"},
+      {"type": "counter", "id": "n2", "label": "旅程", "current": 2, "max": 4}
+    ]}],
+    "currentPageIndex": 0,
+    "isOpen": true
+  },
+  "martialStances": {"known": ["favored"], "active": "favored", "focus": 3}
+}
