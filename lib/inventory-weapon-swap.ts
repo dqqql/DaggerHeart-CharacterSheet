@@ -1,4 +1,5 @@
 import {
+  inferWeaponSelection,
   formatPresetWeaponDamage,
   formatPresetWeaponFeature,
   formatPresetWeaponTrait,
@@ -53,7 +54,12 @@ export function swapInventoryWeapon(
     next[targetField] = data[inventoryField] as never
   }
 
-  next[targetSelectionField] = inferInventorySelection(data, inventoryPrefix)
+  const inventorySelection = `${inventoryPrefix}Selection` as const
+  next[targetSelectionField] = data[inventorySelection] ?? inferInventorySelection(data, inventoryPrefix)
+  next[inventorySelection] = inferWeaponSelection(data, targetType)
+  if (next[inventorySelection]?.mode === "preset" && !next[inventorySelection]?.weaponType) {
+    next[inventorySelection] = { ...next[inventorySelection], weaponType: targetType }
+  }
   next[`${inventoryPrefix}Primary`] = false
   next[`${inventoryPrefix}Secondary`] = false
 

@@ -138,7 +138,7 @@ describe('等级升级 - 熟练度提升逻辑', () => {
       expect(count).toBe(2)  // 1→5跨越2个阈值
     })
 
-    it('降级场景不应触发熟练度变化', () => {
+    it('降级只撤回跨越的等级贡献', () => {
       const store = useSheetStore.getState()
       store.setSheetData({
         ...store.sheetData,
@@ -149,7 +149,7 @@ describe('等级升级 - 熟练度提升逻辑', () => {
       store.updateLevel("3")
 
       const count = getProficiency().filter(v => v).length
-      expect(count).toBe(2)  // 保持不变，不减少
+      expect(count).toBe(1)  // 保留另一档等级贡献
     })
   })
 
@@ -165,7 +165,7 @@ describe('等级升级 - 熟练度提升逻辑', () => {
       expect(freshState.level).toBe("")  // 应保留空字符串
     })
 
-    it('从非空变为空不应触发熟练度变化', () => {
+    it('清空等级按一级计算，移除等级贡献', () => {
       const store = useSheetStore.getState()
       store.setSheetData({
         level: "4",
@@ -179,7 +179,7 @@ describe('等级升级 - 熟练度提升逻辑', () => {
       expect(freshState.level).toBe("")  // 显示为空
 
       const count = getProficiency().filter(v => v).length
-      expect(count).toBe(2)  // 熟练度不变（降级不减少）
+      expect(count).toBe(1)  // 仍留一个非等级来源
     })
 
     it('空等级不应触发伤害阈值计算', () => {
@@ -196,7 +196,6 @@ describe('等级升级 - 熟练度提升逻辑', () => {
 
       const freshState = useSheetStore.getState().sheetData
       expect(freshState.level).toBe("")
-      // 因为 level === ""，在 updateLevel 第491-493行会提前返回
       // 不会重新计算伤害阈值，应保持原值
       expect(freshState.minorThreshold).toBe("8")
       expect(freshState.majorThreshold).toBe("11")

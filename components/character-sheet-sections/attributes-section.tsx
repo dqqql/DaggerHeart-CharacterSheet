@@ -3,7 +3,10 @@
 import { memo, useMemo, useRef, useState } from "react"
 import type { SheetData, AttributeValue } from "@/lib/sheet-data"
 import { EQUIPMENT_STAT_FIELDS } from "@/lib/domain-card-derived-stats"
-import { getDisplayedAttributeValue } from "@/lib/preset-equipment"
+import { StatSourcePopover } from "@/components/ui/stat-source-popover"
+import { safeEvaluateExpression } from "@/lib/number-utils"
+import { getBoneBonus } from "@/lib/bone-bonus"
+import { aggregatePresetEquipmentEffects, getDisplayedAttributeValue } from "@/lib/preset-equipment"
 import { useSheetFields, useSheetStore } from "@/lib/sheet-store"
 
 type AttributeKey = keyof Pick<SheetData, "agility" | "strength" | "finesse" | "instinct" | "presence" | "knowledge">
@@ -43,7 +46,7 @@ function canCommitAttributeInput(value: string): boolean {
 }
 
 export const AttributesSection = memo(function AttributesSection() {
-  const formData = useSheetFields(...EQUIPMENT_STAT_FIELDS, "agility", "strength", "finesse", "instinct", "presence", "knowledge")
+  const formData = useSheetFields(...EQUIPMENT_STAT_FIELDS, "growth", "cards", "domainCardAutomation", "agility", "strength", "finesse", "instinct", "presence", "knowledge")
   const updateAttribute = useSheetStore(state => state.updateAttribute)
   const toggleAttributeChecked = useSheetStore(state => state.toggleAttributeChecked)
   const setSheetData = useSheetStore(state => state.setSheetData)
@@ -72,6 +75,26 @@ export const AttributesSection = memo(function AttributesSection() {
       }
       return prev
     })
+  }
+
+  const equipment = useMemo(() => aggregatePresetEquipmentEffects(formData), [formData])
+  function attributeSources(key: AttributeKey, name: string) {
+    const attr = formData[key]
+    if (formData.ruleSetId !== "daggerheart" || !attr) return null
+    const base = formData.growth?.attributeBases?.[key] ?? 0
+    const upgrade = Object.values(formData.growth?.choices ?? {}).reduce((sum, item) =>
+      sum + (item.type === "attribute" ? item.values[key] ?? 0 : 0), 0)
+    const manual = safeEvaluateExpression(attr.value) - base - upgrade
+    const sources = [
+      { label: "初始值", value: base },
+      { label: "升级选项", value: upgrade },
+      { label: "骸骨恩泽", value: key === "agility" ? getBoneBonus(formData) : 0 },
+      ...equipment.sources.map(source => ({ label: source.label,
+        value: source.effects.attributes?.[key] ?? 0 })),
+      { label: "手动修正", value: manual },
+    ].filter(line => line.value !== 0)
+    return <StatSourcePopover title={name} value={displayedValues[key]} sources={sources}
+      onReset={manual ? () => setSheetData({ [key]: { ...attr, value: String(base + upgrade) } }) : undefined} />
   }
 
   const displayedValues = useMemo(() => {
@@ -120,6 +143,7 @@ export const AttributesSection = memo(function AttributesSection() {
             <div className="flex items-center justify-between w-full bg-gray-800 text-white px-1 rounded-t-md py-0.5">
               <div className="flex items-center">
                 <div className="text-[12px] font-bold">{attr.name}</div>
+                {attributeSources(attr.key, attr.name)}
                 {(() => {
                   const attrValue = formData[attr.key]
                   const isSpellcasting = isAttributeValue(attrValue) && attrValue.spellcasting

@@ -1,5 +1,6 @@
 "use client"
 
+import { applyUpgrade } from "@/lib/growth"
 import { useState } from "react"
 import { ChevronDown, ChevronUp, X } from "lucide-react"
 import { showFadeNotification } from "@/components/ui/fade-notification"
@@ -105,6 +106,9 @@ export function AttributeUpgradeEditor({
       setEditingValues((prev) => ({ ...prev, [key]: originalValues[key] }))
     }
 
+    if (sheetData.ruleSetId === "daggerheart" && !selected[key]) {
+      setEditingValues(prev => ({ ...prev, [key]: String(parseToNumber(originalValues[key], 0) + 1) }))
+    }
     setSelected((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
@@ -137,6 +141,12 @@ export function AttributeUpgradeEditor({
   }
 
   const handleApply = () => {
+    if (sheetData.ruleSetId === "daggerheart") {
+      const targets = Object.fromEntries(ATTRIBUTES.filter(({ key }) => selected[key]).map(({ key }) => [key, editingValues[key]]))
+      useSheetStore.getState().setSheetData(data => applyUpgrade(data, checkKey, optionIndex, { type: "attribute", targets }))
+      onClose?.()
+      return
+    }
     const upgradedAttributes: string[] = []
     const afterState: Record<AttributeKey, AttributeValue> = {
       agility: { ...beforeState.agility },

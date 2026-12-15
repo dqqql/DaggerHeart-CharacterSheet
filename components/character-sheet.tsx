@@ -18,7 +18,7 @@ import {
   useSheetEvasionBreakdown,
   useSheetArmorBreakdown,
 } from "@/lib/sheet-store"
-import { useComposedInput } from "@/components/character-sheet-sections/use-composed-input"
+import { useExpressionInput } from "@/components/character-sheet-sections/use-composed-input"
 import { defaultSheetData } from "@/lib/default-sheet-data"
 import {
   buildSingleAncestrySelection,
@@ -229,6 +229,7 @@ export default memo(function CharacterSheet() {
         if (
           !cards[i] ||
           !updatedCards[i] ||
+          (updatedCards[i].name && cards[i].id !== updatedCards[i].id) ||
           cards[i].name !== updatedCards[i].name ||
           cards[i].type !== updatedCards[i].type
         ) {
@@ -287,13 +288,13 @@ export default memo(function CharacterSheet() {
     return (card && card.type === CardType.Subclass) ? card : createEmptyCard();
   }
 
-  const evasionInput = useComposedInput(formData.evasion ?? "", value => {
+  const evasionInput = useExpressionInput(formData.evasion ?? "", value => {
     setFormData(prev => ({
       evasion: value,
       evasionManualModifier: convertDisplayedEvasionToManualModifier(prev, value),
     }))
   })
-  const armorInput = useComposedInput(formData.armorValue ?? "", value => {
+  const armorInput = useExpressionInput(formData.armorValue ?? "", value => {
     setFormData(prev => ({
       armorValue: value,
       armorValueManualModifier: convertDisplayedArmorValueToManualModifier(prev, value),
@@ -301,7 +302,20 @@ export default memo(function CharacterSheet() {
   })
 
   const handleProfessionChange = (value: string) => {
-    console.log(`handleProfessionChange called with ID: ${value}`);
+    if (formData.ruleSetId === "daggerheart") {
+      if ((value === "none" ? "" : value) === (formData.professionRef?.id || "")) return
+      if (value === "none") {
+        autofillProfessionData(undefined, undefined)
+      } else {
+        const card = !cardsLoading && getCardById(value)
+        if (!card || card.type !== CardType.Profession) return
+        const display = card.cardSelectDisplay
+        const name = display?.item1 && display.item2 ? `${card.name}  -  ${display.item1}&${display.item2}` : card.name
+        autofillProfessionData({ id: card.id, name }, card)
+      }
+      setProfessionAnimationReplayKey(current => current + 1)
+      return
+    }
 
     if (value === "none") {
       // console.log("Clearing profession selection"); // Removed this log
@@ -513,6 +527,7 @@ export default memo(function CharacterSheet() {
         const inventoryFieldPrefix = field.replace("Name", "")
         setFormData((prev) => ({
           ...prev,
+          [`${inventoryFieldPrefix}Selection`]: { mode: selectionMode, id: weaponDetails.name, weaponType },
           [`${inventoryFieldPrefix}Name`]: weaponDetails.name,
           [`${inventoryFieldPrefix}Trait`]: weaponDetails.trait,
           [`${inventoryFieldPrefix}Damage`]: weaponDetails.damage,
@@ -548,6 +563,7 @@ export default memo(function CharacterSheet() {
         const prefix = field.replace("Name", "")
         setFormData((prev) => ({
           ...prev,
+          [`${prefix}Selection`]: { mode: "none" },
           [`${prefix}Name`]: "",
           [`${prefix}Trait`]: "",
           [`${prefix}Damage`]: "",
@@ -635,7 +651,18 @@ export default memo(function CharacterSheet() {
   }, [])
 
   const handleSubclassChange = (value: string) => {
-    console.log(`handleSubclassChange called with ID: ${value}`);
+    if (formData.ruleSetId === "daggerheart") {
+      const id = value === "none" ? "" : value
+      if (id === (formData.subclassRef?.id ?? "")) return
+      const card = id ? getCardById(id) : createEmptyCard()
+      if (!card || (id && card.type !== CardType.Subclass)) return
+      setFormData(prev => {
+        const cards = [...prev.cards]
+        cards[1] = card
+        return { cards, subclass: id, subclassRef: { id, name: card.name } }
+      })
+      return
+    }
     if (value === "none" || !value) {
       setFormData((prev) => {
         const updatedFormData = {
@@ -696,6 +723,7 @@ export default memo(function CharacterSheet() {
                 title="闪避值"
                 value={evasionBreakdown.display}
                 sources={evasionBreakdown.sources}
+                onReset={() => setFormData({ evasionManualModifier: "" })}
               />
             </div>
           </div>
@@ -729,6 +757,7 @@ export default memo(function CharacterSheet() {
                   title="护甲值"
                   value={armorValueBreakdown.display}
                   sources={armorValueBreakdown.sources}
+                onReset={() => setFormData({ armorValueManualModifier: "" })}
                 />
               </div>
             </div>

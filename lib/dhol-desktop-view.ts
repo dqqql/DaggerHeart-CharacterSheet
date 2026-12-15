@@ -42,8 +42,7 @@ export function buildDholDesktopView(sheet: SheetData): DholDesktopView {
   const primary = weaponDisplay(sheet.primaryWeaponTrait, sheet.primaryWeaponDamage)
   const secondary = weaponDisplay(sheet.secondaryWeaponTrait, sheet.secondaryWeaponDamage)
   const armor = calculateArmorValueBreakdown(sheet)
-  const armorMax = typeof sheet.armorMax === 'number' && sheet.armorMax > 0
-    ? sheet.armorMax : armor.total && armor.total > 0 ? armor.total : sheet.armorBoxes?.length ?? 0
+  const armorMax = Math.max(0, armor.total ?? sheet.armorMax ?? 0)
   return {
     version: 1,
     evasion: calculateEvasionBreakdown(sheet).display,

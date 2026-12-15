@@ -1,3 +1,4 @@
+import { getBoneBonus } from "./bone-bonus"
 import type { ArmorItem } from "@/data/list/armor"
 import { primaryWeapons, type Weapon } from "@/data/list/primary-weapon"
 import { secondaryWeapons } from "@/data/list/secondary-weapon"
@@ -452,7 +453,7 @@ export function getAttributeEquipmentModifier(
     | "secondaryWeaponDamage"
     | "secondaryWeaponFeature"
     | "secondaryWeaponSelection"
-  >,
+  > & Partial<Pick<SheetData, "cards" | "domainCardAutomation" | "ruleSetId">>,
   attribute: CharacterAttributeKey,
 ): number {
   return aggregatePresetEquipmentEffects(data).attributes[attribute]
@@ -475,11 +476,11 @@ export function getDisplayedAttributeValue(
     | "secondaryWeaponDamage"
     | "secondaryWeaponFeature"
     | "secondaryWeaponSelection"
-  >,
+  > & Partial<Pick<SheetData, "cards" | "domainCardAutomation" | "ruleSetId">>,
   attribute: CharacterAttributeKey,
   storedBaseValue?: string,
 ): string {
-  const modifier = getAttributeEquipmentModifier(data, attribute)
+  const modifier = getAttributeEquipmentModifier(data, attribute) + (attribute === "agility" ? getBoneBonus(data) : 0)
   const hasBase = hasNumericInput(storedBaseValue)
   const baseValue = hasBase ? safeEvaluateExpression(storedBaseValue || "0") : 0
 
@@ -507,7 +508,7 @@ export function convertDisplayedAttributeToStoredBase(
     | "secondaryWeaponDamage"
     | "secondaryWeaponFeature"
     | "secondaryWeaponSelection"
-  >,
+  > & Partial<Pick<SheetData, "cards" | "domainCardAutomation" | "ruleSetId">>,
   attribute: CharacterAttributeKey,
   displayedValue: string,
 ): string {
@@ -515,7 +516,7 @@ export function convertDisplayedAttributeToStoredBase(
     return ""
   }
 
-  const modifier = getAttributeEquipmentModifier(data, attribute)
+  const modifier = getAttributeEquipmentModifier(data, attribute) + (attribute === "agility" ? getBoneBonus(data) : 0)
   return String(safeEvaluateExpression(displayedValue) - modifier)
 }
 

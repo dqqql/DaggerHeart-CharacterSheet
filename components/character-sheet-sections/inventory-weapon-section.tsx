@@ -28,9 +28,10 @@ export const InventoryWeaponSection = memo(function InventoryWeaponSection({
   const setSheetData = useSheetStore(state => state.setSheetData)
   const [isEditingName, setIsEditingName] = useState(false)
 
+  const selection = `inventoryWeapon${index}Selection` as const
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
-    setSheetData((prev) => ({ ...prev, [name]: value }))
+    setSheetData({ [name]: value, [selection]: { mode: "custom" } })
   }
 
   const openWeaponModal = (fieldName: string, slotType: "primary" | "secondary" | "inventory") => {
@@ -42,7 +43,7 @@ export const InventoryWeaponSection = memo(function InventoryWeaponSection({
   }
 
   const handleNameChange = (value: string) => {
-    setSheetData((prev) => ({ ...prev, [nameField]: value }))
+    setSheetData({ [nameField]: value, [selection]: { mode: "custom" } })
   }
 
   const handleNameSubmit = () => {

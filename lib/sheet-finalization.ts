@@ -1,5 +1,7 @@
 import {
   calculateCombatBreakdowns,
+  getDisplayedHpMax,
+  getDisplayedStressMax,
   COMBAT_STAT_FIELDS,
 } from "@/lib/domain-card-derived-stats"
 import { parseToNumber } from "@/lib/number-utils"
@@ -112,7 +114,7 @@ function reuseUnchangedNormalizedFields(normalized: SheetData, before: SheetData
 const FINALIZATION_FIELDS = new Set<keyof SheetData>([
   ...COMBAT_STAT_FIELDS,
   "evasion", "armorValue", "armorMax", "minorThreshold", "majorThreshold",
-  "armorFeature", "armorBonus",
+  "armorBonus", "hpMax", "stressMax",
   "profession", "professionRef", "subclass", "subclassRef",
   "ancestry1", "ancestry1Ref", "ancestry2", "ancestry2Ref", "mixedAncestryEnabled",
   "community", "communityRef", "multiclassSelection", "rulesetAutomationVersions",
@@ -167,21 +169,27 @@ export function syncDerivedCombatStats(
     ? parseToNumber(data.armorValue ?? "", 0)
     : parseToNumber(breakdowns.armor.display, 0)
 
-  if (nextData.armorThreshold) {
-    const thresholdBreakdown = breakdowns.thresholds
-    nextData.minorThreshold = explicitlyClearedFields.has("minorThreshold")
-      ? ""
-      : thresholdBreakdown.minor.display
-    nextData.majorThreshold = explicitlyClearedFields.has("majorThreshold")
-      ? ""
-      : thresholdBreakdown.major.display
-  } else {
-    nextData.minorThreshold = explicitlyClearedFields.has("minorThreshold")
-      ? ""
-      : data.minorThreshold
-    nextData.majorThreshold = explicitlyClearedFields.has("majorThreshold")
-      ? ""
-      : data.majorThreshold
+  for (const field of ["minorThreshold", "majorThreshold"] as const) {
+    const current = field === "minorThreshold" ? breakdowns.thresholds.minor : breakdowns.thresholds.major
+    // Keep raw historical thresholds without a known source. Do not retain a
+    // calculated number when its last source (including bare bones) is removed.
+    nextData[field] = explicitlyClearedFields.has(field) ? ""
+      : current.total !== null || data.armorThreshold ? current.display : data[field]
+  }
+  if (data.ruleSetId === "daggerheart") {
+    const caps = {
+      hp: data.hp?.includes(true) ? getDisplayedHpMax(nextData) : 0,
+      stress: data.stress?.includes(true) ? getDisplayedStressMax(nextData) : 0,
+      armorBoxes: nextData.armorMax ?? 0,
+    }
+    for (const key of ["hp", "stress", "armorBoxes"] as const) {
+      const marks = data[key]
+      const cap = Math.max(0, caps[key])
+      if (marks && marks.lastIndexOf(true) >= cap) {
+        const used = Math.min(cap, marks.filter(Boolean).length)
+        nextData[key] = marks.map((_, i) => i < used)
+      }
+    }
   }
 
   return nextData
@@ -195,5 +203,13 @@ export function finalizeSheetData(
   const withSubclass = syncSubclassSpellcasting(newData, oldData)
   const withRuleSet = getRuleSetModule(withSubclass.ruleSetId).normalizeSheetData(withSubclass)
   const normalized = reuseUnchangedNormalizedFields(withRuleSet, withSubclass, oldData)
-  return syncDerivedCombatStats(normalized, explicitlyClearedFields)
+  const result = syncDerivedCombatStats(normalized, explicitlyClearedFields)
+  if (oldData !== newData && !normalized.armorThreshold && normalized.ruleSetId === "daggerheart"
+    && (oldData.minorThreshold || oldData.majorThreshold)) {
+    const previous = getSheetCombatBreakdowns(oldData).thresholds
+    const current = getSheetCombatBreakdowns(normalized).thresholds
+    if (previous.minor.total !== null && current.minor.total === null && oldData.minorThreshold === normalized.minorThreshold) result.minorThreshold = ""
+    if (previous.major.total !== null && current.major.total === null && oldData.majorThreshold === normalized.majorThreshold) result.majorThreshold = ""
+  }
+  return result
 }

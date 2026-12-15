@@ -7,6 +7,8 @@ import { createDefaultSheetData, defaultSheetData } from "./default-sheet-data";
 import type { SheetData, AttributeValue, ArmorTemplateData, SheetCardReference } from "./sheet-data";
 import { createEmptyCard, type StandardCard } from "@/card/card-types";
 import { showFadeNotification } from "@/components/ui/fade-notification";
+import { changeLevel, proficiencyCount, remapExperienceIds, setProficiency } from "./growth"
+import { changeProfession } from "./profession-change"
 import { parseToNumber } from "./number-utils";
 import {
     convertDisplayedAttributeToStoredBase,
@@ -157,6 +159,19 @@ function commitSheetEdit(state: SheetState, updates: Partial<SheetData>, keepThr
     const changes = getChangedSheetFields(updates, previous);
     if (Object.keys(changes).length === 0) return state;
 
+    // Edits arriving outside the field components must retire preset effects
+    // too. Explicit selections (including swaps) carry their own identity.
+    if (previous.ruleSetId === "daggerheart") {
+        for (const prefix of ["primaryWeapon", "secondaryWeapon", "inventoryWeapon1", "inventoryWeapon2", "armor"] as const) {
+            const field = `${prefix}Selection` as const
+            if (previous[field]?.mode !== "preset" || (field in updates && updates[field] !== previous[field])) continue
+            const parts = prefix === "armor" ? ["Name", "BaseScore", "Threshold", "Feature"] : ["Name", "Trait", "Damage", "Feature"]
+            if (parts.some(part => `${prefix}${part}` in changes)) changes[field] = { mode: "custom" }
+        }
+    }
+    if (changes.experience && previous.growth?.experienceIds && !changes.growth) {
+        changes.growth = { ...previous.growth, experienceIds: remapExperienceIds(previous, changes.experience) }
+    }
     const clearedFields = getExplicitlyClearedDerivedFields(updates);
     for (const field of clearedFields) {
         if (!(field in changes) && !(`${field}ManualModifier` in changes)) clearedFields.delete(field);
@@ -165,9 +180,6 @@ function commitSheetEdit(state: SheetState, updates: Partial<SheetData>, keepThr
     let finalized = finalizeSheetEdit(changes, previous, clearedFields);
     if (keepThresholds) {
         finalized = { ...finalized, minorThreshold: previous.minorThreshold, majorThreshold: previous.majorThreshold };
-    }
-    if (finalized.armorValue !== previous.armorValue) {
-        return { sheetData: { ...finalized, armorBoxes: Array(12).fill(false) } };
     }
     return shallow(previous, finalized) ? state : { sheetData: finalized };
 }
@@ -180,7 +192,9 @@ export const useSheetStore = create<SheetState>((set) => ({
     },
     replaceSheetData: (newData) => set((state) => {
         const finalData = finalizeSheetData(
-            normalizePresetArmorFeature(newData),
+            normalizePresetArmorFeature(typeof newData.proficiency === "number" && newData.ruleSetId === "daggerheart"
+                ? { ...newData, proficiency: Array.from({ length: 6 }, (_, i) => i < Number(newData.proficiency)) }
+                : newData),
             newData,
         );
 
@@ -269,6 +283,10 @@ export const useSheetStore = create<SheetState>((set) => ({
     }),
 
     updateProficiency: (index) => set((state) => {
+        if (state.sheetData.ruleSetId === "daggerheart") {
+            const current = proficiencyCount(state.sheetData.proficiency)
+            return commitSheetEdit(state, setProficiency(state.sheetData, current === index + 1 ? 0 : index + 1))
+        }
         const current = Array.isArray(state.sheetData.proficiency) ? state.sheetData.proficiency : [];
         const clear = index === current.lastIndexOf(true) && current[index];
         return commitSheetEdit(state, { proficiency: current.map((_, i) => !clear && i <= index) });
@@ -298,6 +316,9 @@ export const useSheetStore = create<SheetState>((set) => ({
 
     // Threshold calculation actions
     updateLevel: (level, oldLevel) => set((state) => {
+        if (state.sheetData.ruleSetId === "daggerheart") {
+            return commitSheetEdit(state, changeLevel(state.sheetData, level), level === "")
+        }
         if (level === state.sheetData.level && (oldLevel === undefined || oldLevel === level)) return state;
         const updates: Partial<SheetData> = { level };
 
@@ -388,157 +409,28 @@ export const useSheetStore = create<SheetState>((set) => ({
     }),
 
     selectArmor: (armorId: string) => set((state) => {
-        const updates: Partial<SheetData> = {};
-
-        if (armorId === "none") {
-            // 清空所有护甲相关字段
-            updates.armorName = "";
-            updates.armorSelection = { mode: "none" };
-            updates.armorBaseScore = "";
-            updates.armorThreshold = "";
-            updates.armorFeature = "";
-            updates.minorThreshold = "";
-            updates.majorThreshold = "";
-            updates.armorValue = "";  // 清空护甲值
-            updates.armorMax = 0;      // 清空护甲上限
-
-            // 显示通知
-            showFadeNotification({
-                message: "护甲信息无效或清空，伤害阈值已重置",
-                type: "info"
-            });
-        } else {
-            // 首先检查是否为JSON格式（自定义护甲）
-            let isCustomArmor = false;
-            let customArmorData: any = null;
-
+        // Only commit source fields. Finalization derives both thresholds,
+        // armor max and usage once, including when taking armor off.
+        const name = armorId === "none" ? "" : armorId;
+        const preset = resolvePresetArmor(name, state.sheetData.ruleSetId);
+        let armor = preset;
+        if (!preset && name.startsWith("{")) {
             try {
-                customArmorData = JSON.parse(armorId);
-                isCustomArmor = true;
+                armor = JSON.parse(name);
             } catch {
-                // 不是JSON格式，继续处理
-            }
-
-            if (isCustomArmor && customArmorData) {
-                // 处理自定义护甲
-                updates.armorName = customArmorData.名称 || armorId;
-                updates.armorSelection = { mode: "custom", id: customArmorData.名称 || armorId };
-                updates.armorBaseScore = String(customArmorData.护甲值 || "");
-                updates.armorThreshold = customArmorData.伤害阈值 || "";
-                const featureText = `${customArmorData.特性名称 ? customArmorData.特性名称 + ': ' : ''}${customArmorData.描述 || ''}`.trim();
-                const [feature1, feature2] = splitFeatureText(featureText);
-                updates.armorFeature = feature2 ? `${feature1}\n${feature2}` : feature1;
-
-                // 自动更新护甲值和护甲上限
-                const armorValueStr = String(customArmorData.护甲值 || "");
-                updates.armorValue = armorValueStr;
-                updates.armorMax = parseToNumber(armorValueStr, 0);
-
-                // 计算伤害阈值
-                if (customArmorData.伤害阈值) {
-                    const thresholds = customArmorData.伤害阈值.split('/');
-                    if (thresholds.length === 2) {
-                        const minor = parseInt(thresholds[0]?.trim());
-                        const major = parseInt(thresholds[1]?.trim());
-                        const levelNum = parseInt(state.sheetData.level);
-
-                        if (!isNaN(minor) && !isNaN(major) && !isNaN(levelNum) && levelNum >= 1 && levelNum <= 10) {
-                            const newMinor = minor + levelNum;
-                            const newMajor = major + levelNum;
-                            updates.minorThreshold = String(newMinor);
-                            updates.majorThreshold = String(newMajor);
-
-                            // 显示通知
-                            showFadeNotification({
-                                message: `因护甲信息更新，自动更新护甲值和伤害阈值`,
-                                type: "success"
-                            });
-                        } else {
-                            // 如果没有等级或等级无效，仍然提示护甲值已更新
-                            showFadeNotification({
-                                message: `因护甲信息更新，自动更新护甲值`,
-                                type: "success"
-                            });
-                        }
-                    } else {
-                        // 如果护甲阈值格式不正确，仅提示护甲值已更新
-                        showFadeNotification({
-                            message: `因护甲信息更新，自动更新护甲值`,
-                            type: "success"
-                        });
-                    }
-                } else {
-                    // 如果没有护甲阈值，仅提示护甲值已更新
-                    showFadeNotification({
-                        message: `因护甲信息更新，自动更新护甲值`,
-                        type: "success"
-                    });
-                }
-            } else {
-                // 尝试从预设护甲列表中查找
-                const armor = resolvePresetArmor(armorId, state.sheetData.ruleSetId);
-
-                if (armor) {
-                    // 使用预设护甲
-                    updates.armorName = armor.名称;
-                    updates.armorSelection = { mode: "preset", id: armor.名称 };
-                    updates.armorBaseScore = String(armor.护甲值);
-                    updates.armorThreshold = armor.伤害阈值;
-                    const featureText = `${armor.特性名称}${armor.特性名称 && armor.描述 ? ": " : ""}${armor.描述}`;
-                    const [feature1, feature2] = splitFeatureText(featureText);
-                    updates.armorFeature = feature2 ? `${feature1}\n${feature2}` : feature1;
-
-                    // 自动更新护甲值和护甲上限
-                    const armorValueStr = String(armor.护甲值);
-                    updates.armorValue = armorValueStr;
-                    updates.armorMax = parseToNumber(armorValueStr, 0);
-
-                    // 计算伤害阈值
-                    const thresholds = armor.伤害阈值.split('/');
-                    if (thresholds.length === 2) {
-                        const minor = parseInt(thresholds[0]?.trim());
-                        const major = parseInt(thresholds[1]?.trim());
-                        const levelNum = parseInt(state.sheetData.level);
-
-                        if (!isNaN(minor) && !isNaN(major) && !isNaN(levelNum) && levelNum >= 1 && levelNum <= 10) {
-                            const newMinor = minor + levelNum;
-                            const newMajor = major + levelNum;
-                            updates.minorThreshold = String(newMinor);
-                            updates.majorThreshold = String(newMajor);
-
-                            // 显示通知
-                            showFadeNotification({
-                                message: `因护甲信息更新，自动更新护甲值和伤害阈值`,
-                                type: "success"
-                            });
-                        } else {
-                            // 如果没有等级或等级无效，仍然提示护甲值已更新
-                            showFadeNotification({
-                                message: `因护甲信息更新，自动更新护甲值`,
-                                type: "success"
-                            });
-                        }
-                    } else {
-                        // 如果护甲阈值格式不正确，仅提示护甲值已更新
-                        showFadeNotification({
-                            message: `因护甲信息更新，自动更新护甲值`,
-                            type: "success"
-                        });
-                    }
-                } else {
-                    // 既不是JSON也不在预设列表中，作为纯文本名称处理
-                    updates.armorName = armorId;
-                    updates.armorSelection = armorId ? { mode: "custom", id: armorId } : { mode: "none" };
-                    updates.armorBaseScore = "";
-                    updates.armorThreshold = "";
-                    updates.armorFeature = "";
-                    updates.armorValue = "";  // 清空护甲值
-                    updates.armorMax = 0;      // 清空护甲上限
-                }
+                // A free-text name is also a valid custom selection.
             }
         }
-
-        return commitSheetEdit(state, updates);
+        const armorName = armor?.名称 || name;
+        const feature = [armor?.特性名称, armor?.描述].filter(Boolean).join(": ");
+        const [first, second] = splitFeatureText(feature);
+        return commitSheetEdit(state, {
+            armorName,
+            armorSelection: armorName ? { mode: preset ? "preset" : "custom", id: armorName } : { mode: "none" },
+            armorBaseScore: String(armor?.护甲值 ?? ""),
+            armorThreshold: armor?.伤害阈值 ?? "",
+            armorFeature: second ? `${first}\n${second}` : first,
+        });
     }),
 
     // Card management actions
@@ -952,6 +844,10 @@ export const useSheetStore = create<SheetState>((set) => ({
     // Handle profession change - auto-fill evasion and max HP at level 1
     handleProfessionChange: (newProfessionRef, newProfessionCard) => {
         const state = useSheetStore.getState();
+        if (state.sheetData.ruleSetId === "daggerheart") {
+            state.setSheetData(prev => changeProfession(prev, newProfessionRef, newProfessionCard))
+            return
+        }
         const currentLevel = state.sheetData.level;
 
         // Only handle at level 1 (or empty level which defaults to 1)

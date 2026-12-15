@@ -10,13 +10,14 @@ import {
   convertDisplayedStressMaxToStoredBase,
 } from "@/lib/domain-card-derived-stats"
 import type { SheetData } from "@/lib/sheet-data"
-import { useComposedInput } from "./use-composed-input"
+import { useComposedInput, useExpressionInput } from "./use-composed-input"
+import { totalUpgrade } from "@/lib/growth-data"
 import { StatSourcePopover } from "@/components/ui/stat-source-popover"
 
 export const HitPointsSection = memo(function HitPointsSection() {
   const setSheetData = useSheetStore((state) => state.setSheetData)
   const formData = useSheetFields("hp", "stress", "minorThreshold", "majorThreshold")
-  const resourceInputs = useSheetFields("hpMax", "stressMax", "cards", "ruleSetId", "subclassRef", "level", "selectedModule")
+  const resourceInputs = useSheetFields("growth", "hpMax", "stressMax", "cards", "ruleSetId", "subclassRef", "level", "selectedModule")
   const thresholdBreakdown = useSheetThresholdBreakdown()
   const hpMaxBreakdown = useMemo(() => calculateHpMaxBreakdown(resourceInputs), [resourceInputs])
   const stressMaxBreakdown = useMemo(() => calculateStressMaxBreakdown(resourceInputs), [resourceInputs])
@@ -25,13 +26,13 @@ export const HitPointsSection = memo(function HitPointsSection() {
   const displayedStressMax = stressMaxBreakdown.total
   const minDisplayedStressMax = displayedStressMax - stressMaxBreakdown.sources[0].value
 
-  const minorInput = useComposedInput(formData.minorThreshold ?? "", value => {
+  const minorInput = useExpressionInput(formData.minorThreshold ?? "", value => {
     setSheetData(prev => ({
       minorThreshold: value,
       minorThresholdManualModifier: convertDisplayedDamageThresholdToManualModifier(prev, "minor", value),
     }))
   })
-  const majorInput = useComposedInput(formData.majorThreshold ?? "", value => {
+  const majorInput = useExpressionInput(formData.majorThreshold ?? "", value => {
     setSheetData(prev => ({
       majorThreshold: value,
       majorThresholdManualModifier: convertDisplayedDamageThresholdToManualModifier(prev, "major", value),
@@ -174,6 +175,7 @@ export const HitPointsSection = memo(function HitPointsSection() {
               title="重度伤害阈值"
               value={thresholdBreakdown.minor.display}
               sources={thresholdBreakdown.minor.sources}
+                onReset={() => setSheetData({ minorThresholdManualModifier: "" })}
             />
           </div>
           <div className="text-[8px] mt-0.5 text-gray-300">标记 2 生命点</div>
@@ -191,6 +193,7 @@ export const HitPointsSection = memo(function HitPointsSection() {
               title="严重伤害阈值"
               value={thresholdBreakdown.major.display}
               sources={thresholdBreakdown.major.sources}
+                onReset={() => setSheetData({ majorThresholdManualModifier: "" })}
             />
           </div>
           <div className="text-[8px] mt-0.5 text-gray-300">标记 3 生命点</div>
@@ -203,10 +206,22 @@ export const HitPointsSection = memo(function HitPointsSection() {
         const breakdown = hp ? hpMaxBreakdown : stressMaxBreakdown
         const min = hp ? minDisplayedHpMax : minDisplayedStressMax
         const max = breakdown.total
+        const base = hp ? resourceInputs.cards[0]?.professionSpecial?.起始生命 ?? 6 : 6
+        const upgrades = totalUpgrade(resourceInputs.growth, field)
+        const vitality = resourceInputs.growth?.vitality?.[field] ?? 0
+        const manual = breakdown.sources[0].value - base - upgrades - vitality
+        const sources = [
+          { label: hp ? "职业基础生命" : "基础压力", value: base },
+          { label: "升级选项", value: upgrades },
+          { label: "蓬勃生命", value: vitality },
+          { label: "手动修正", value: manual },
+          ...breakdown.sources.slice(1),
+        ].filter(line => line.value !== 0)
         return <div key={field} className="dh-resource">
           <div className="dh-resource-heading">
             <b>{name}</b>
-            <StatSourcePopover title={name + "上限"} value={breakdown.display} sources={breakdown.sources} />
+            <StatSourcePopover title={name + "上限"} value={breakdown.display} sources={sources}
+              onReset={manual ? () => handleMaxChange(field, String(Math.min(18, max - manual))) : undefined} />
             <span>已标记 {formData[field]?.filter(Boolean).length ?? 0} / {max}</span>
             <div className="dh-limit print:hidden">
               上限
