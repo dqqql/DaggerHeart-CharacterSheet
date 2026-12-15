@@ -143,13 +143,17 @@ async function extractPageStyles(): Promise<string> {
   const needsBeastForms = !!printRoot?.querySelector('.beast-form-sheet') && !currentCSS.includes('.beast-form-sheet')
   const needsRhodes = printRoot?.classList.contains('rhodes-island-shell') && !currentCSS.includes('.rhodes-island-shell')
   if (allStyles.length === 0 || needsPaper || needsBeastForms || needsRhodes) {
-    const { embeddedStyles, hasEmbeddedStyles, getStylesInfo } = await import('./embedded-styles')
-    if (hasEmbeddedStyles()) {
-      console.warn(`[HTML导出] 使用嵌入的CSS后备样式 (${getStylesInfo().sizeKB} KB)`)
-      allStyles.push(await inlineLocalCssAssets(embeddedStyles, window.location.href))
-    } else if (allStyles.length === 0) {
-      console.warn('未能提取到任何CSS样式，将使用基础后备样式')
-      allStyles.push(getBasicFallbackStyles())
+    // The static build writes this fallback alongside index.html after Next finishes.
+    try {
+      const url = new URL('/export-styles.css', window.location.href)
+      const response = await fetch(url.href, { cache: 'no-cache' })
+      if (!response.ok || !response.headers.get('content-type')?.includes('text/css')) {
+        throw new Error('Missing export stylesheet')
+      }
+      allStyles.push(await inlineLocalCssAssets(await response.text(), url.href))
+    } catch (error) {
+      console.warn('无法读取导出备用样式', error)
+      if (allStyles.length === 0) allStyles.push(getBasicFallbackStyles())
     }
   }
 
@@ -816,7 +820,7 @@ async function generateFullHTML(formData: SheetData, options: HTMLExportOptions 
   </script>
   
   <div class="no-print" style="position: fixed; bottom: 10px; left: 10px; font-size: 12px; color: #999; pointer-events: auto; z-index: 1000; line-height: 1.4;">
-    <div>页面生成自 <a href="https://dhsheet.site" target="_blank" style="color: #007cba; text-decoration: underline;">https://dhsheet.site</a></div>
+    <div>页面生成自 <a href="https://dhsheet.top" target="_blank" style="color: #007cba; text-decoration: underline;">https://dhsheet.top</a></div>
     <div>仅用于展示和分享，没有任何数据绑定，所有修改都不会被保存</div>
   </div>
 </body>

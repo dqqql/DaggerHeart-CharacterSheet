@@ -1,6 +1,9 @@
 import { useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { extractCharacterDataFromHTML } from '@/lib/html-importer'
+import { cleanAndNormalizeData } from '@/lib/character-data-validator'
+import legacySheet from '../fixtures/legacy-sheet.json'
 import { getHTMLContent } from '@/lib/html-exporter'
 import { createDefaultSheetData } from '@/lib/default-sheet-data'
 import { HeaderSection } from '@/components/character-sheet-sections/header-section'
@@ -19,14 +22,21 @@ afterEach(() => {
 })
 
 describe('standalone HTML export layout', () => {
-  it('keeps the generated fallback stylesheet current with print layouts', async () => {
-    const { embeddedStyles } = await import('@/lib/embedded-styles')
-    expect(embeddedStyles).toContain('[data-dh-page')
-    expect(embeddedStyles).toContain('[data-dh-upgrades-panel]')
-    expect(embeddedStyles).not.toContain('.dh-upgrades+div{display:none}')
-    expect(embeddedStyles).toContain('.dh-profession-editor')
-    expect(embeddedStyles).toContain('.beast-form-sheet')
-    expect(embeddedStyles).toContain('.rhodes-island-shell')
+  it('inlines the current static build fallback when page styles are unavailable', async () => {
+    const print = document.createElement('main')
+    print.className = 'print-all-pages'
+    print.innerHTML = '<div class="page-beast-forms"><div class="beast-form-sheet">野兽</div></div>'
+    document.body.append(print)
+    const css = '.beast-form-sheet{color:rebeccapurple}'
+    const request = vi.fn().mockResolvedValue(new Response(css, { headers: { 'Content-Type': 'text/css' } }))
+    vi.stubGlobal('fetch', request)
+    const sheet = { ...createDefaultSheetData(), ...cleanAndNormalizeData(legacySheet) }
+    const html = await getHTMLContent(sheet)
+    expect(html).toContain('href="https://dhsheet.top"')
+    expect(extractCharacterDataFromHTML(html).data).toMatchObject(legacySheet)
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/export-styles.css'), { cache: 'no-cache' })
+    expect(html).toContain(css)
+    expect(html).not.toContain('/export-styles.css')
   })
 
   it('keeps current page selectors and embeds the local Daggerheart font', async () => {

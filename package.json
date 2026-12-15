@@ -5,8 +5,6 @@
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/build-static.js",
-    "build:local": "node scripts/build-static.js --local",
-    "package:offline": "node scripts/package-offline.js",
     "extract-css": "node scripts/extract-css.js",
     "start": "next start",
     "lint": "next lint",
@@ -22,9 +20,6 @@
     "optimize:images": "node scripts/optimize-images.js"
   },
   "dependencies": {
-    "@dnd-kit/core": "latest",
-    "@dnd-kit/sortable": "latest",
-    "@dnd-kit/utilities": "latest",
     "@hookform/resolvers": "^3.9.1",
     "@radix-ui/react-accordion": "latest",
     "@radix-ui/react-alert-dialog": "latest",

@@ -30,8 +30,9 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "RidRisR" }],
   creator: "RidRisR",
-  publisher: "RidRisR",
+  publisher: "dqqql",
   openGraph: {
+    url: "https://dhsheet.top/",
     type: "website",
     locale: "zh_CN",
     alternateLocale: "en_US",
@@ -74,7 +75,7 @@ export default function RootLayout({
     "name": "DaggerHeart Character Sheet",
     "alternateName": ["匕首之心角色卡生成器", "匕首心车卡器"],
     "description": "免费开源的DaggerHeart（匕首之心）TTRPG角色卡生成器和管理工具。支持中英双语，在线创建、编辑和打印你的DaggerHeart桌游角色。",
-    "url": "https://ridrisr.github.io/DaggerHeart-CharacterSheet/",
+    "url": "https://dhsheet.top/",
     "applicationCategory": "GameApplication",
     "operatingSystem": "Any",
     "offers": {
@@ -127,7 +128,7 @@ export default function RootLayout({
                 rel="noopener noreferrer"
                 className="underline pointer-events-auto hover:text-gray-700 transition-colors"
               >
-                项目地址 & 下载地址（点我访问 GitHub）
+                项目与反馈（GitHub）
               </a>
             </div>
           </ProgressModalProvider>

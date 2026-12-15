@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+const assert = require("node:assert/strict")
 const fs = require("fs")
 const path = require("path")
 const { spawnSync } = require("child_process")
@@ -15,14 +16,10 @@ const nextCli = path.join(
   "next",
 )
 
-function run(command, args, options = {}) {
+function run(command, args) {
   const result = spawnSync(command, args, {
     cwd: rootDir,
     stdio: "inherit",
-    env: {
-      ...process.env,
-      ...(options.env || {}),
-    },
   })
 
   if (result.error) {
@@ -40,26 +37,26 @@ function removeRootTextFiles() {
   }
 
   for (const entry of fs.readdirSync(outDir, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith(".txt")) {
+    if (entry.isFile() && entry.name.endsWith(".txt") && entry.name !== "robots.txt") {
       fs.rmSync(path.join(outDir, entry.name), { force: true })
     }
   }
 }
 
-function buildStatic({ local = false } = {}) {
+function buildStatic() {
   run(process.execPath, [path.join(__dirname, "precompile-builtin-cards.mjs")])
   run(process.execPath, [path.join(__dirname, "optimize-images.js")])
-  run(process.execPath, [nextCli, "build"], local ? { env: { LOCAL_BUILD: "true" } } : {})
+  run(process.execPath, [nextCli, "build"])
   removeRootTextFiles()
+  for (const file of ["index.html", "card-manager.html"]) {
+    const html = fs.readFileSync(path.join(outDir, file), "utf8")
+    assert(html.includes('src="/_next/'), file + " must load scripts from the site root")
+    assert(!html.includes("/DaggerHeart-CharacterSheet/_next/"), file + " uses the old Pages prefix")
+  }
+  for (const file of ["gm-panel.html", "card-editor.html"]) {
+    assert(!fs.existsSync(path.join(outDir, file)), "Retired route: " + file)
+  }
   run(process.execPath, [path.join(__dirname, "extract-css.js")])
 }
 
-if (require.main === module) {
-  buildStatic({ local: process.argv.includes("--local") })
-}
-
-module.exports = {
-  buildStatic,
-  outDir,
-  rootDir,
-}
+buildStatic()

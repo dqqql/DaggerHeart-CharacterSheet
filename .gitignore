@@ -31,8 +31,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-/local-build
-
 .DS_Store
 
 # testing
@@ -47,3 +45,4 @@ docs/robustness-scalability-security-review-report-zh.md
 docs/code-review-progress-zh.md
 docs/code-review-progress-zh.md
 docs/种族修改方案.md
+/.wrangler/

@@ -1,6 +1,6 @@
 [![GPL-3.0 License](https://img.shields.io/badge/License-GPL%203.0-blue.svg)](https://opensource.org/licenses/GPL-3.0)
-[![GitHub Stars](https://img.shields.io/github/stars/RidRisR/DaggerHeart-CharacterSheet?style=social)](https://github.com/RidRisR/DaggerHeart-CharacterSheet/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/RidRisR/DaggerHeart-CharacterSheet?style=social)](https://github.com/RidRisR/DaggerHeart-CharacterSheet/network/members)
+[![GitHub Stars](https://img.shields.io/github/stars/dqqql/DaggerHeart-CharacterSheet?style=social)](https://github.com/dqqql/DaggerHeart-CharacterSheet/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/dqqql/DaggerHeart-CharacterSheet?style=social)](https://github.com/dqqql/DaggerHeart-CharacterSheet/network/members)
 
 # DaggerHeart 角色卡生成器
 
@@ -12,30 +12,25 @@
 
 ### 🌐 在线访问
 
-无需安装，点击下方按钮即可立即使用我们的在线版本：
+[打开在线车卡器](https://dhsheet.top/) · [反馈问题](https://github.com/dqqql/DaggerHeart-CharacterSheet/issues)
 
-[![点我即刻使用](https://img.shields.io/badge/在线建卡-点击访问-success?logo=vercel)](https://ridrisr.github.io/DaggerHeart-CharacterSheet/)
+角色保存在当前浏览器。清理站点数据前请导出角色 JSON。导出的独立 HTML 可以离线打开。
 
-*   **获取稳定版本:** 你也可以直接从 [GitHub Releases](https://github.com/RidRisR/DaggerHeart-CharacterSheet/releases) 下载最新的稳定版本文件。
+## 本地开发
 
-## 💻 本地部署（开发者模式）
+使用 Node.js 22 和仓库指定的 pnpm 10.33.0。
 
-如果你希望在本地运行此项目（例如进行开发、测试或离线使用），请按照以下步骤操作：
+```powershell
+git clone https://github.com/dqqql/DaggerHeart-CharacterSheet.git
+Set-Location DaggerHeart-CharacterSheet
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev
+```
 
-1.  **克隆仓库:**
-    ```bash
-    git clone https://github.com/RidRisR/DaggerHeart-CharacterSheet.git
-    cd DaggerHeart-CharacterSheet
-    ```
-2.  **安装依赖:**
-    ```bash
-    pnpm install
-    ```
-3.  **运行开发服务器:**
-    ```bash
-    pnpm dev
-    ```
-    项目将在本地启动，通常通过 `http://localhost:XXXX` (具体端口请查看命令行输出) 访问。
+运行 `corepack pnpm exec tsc --noEmit` 和 `corepack pnpm test:run` 检查类型及测试。
+`corepack pnpm build` 在 `out/` 生成静态网站，使用根路径和无扩展名路由。GitHub Actions 只检查代码和构建，站点由 Cloudflare Pages 发布。
+
+本项目基于 [RidRisR 的原项目](https://github.com/RidRisR/DaggerHeart-CharacterSheet) 继续开发。
 
 ## 🤝 贡献者
 
