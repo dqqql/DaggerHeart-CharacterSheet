@@ -11,8 +11,12 @@ import type { SheetData } from '@/lib/sheet-data'
 import {
   DEFAULT_DHOL_BASE_URL,
   DHOL_ROOM_CODE_LENGTH,
+  DHOL_SPELLCAST_TRAIT_LABELS,
+  getMarkedSpellcastTraits,
   normalizeDholRoomCode,
+  resolveDholSpellcastTrait,
   sendCharacterToDhol,
+  type DholSpellcastTrait,
 } from '@/lib/dhol-client'
 
 const STORAGE_KEY_ROOM_CODE = 'dhol_last_room_code'
@@ -25,21 +29,26 @@ export interface DholExportModalProps {
 
 export function DholExportModal({ isOpen, onClose, sheetData }: DholExportModalProps) {
   const [roomCode, setRoomCode] = useState('')
+  const [selectedSpellcastTrait, setSelectedSpellcastTrait] = useState<DholSpellcastTrait | null>(null)
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<string | null>(null)
   const retryId = useRef<{ id: string; fingerprint: string } | null>(null)
+  const markedSpellcastTraits = getMarkedSpellcastTraits(sheetData)
+  const markedTraitsKey = markedSpellcastTraits.join(',')
 
   useEffect(() => {
     if (!isOpen) return
     setError(null)
     setResult(null)
     setIsSending(false)
+    setSelectedSpellcastTrait(markedSpellcastTraits[0] ?? null)
     retryId.current = null
     try {
       setRoomCode(localStorage.getItem(STORAGE_KEY_ROOM_CODE) ?? '')
     } catch { /* Browser storage is optional. */ }
-  }, [isOpen])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, markedTraitsKey])
 
   const characterName = sheetData.name?.trim() || ''
   const normalizedCode = normalizeDholRoomCode(roomCode)
@@ -48,7 +57,14 @@ export function DholExportModal({ isOpen, onClose, sheetData }: DholExportModalP
   const handleSend = async () => {
     if (isSending || !canSend) return
     const prepared = getRuleSetModule(sheetData.ruleSetId).prepareForExport(sheetData)
-    const fingerprint = JSON.stringify(prepared)
+    const effectiveSpellcastTrait = markedSpellcastTraits.length > 1
+      ? selectedSpellcastTrait
+      : resolveDholSpellcastTrait(prepared)
+    const fingerprint = JSON.stringify({
+      roomCode: normalizedCode,
+      spellcastTrait: effectiveSpellcastTrait,
+      prepared,
+    })
     const requestId = retryId.current?.fingerprint === fingerprint ? retryId.current.id : crypto.randomUUID()
     retryId.current = { id: requestId, fingerprint }
     setIsSending(true)
@@ -60,6 +76,7 @@ export function DholExportModal({ isOpen, onClose, sheetData }: DholExportModalP
         roomCode: normalizedCode,
         idempotencyKey: requestId,
         sheetData: prepared,
+        spellcastTrait: effectiveSpellcastTrait,
       })
       try {
         localStorage.setItem(STORAGE_KEY_ROOM_CODE, normalizedCode)
@@ -107,6 +124,35 @@ export function DholExportModal({ isOpen, onClose, sheetData }: DholExportModalP
               className="h-11 rounded-none text-center font-mono text-base uppercase tracking-widest"
             />
           </div>
+
+          {markedSpellcastTraits.length > 1 && (
+            <div className="space-y-2">
+              <Label>本次投递的施法属性</Label>
+              <p className="text-xs text-muted-foreground">
+                当前勾选了多个施法属性，请选择本次发往匕首港使用的施法属性（不会改动本地角色卡）。
+              </p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="本次投递的施法属性">
+                {markedSpellcastTraits.map(trait => (
+                  <Button
+                    key={trait}
+                    type="button"
+                    size="sm"
+                    variant={selectedSpellcastTrait === trait ? 'default' : 'outline'}
+                    aria-pressed={selectedSpellcastTrait === trait}
+                    disabled={isSending}
+                    className="rounded-none"
+                    onClick={() => {
+                      setSelectedSpellcastTrait(trait)
+                      setError(null)
+                      setResult(null)
+                    }}
+                  >
+                    {DHOL_SPELLCAST_TRAIT_LABELS[trait]}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {error && (
             <div role="alert" className="flex items-start gap-2 border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">

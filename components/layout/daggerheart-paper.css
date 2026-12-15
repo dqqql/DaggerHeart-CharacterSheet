@@ -276,6 +276,7 @@
   .dh-deck > .grid { row-gap: 14px; }
   .dh-deck .h-16 { height: 52px; }
   .dh-ribbon { transform: scale(.85); transform-origin: top left; }
-  [data-dh-page] .dh-upgrades + div { display: none; }
+  [data-dh-page] [data-dh-upgrades-panel],
+  [data-dh-page] [data-dh-upgrades-panel][hidden] { display: grid; break-inside: avoid; }
   [data-dh-page] .dh-panel { break-inside: avoid; }
 }

@@ -1,9 +1,12 @@
+import { useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { getHTMLContent } from '@/lib/html-exporter'
 import { createDefaultSheetData } from '@/lib/default-sheet-data'
 import { HeaderSection } from '@/components/character-sheet-sections/header-section'
 import { ProfessionTitle } from '@/components/layout/daggerheart-paper'
+import CharacterSheetPageTwo from '@/components/character-sheet-page-two'
+import { PrintProvider } from '@/contexts/print-context'
 import { useSheetStore } from '@/lib/sheet-store'
 import type { StandardCard } from '@/card/card-types'
 
@@ -19,6 +22,8 @@ describe('standalone HTML export layout', () => {
   it('keeps the generated fallback stylesheet current with print layouts', async () => {
     const { embeddedStyles } = await import('@/lib/embedded-styles')
     expect(embeddedStyles).toContain('[data-dh-page')
+    expect(embeddedStyles).toContain('[data-dh-upgrades-panel]')
+    expect(embeddedStyles).not.toContain('.dh-upgrades+div{display:none}')
     expect(embeddedStyles).toContain('.dh-profession-editor')
     expect(embeddedStyles).toContain('.beast-form-sheet')
     expect(embeddedStyles).toContain('.rhodes-island-shell')
@@ -113,5 +118,81 @@ describe('Daggerheart profession banner', () => {
     const { container } = render(<ProfessionTitle card={preset} name="神使" />)
     expect(container.querySelector('img.dh-profession-art')?.getAttribute('src')).toMatch(/profession-headers\/seraph\.webp$/)
     expect(container.querySelector('.dh-profession-label')).toBeNull()
+  })
+})
+
+function PrintPreviewPageTwoHarness() {
+  const containerRef = useRef<HTMLDivElement>(null)
+  return (
+    <PrintProvider containerRef={containerRef} enabled={false}>
+      <div ref={containerRef} className="print-all-pages export-preview-shell--daggerheart" data-ruleset="daggerheart">
+        <div className="page-two">
+          <CharacterSheetPageTwo />
+        </div>
+      </div>
+    </PrintProvider>
+  )
+}
+
+describe('Daggerheart page two upgrades in print and HTML export', () => {
+  it('stays collapsed by default in edit mode and toggles open on click', () => {
+    useSheetStore.setState({ sheetData: createDefaultSheetData('daggerheart') })
+    const { container } = render(<CharacterSheetPageTwo />)
+
+    const toggle = screen.getByRole('button', { name: /升级选项 · 等级 2–10/ })
+    const panel = container.querySelector('[data-dh-upgrades-panel]')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(panel).toHaveAttribute('hidden')
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(panel).not.toHaveAttribute('hidden')
+  })
+
+  it('renders expanded upgrades and checked boxes in print preview and standalone HTML export', async () => {
+    const sheetData = {
+      ...createDefaultSheetData('daggerheart'),
+      name: '测试冒险者',
+      level: '3',
+      checkedUpgrades: {
+        tier1: {},
+        tier2: {},
+        tier3: {},
+        'tier1-1-0': { 1: true },
+        'tier1-5-0': { 5: true },
+      },
+    }
+    useSheetStore.setState({ sheetData })
+
+    const style = document.createElement('style')
+    style.dataset.exportTestStyle = 'true'
+    style.textContent = `
+      @font-face { font-family: "Reference Ink"; src: url("./print-templates/form-ink.woff2") format("woff2"); }
+      .a4-page[data-dh-page="back"] { color: rgb(17, 34, 51); }
+    `
+    document.head.append(style)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Blob(['font-data'], { type: 'font/woff2' }), { status: 200 })))
+
+    const { container } = render(<PrintPreviewPageTwoHarness />)
+
+    expect(container.querySelector('.dh-upgrades')).toBeNull()
+    const panel = container.querySelector('[data-dh-upgrades-panel]')
+    expect(panel).not.toBeNull()
+    expect(panel).not.toHaveAttribute('hidden')
+    expect(panel).toHaveTextContent('位阶2 等级 2-4')
+    expect(panel).toHaveTextContent('位阶3 等级 5-7')
+    expect(panel).toHaveTextContent('位阶4 等级 8-10')
+    expect(container.querySelector('[data-testid="checkbox-tier1-1-0"]')).toHaveAttribute('aria-pressed', 'true')
+    expect(container.querySelector('[data-testid="checkbox-tier1-5-0"]')).toHaveAttribute('aria-pressed', 'true')
+
+    const html = await getHTMLContent(sheetData)
+    expect(html).toContain('data-dh-upgrades-panel="true"')
+    expect(html).not.toContain('data-dh-upgrades-panel="true" hidden')
+    expect(html).not.toContain('class="dh-upgrades')
+    expect(html).toContain('位阶2 等级 2-4')
+    expect(html).toContain('位阶3 等级 5-7')
+    expect(html).toContain('位阶4 等级 8-10')
+    expect(html).toContain('data-testid="checkbox-tier1-1-0"')
+    expect(html).toContain('aria-pressed="true"')
   })
 })

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultSheetData } from '@/lib/default-sheet-data'
 import type { SheetData } from '@/lib/sheet-data'
 import {
+  getMarkedSpellcastTraits,
   normalizeDholRoomCode,
+  resolveDholSpellcastTrait,
   sendCharacterToDhol,
 } from '@/lib/dhol-client'
 import { buildDholDesktopView } from '@/lib/dhol-desktop-view'
@@ -51,7 +53,10 @@ describe('dhol-client', () => {
           'Content-Type': 'application/json',
           'Idempotency-Key': 'send-1',
         },
-        body: JSON.stringify({ schemaVersion: 2, sheet: { ...sheet, desktopView: buildDholDesktopView(sheet) } }),
+        body: JSON.stringify({
+          schemaVersion: 2,
+          sheet: { ...sheet, spellcastTrait: null, desktopView: buildDholDesktopView(sheet) },
+        }),
       }),
     )
     expect(result).toEqual({ ok: true, action: 'created', name: '测试角色', generation: 4, seq: 4 })
@@ -125,5 +130,92 @@ describe('dhol-client', () => {
     expect(vi.mocked(globalThis.fetch).mock.calls[0][1]).toMatchObject({
       headers: expect.objectContaining({ 'Idempotency-Key': 'same-on-retry' }),
     })
+  })
+
+  it('sends null spellcastTrait when no attribute is marked for spellcasting', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({
+      ok: true, action: 'created', name: '无施法者', generation: 1, seq: 1,
+    }))
+    const sheet = { ...createDefaultSheetData('daggerheart'), name: '无施法者' }
+
+    await sendCharacterToDhol({ roomCode: 'ABC123', idempotencyKey: 'spell-none', sheetData: sheet })
+
+    const body = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body))
+    expect(getMarkedSpellcastTraits(sheet)).toEqual([])
+    expect(resolveDholSpellcastTrait(sheet)).toBeNull()
+    expect(body.sheet.spellcastTrait).toBeNull()
+  })
+
+  it('sends the marked spellcastTrait for a single starred attribute', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({
+      ok: true, action: 'created', name: '法师', generation: 1, seq: 1,
+    }))
+    const base = createDefaultSheetData('daggerheart')
+    const sheet: SheetData = {
+      ...base,
+      name: '法师',
+      knowledge: { checked: false, value: '', ...base.knowledge, spellcasting: true },
+    }
+
+    await sendCharacterToDhol({ roomCode: 'ABC123', idempotencyKey: 'spell-single', sheetData: sheet })
+
+    const body = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body))
+    expect(body.sheet.spellcastTrait).toBe('knowledge')
+  })
+
+  it('prefers the manually marked attribute over subclass card text', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({
+      ok: true, action: 'updated', name: '改星法师', generation: 2, seq: 2,
+    }))
+    const base = createDefaultSheetData('daggerheart')
+    const cards = [...base.cards]
+    cards[1] = {
+      ...cards[1],
+      id: 'sub-wizard',
+      name: '知识学派',
+      type: 'subclass',
+      description: '使用知识进行施法',
+      cardSelectDisplay: { item3: '知识' },
+    }
+    const sheet: SheetData = {
+      ...base,
+      name: '改星法师',
+      cards,
+      knowledge: { checked: false, value: '', ...base.knowledge, spellcasting: false },
+      presence: { checked: false, value: '', ...base.presence, spellcasting: true },
+    }
+
+    await sendCharacterToDhol({ roomCode: 'ABC123', idempotencyKey: 'spell-manual', sheetData: sheet })
+
+    const body = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body))
+    expect(body.sheet.spellcastTrait).toBe('presence')
+  })
+
+  it('supports fallback and explicit selection when multiple attributes are marked', async () => {
+    vi.mocked(globalThis.fetch)
+      .mockResolvedValueOnce(Response.json({ ok: true, action: 'created', name: '双星角色', generation: 1, seq: 1 }))
+      .mockResolvedValueOnce(Response.json({ ok: true, action: 'updated', name: '双星角色', generation: 2, seq: 2 }))
+    const base = createDefaultSheetData('daggerheart')
+    const sheet: SheetData = {
+      ...base,
+      name: '双星角色',
+      presence: { checked: false, value: '', ...base.presence, spellcasting: true },
+      knowledge: { checked: false, value: '', ...base.knowledge, spellcasting: true },
+    }
+
+    expect(getMarkedSpellcastTraits(sheet)).toEqual(['presence', 'knowledge'])
+
+    await sendCharacterToDhol({ roomCode: 'ABC123', idempotencyKey: 'spell-multi-1', sheetData: sheet })
+    await sendCharacterToDhol({
+      roomCode: 'ABC123',
+      idempotencyKey: 'spell-multi-2',
+      sheetData: sheet,
+      spellcastTrait: 'knowledge',
+    })
+
+    const firstBody = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body))
+    const secondBody = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[1][1]?.body))
+    expect(firstBody.sheet.spellcastTrait).toBe('presence')
+    expect(secondBody.sheet.spellcastTrait).toBe('knowledge')
   })
 })

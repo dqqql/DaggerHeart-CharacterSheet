@@ -716,6 +716,7 @@ function extractPrintPreviewHTML(onProgress?: ProgressCallback): Promise<string>
       // 清理不需要的元素
       const elementsToRemove = [
         '.fixed.top-4.left-4', // 控制按钮
+        '.dh-upgrades', // 升级区折叠按钮（导出时直接展开显示升级选项）
         'script', // 脚本标签
         '[style*="display: none"]', '.hidden', // 隐藏元素
         '[data-reactroot]', '[data-react-helmet]', // React元素
@@ -725,6 +726,10 @@ function extractPrintPreviewHTML(onProgress?: ProgressCallback): Promise<string>
 
       elementsToRemove.forEach(selector => {
         clonedContainer.querySelectorAll(selector).forEach(elem => elem.remove())
+      })
+
+      clonedContainer.querySelectorAll('[data-dh-upgrades-panel]').forEach(elem => {
+        elem.removeAttribute('hidden')
       })
 
       // 启用表单元素

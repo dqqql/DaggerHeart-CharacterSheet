@@ -4,6 +4,29 @@ import { buildDholDesktopView } from '@/lib/dhol-desktop-view'
 export const DEFAULT_DHOL_BASE_URL =
   process.env.NEXT_PUBLIC_DHOL_URL || 'https://screenol.pages.dev'
 export const DHOL_ROOM_CODE_LENGTH = 6
+export const DHOL_SPELLCAST_TRAITS = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'] as const
+export type DholSpellcastTrait = typeof DHOL_SPELLCAST_TRAITS[number]
+export const DHOL_SPELLCAST_TRAIT_LABELS: Record<DholSpellcastTrait, string> = {
+  agility: '敏捷',
+  strength: '力量',
+  finesse: '灵巧',
+  instinct: '本能',
+  presence: '风度',
+  knowledge: '知识',
+}
+
+export function getMarkedSpellcastTraits(sheetData: SheetData): DholSpellcastTrait[] {
+  return DHOL_SPELLCAST_TRAITS.filter(trait => Boolean(sheetData[trait]?.spellcasting))
+}
+
+export function resolveDholSpellcastTrait(
+  sheetData: SheetData,
+  selectedTrait?: DholSpellcastTrait | null,
+): DholSpellcastTrait | null {
+  if (selectedTrait !== undefined) return selectedTrait
+  const marked = getMarkedSpellcastTraits(sheetData)
+  return marked[0] ?? null
+}
 
 export interface DholSendResult {
   ok: true
@@ -18,6 +41,7 @@ export interface DholSendOptions {
   roomCode: string
   idempotencyKey: string
   sheetData: SheetData
+  spellcastTrait?: DholSpellcastTrait | null
 }
 
 export function normalizeDholRoomCode(code: string): string {
@@ -53,6 +77,7 @@ export async function sendCharacterToDhol({
   roomCode,
   idempotencyKey,
   sheetData,
+  spellcastTrait,
 }: DholSendOptions): Promise<DholSendResult> {
   const normalizedCode = normalizeDholRoomCode(roomCode)
   if (normalizedCode.length !== DHOL_ROOM_CODE_LENGTH) {
@@ -62,6 +87,7 @@ export async function sendCharacterToDhol({
   if (!/^[\w-]{1,128}$/.test(idempotencyKey)) throw new Error('投递请求 ID 无效')
 
   const endpoint = `${baseUrl.trim().replace(/\/+$/, '')}/api/v2/rooms/${normalizedCode}/characters`
+  const resolvedSpellcastTrait = resolveDholSpellcastTrait(sheetData, spellcastTrait)
   let response: Response
   try {
     response = await fetch(endpoint, {
@@ -70,7 +96,14 @@ export async function sendCharacterToDhol({
         'Content-Type': 'application/json',
         'Idempotency-Key': idempotencyKey,
       },
-      body: JSON.stringify({ schemaVersion: 2, sheet: { ...sheetData, desktopView: buildDholDesktopView(sheetData) } }),
+      body: JSON.stringify({
+        schemaVersion: 2,
+        sheet: {
+          ...sheetData,
+          spellcastTrait: resolvedSpellcastTrait,
+          desktopView: buildDholDesktopView(sheetData),
+        },
+      }),
     })
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)

@@ -34,6 +34,7 @@ import type { AttributeValue, DomainCardAutomationState } from "@/lib/sheet-data
 import { RhodesMulticlassModal } from "@/components/modals/rhodes-multiclass-modal"
 import { rhodesIslandCards } from "@/data/rhodes-island"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
+import { usePrintPreview } from "@/contexts/print-context"
 
 function createEmptyInventoryCards() {
   return Array(20)
@@ -75,7 +76,9 @@ function findFirstEmptyInventorySlot(cards: StandardCard[] | undefined): number 
 
 export default function CharacterSheetPageTwo() {
   const setFormData = useSheetStore(state => state.setSheetData)
+  const isPrintPreview = usePrintPreview()
   const [showUpgrades, setShowUpgrades] = useState(false)
+  const upgradesExpanded = isPrintPreview || showUpgrades
   const safeFormData = useSafeSheetData()
   const updateHPMax = useSheetStore((state) => state.updateHPMax)
   const updateStressMax = useSheetStore((state) => state.updateStressMax)
@@ -608,13 +611,17 @@ export default function CharacterSheetPageTwo() {
             onInventoryCardChange={handleInventoryCardChange}
           />
 
-          {ruleSet.id === "daggerheart" && (
+          {ruleSet.id === "daggerheart" && !isPrintPreview && (
             <button type="button" className="dh-upgrades print:hidden" aria-expanded={showUpgrades}
               onClick={() => setShowUpgrades(!showUpgrades)}>
               <span>升级选项 · 等级 2–10</span><span aria-hidden="true">{showUpgrades ? "−" : "＋"}</span>
             </button>
           )}
-          <div hidden={ruleSet.id === "daggerheart" && !showUpgrades} className="mt-3 grid grid-cols-3 gap-3 text-m">
+          <div
+            data-dh-upgrades-panel={ruleSet.id === "daggerheart" ? "true" : undefined}
+            hidden={ruleSet.id === "daggerheart" && !upgradesExpanded}
+            className="mt-3 grid grid-cols-3 gap-3 text-m"
+          >
             <UpgradeSection
               tier={1}
               title={ruleSet.capabilities.ancestryExperience ? "T2：等级2-4" : "位阶2 等级 2-4"}

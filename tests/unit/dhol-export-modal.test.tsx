@@ -146,4 +146,58 @@ describe('DholExportModal', () => {
       expect(send.mock.calls[0][0].sheetData.ancestryExperienceValues).toEqual([String(recommendation.value)])
     }
   })
+
+  it('sends the single marked spellcastTrait without showing the multi-star selector', async () => {
+    const user = userEvent.setup()
+    const send = vi.spyOn(dholClient, 'sendCharacterToDhol').mockResolvedValueOnce({
+      ok: true, action: 'created', name: '吟游诗人', generation: 1, seq: 1,
+    })
+    const base = createDefaultSheetData('daggerheart')
+    const sheet: SheetData = {
+      ...base,
+      name: '吟游诗人',
+      presence: { checked: false, value: '', ...base.presence, spellcasting: true },
+    }
+
+    render(<DholExportModal isOpen onClose={() => {}} sheetData={sheet} />)
+    expect(screen.queryByRole('group', { name: '本次投递的施法属性' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('房间码'), 'ABC123')
+    await user.click(screen.getByRole('button', { name: '发送' }))
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    expect(send.mock.calls[0][0].spellcastTrait).toBe('presence')
+  })
+
+  it('lets the player pick a spellcastTrait when multiple attributes are marked without mutating the sheet', async () => {
+    const user = userEvent.setup()
+    const send = vi.spyOn(dholClient, 'sendCharacterToDhol')
+      .mockRejectedValueOnce(new Error('暂时失败'))
+      .mockResolvedValueOnce({ ok: true, action: 'updated', name: '多星术士', generation: 2, seq: 2 })
+    const base = createDefaultSheetData('daggerheart')
+    const sheet: SheetData = {
+      ...base,
+      name: '多星术士',
+      instinct: { checked: false, value: '', ...base.instinct, spellcasting: true },
+      knowledge: { checked: false, value: '', ...base.knowledge, spellcasting: true },
+    }
+
+    render(<DholExportModal isOpen onClose={() => {}} sheetData={sheet} />)
+    expect(screen.getByRole('group', { name: '本次投递的施法属性' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '本能' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '知识' })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.type(screen.getByLabelText('房间码'), 'ABC123')
+    await user.click(screen.getByRole('button', { name: '发送' }))
+    expect(await screen.findByText('暂时失败')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '知识' }))
+    await user.click(screen.getByRole('button', { name: '发送' }))
+    expect(await screen.findByText('已覆盖：多星术士')).toBeInTheDocument()
+
+    expect(send.mock.calls[0][0].spellcastTrait).toBe('instinct')
+    expect(send.mock.calls[1][0].spellcastTrait).toBe('knowledge')
+    expect(send.mock.calls[1][0].idempotencyKey).not.toBe(send.mock.calls[0][0].idempotencyKey)
+    expect(sheet.instinct?.spellcasting).toBe(true)
+    expect(sheet.knowledge?.spellcasting).toBe(true)
+  })
 })
