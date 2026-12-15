@@ -1,3 +1,4 @@
+import { normalizeGrowth } from "./growth-data"
 import { portableSheet } from "@/character/storage/portable"
 import { normalizeProfessionStory } from "@/character/profession-setup/story"
 /**
@@ -196,8 +197,13 @@ export function cleanAndNormalizeData(data: any): SheetData {
 
     // 升级选项
     checkedUpgrades: data.checkedUpgrades || undefined,
+    growth: normalizeGrowth(data.growth),
+    inventoryWeapon1Selection: normalizeEquipmentSelection(data.inventoryWeapon1Selection),
+    inventoryWeapon2Selection: normalizeEquipmentSelection(data.inventoryWeapon2Selection),
 
     // 战斗相关
+    minorThresholdManualModifier: data.minorThresholdManualModifier != null ? String(data.minorThresholdManualModifier) : undefined,
+    majorThresholdManualModifier: data.majorThresholdManualModifier != null ? String(data.majorThresholdManualModifier) : undefined,
     minorThreshold: data.minorThreshold != null ? String(data.minorThreshold) : undefined,
     majorThreshold: data.majorThreshold != null ? String(data.majorThreshold) : undefined,
     armorValue: data.armorValue != null ? String(data.armorValue) : undefined,

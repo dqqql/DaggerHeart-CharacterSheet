@@ -1,3 +1,5 @@
+import { totalUpgrade } from "./growth-data"
+import { getBoneBonus } from "./bone-bonus"
 import { normalizeRuleSetId, type SheetData } from "@/lib/sheet-data"
 import { safeEvaluateExpression } from "@/lib/number-utils"
 import {
@@ -86,11 +88,11 @@ const BARE_BONES_THRESHOLDS: Record<number, { minor: number; major: number }> = 
 }
 
 const RULESET_STAT_FIELDS = [
-  "subclassRef", "branchUpgradeCount", "level", "selectedModule", "cards",
+  "subclassRef", "branchUpgradeCount", "level", "selectedModule", "cards", "growth", "domainCardAutomation",
 ] as const satisfies readonly (keyof SheetData)[]
 
 export const EQUIPMENT_STAT_FIELDS = [
-  "ruleSetId", "armorName", "armorBaseScore", "armorThreshold", "armorSelection",
+  "ruleSetId", "armorName", "armorBaseScore", "armorThreshold", "armorSelection", "armorFeature",
   "primaryWeaponName", "primaryWeaponTrait", "primaryWeaponDamage", "primaryWeaponFeature", "primaryWeaponSelection",
   "secondaryWeaponName", "secondaryWeaponTrait", "secondaryWeaponDamage", "secondaryWeaponFeature", "secondaryWeaponSelection",
 ] as const satisfies readonly (keyof SheetData)[]
@@ -98,7 +100,7 @@ export const EQUIPMENT_STAT_FIELDS = [
 export const COMBAT_STAT_FIELDS = [
   ...EQUIPMENT_STAT_FIELDS,
   ...RULESET_STAT_FIELDS,
-  "agility", "strength", "proficiency", "domainCardAutomation",
+  "agility", "strength", "proficiency",
   "evasionManualModifier", "armorValueManualModifier", "minorThresholdManualModifier", "majorThresholdManualModifier",
 ] as const satisfies readonly (keyof SheetData)[]
 
@@ -136,7 +138,10 @@ function createCombatContext(data: CombatContextInput) {
   return {
     equipment: aggregatePresetEquipmentEffects(data),
     ruleSources: getRuleSetDerivedStatSources(data),
-    wearingPresetArmor: inferArmorSelection(data).mode === "preset",
+    // A legacy unarmored sheet can retain thresholds without an equipped item.
+    wearingArmor: inferArmorSelection(data).mode === "preset"
+      || (data.ruleSetId !== "rhodes-island" && !!(data.armorName || data.armorBaseScore || data.armorFeature
+        || (data.armorSelection?.mode === "custom" && data.armorThreshold?.trim()))),
     cardIds,
     domainCardIds,
     domainCounts,
@@ -189,8 +194,11 @@ export function calculateEvasionBreakdown(data: EvasionInput, context = getComba
     }
   }
 
+  const upgrade = totalUpgrade(data.growth, "evasion")
+  if (upgrade) automatedSources.push({ label: "升级选项", value: upgrade })
+
   if (domainCardIds.has(DOMAIN_CARD_IDS.untouchable)) {
-    const agilityValue = getDisplayedAttributeValueNumber(data.agility, equipment.attributes.agility)
+    const agilityValue = getDisplayedAttributeValueNumber(data.agility, equipment.attributes.agility + getBoneBonus(data))
     const untouchableBonus = Math.ceil(agilityValue / 2)
     if (untouchableBonus !== 0) {
       automatedSources.push({ label: DOMAIN_CARD_LABELS.untouchable, value: untouchableBonus })
@@ -228,8 +236,8 @@ export function calculateEvasionBreakdown(data: EvasionInput, context = getComba
 }
 
 export function calculateArmorValueBreakdown(data: ArmorInput, context = getCombatContext(data)): DerivedStatBreakdown {
-  const { equipment, ruleSources, wearingPresetArmor, domainCardIds, domainCounts } = context
-  const bareBonesActive = domainCardIds.has(DOMAIN_CARD_IDS.bareBones) && !wearingPresetArmor
+  const { equipment, ruleSources, wearingArmor, domainCardIds, domainCounts } = context
+  const bareBonesActive = domainCardIds.has(DOMAIN_CARD_IDS.bareBones) && !wearingArmor
   const armorBase = bareBonesActive
     ? 3 + getDisplayedAttributeValueNumber(data.strength, equipment.attributes.strength)
     : hasNumericInput(data.armorBaseScore)
@@ -249,7 +257,7 @@ export function calculateArmorValueBreakdown(data: ArmorInput, context = getComb
     }
   }
 
-  if (wearingPresetArmor && domainCardIds.has(DOMAIN_CARD_IDS.armorer)) {
+  if (wearingArmor && domainCardIds.has(DOMAIN_CARD_IDS.armorer)) {
     automatedSources.push({ label: DOMAIN_CARD_LABELS.armorer, value: 1 })
   }
 
@@ -443,8 +451,8 @@ export function convertDisplayedDamageThresholdToManualModifier(
 }
 
 function getDamageThresholdContext(data: ThresholdInput, combat: ReturnType<typeof createCombatContext>) {
-  const { wearingPresetArmor, cardIds, domainCardIds, domainCounts, ruleSources } = combat
-  const bareBonesActive = domainCardIds.has(DOMAIN_CARD_IDS.bareBones) && !wearingPresetArmor
+  const { wearingArmor, cardIds, domainCardIds, domainCounts, ruleSources } = combat
+  const bareBonesActive = domainCardIds.has(DOMAIN_CARD_IDS.bareBones) && !wearingArmor
   const minorBaseSources: DerivedStatSourceLine[] = []
   const majorBaseSources: DerivedStatSourceLine[] = []
   const minorBonusSources: DerivedStatSourceLine[] = []
@@ -488,7 +496,7 @@ function getDamageThresholdContext(data: ThresholdInput, combat: ReturnType<type
     }
   }
 
-  if (wearingPresetArmor && domainCardIds.has(DOMAIN_CARD_IDS.fortifiedArmor)) {
+  if (wearingArmor && domainCardIds.has(DOMAIN_CARD_IDS.fortifiedArmor)) {
     minorBonusSources.push({ label: DOMAIN_CARD_LABELS.fortifiedArmor, value: 2 })
     majorBonusSources.push({ label: DOMAIN_CARD_LABELS.fortifiedArmor, value: 2 })
   }

@@ -51,7 +51,7 @@ export const HeaderSection = memo(function HeaderSection({
   const containerRef = useRef<HTMLDivElement>(null)
   const [editingField, setEditingField] = useState<string | null>(null)
   const [editingValue, setEditingValue] = useState("")
-  const [editingStartLevel, setEditingStartLevel] = useState<string | null>(null)
+  const [draftLevel, setDraftLevel] = useState<string | null>(null)
   const [secondaryDomainReplayKey, setSecondaryDomainReplayKey] = useState(0)
   const ruleSet = getRuleSetModule(formData.ruleSetId)
   const isTextMode = useTextModeStore((state) => state.isTextMode)
@@ -74,14 +74,10 @@ export const HeaderSection = memo(function HeaderSection({
 
   const nameInputId = useId()
   const nameInput = useComposedInput(formData.name ?? "", name => setSheetData({ name }))
-  const levelInput = useComposedInput(formData.level ?? "", level => {
-    if (level === "" || /^([1-9]|10)$/.test(level)) setSheetData({ level })
+  // A partial "1" while typing "10" must not apply a temporary demotion.
+  const levelInput = useComposedInput(draftLevel ?? formData.level ?? "", level => {
+    if (level === "" || /^([1-9]|10)$/.test(level)) setDraftLevel(level)
   })
-
-  const handleLevelFocus = () => {
-    // 记录编辑开始时的等级（空视为"1"）
-    setEditingStartLevel(formData.level || "1")
-  }
 
   const handleLevelKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
@@ -91,21 +87,8 @@ export const HeaderSection = memo(function HeaderSection({
   }
 
   const handleLevelBlur = () => {
-    // 编辑完成，获取起始和结束等级
-    const startLevel = editingStartLevel || "1"
-    const endLevel = useSheetStore.getState().sheetData.level  // 保留原始值（可能是空）
-
-    // 用于比较的数值（空视为1级）
-    const oldLevelNum = parseInt(startLevel)
-    const newLevelNum = parseInt(endLevel || "1")
-
-    // 如果等级真的发生了变化，触发完整的等级更新逻辑
-    if (oldLevelNum !== newLevelNum) {
-      updateLevel(endLevel, startLevel)
-    }
-
-    // 清除编辑状态
-    setEditingStartLevel(null)
+    if (draftLevel !== null) updateLevel(draftLevel)
+    setDraftLevel(null)
   }
 
   const openProfessionModal = () => {
@@ -526,7 +509,6 @@ export const HeaderSection = memo(function HeaderSection({
               name="level"
               {...levelInput}
               placeholder="1"
-              onFocus={handleLevelFocus}
               onBlur={handleLevelBlur}
               onKeyDown={handleLevelKeyDown}
               className="w-8 text-center border-b border-gray-400 focus:outline-none text-xl font-bold print-empty-hide"

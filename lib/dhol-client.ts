@@ -88,6 +88,9 @@ export async function sendCharacterToDhol({
 
   const endpoint = `${baseUrl.trim().replace(/\/+$/, '')}/api/v2/rooms/${normalizedCode}/characters`
   const resolvedSpellcastTrait = resolveDholSpellcastTrait(sheetData, spellcastTrait)
+  // Growth receipts and local instance keys only belong in editable backups.
+  const { growth, inventoryWeapon1Selection, inventoryWeapon2Selection, ...publicSheet } = sheetData
+  const withoutInstance = ({ instanceId, ...card }: SheetData["cards"][number]) => card
   let response: Response
   try {
     response = await fetch(endpoint, {
@@ -99,7 +102,9 @@ export async function sendCharacterToDhol({
       body: JSON.stringify({
         schemaVersion: 2,
         sheet: {
-          ...sheetData,
+          ...publicSheet,
+          cards: sheetData.cards.map(withoutInstance),
+          inventory_cards: sheetData.inventory_cards?.map(withoutInstance),
           spellcastTrait: resolvedSpellcastTrait,
           desktopView: buildDholDesktopView(sheetData),
         },

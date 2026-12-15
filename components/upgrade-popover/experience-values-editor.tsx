@@ -1,9 +1,10 @@
 "use client"
 
+import { applyUpgrade } from "@/lib/growth"
 import { useState } from "react"
 import { useSheetStore } from "@/lib/sheet-store"
 import { ChevronUp, ChevronDown, X, Check } from "lucide-react"
-import { isValidNumber, parseToNumber } from "@/lib/number-utils"
+import { isValidNumber, parseToNumber, safeEvaluateExpression } from "@/lib/number-utils"
 import { showFadeNotification } from "@/components/ui/fade-notification"
 
 interface ExperienceValuesEditorProps {
@@ -68,7 +69,9 @@ export function ExperienceValuesEditor({
       // 初始化编辑值为原始值
       setEditingValues(prev => ({
         ...prev,
-        [index]: experienceValues[index] || ""
+        [index]: sheetData.ruleSetId === "daggerheart"
+          ? String(safeEvaluateExpression(experienceValues[index] || "0") + 1)
+          : experienceValues[index] || ""
       }))
     }
 
@@ -98,6 +101,11 @@ export function ExperienceValuesEditor({
   }
 
   const handleConfirm = () => {
+    if (sheetData.ruleSetId === "daggerheart") {
+      useSheetStore.getState().setSheetData(data => applyUpgrade(data, checkKey, optionIndex, { type: "experience", targets: editingValues }))
+      onClose?.()
+      return
+    }
     // 找出所有被修改的经历索引和新值
     const modifiedIndices: number[] = []
     const afterValues: Record<number, string> = {}

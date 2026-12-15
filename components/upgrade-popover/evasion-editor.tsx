@@ -1,5 +1,6 @@
 "use client"
 
+import { applyUpgrade } from "@/lib/growth"
 import { useState } from "react"
 import { useSheetStore } from "@/lib/sheet-store"
 import { X, ChevronUp, ChevronDown, Check } from "lucide-react"
@@ -26,7 +27,7 @@ export function EvasionEditor({
   const currentEvasion = calculateEvasionBreakdown(sheetData).display || "0"
 
   // 使用本地状态管理编辑
-  const [localValue, setLocalValue] = useState(String(currentEvasion))
+  const [localValue, setLocalValue] = useState(sheetData.ruleSetId === "daggerheart" ? String(Number(currentEvasion) + 1) : String(currentEvasion))
 
   const handleLocalChange = (value: string) => {
     setLocalValue(value)
@@ -56,6 +57,11 @@ export function EvasionEditor({
       return
     }
 
+    if (sheetData.ruleSetId === "daggerheart") {
+      setSheetData(data => applyUpgrade(data, checkKey, optionIndex, { type: "evasion", target: trimmedValue }))
+      onClose?.()
+      return
+    }
     // 直接保存用户输入的字符串，不做计算
     const finalValue = trimmedValue
 

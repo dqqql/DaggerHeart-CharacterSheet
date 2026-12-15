@@ -36,6 +36,8 @@ export interface RhodesIslandCardState {
 }
 
 export interface StandardCard {
+  /** Stable within a sheet, unlike the catalogue ID or current slot. */
+  instanceId?: string
   standarized: boolean
   /** 内置卡所属规则；历史卡缺失时视为 daggerheart。 */
   ruleset?: "daggerheart" | "rhodes-island"

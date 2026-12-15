@@ -1,3 +1,4 @@
+import { normalizeGrowth } from "./growth-data"
 /**
  * SheetData 迁移模块
  * 
@@ -466,6 +467,8 @@ export function migrateSheetData(
     ...sourceData,
     ruleSetId,
   }
+
+  if (hasOwnField("growth")) migrated.growth = normalizeGrowth(sourceData.growth)
 
   // 规则集字段加入前的所有数据均属于原版匕首之心。
   migrated.ancestryExperience = Array.isArray(sourceData.ancestryExperience)

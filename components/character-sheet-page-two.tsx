@@ -3,7 +3,7 @@ import { sheetStyle } from "./layout/daggerheart-paper"
 import { DaggerheartStory } from "./character-sheet-page-two-sections/daggerheart-story"
 
 import type React from "react"
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import {
   rhodesIslandUpgradeOptionsData,
   upgradeOptionsData,
@@ -12,25 +12,20 @@ import {
 import { useSheetStore, useSafeSheetData } from "@/lib/sheet-store"
 import { createEmptyCard, isEmptyCard, type StandardCard } from "@/card/card-types"
 import { showFadeNotification } from "@/components/ui/fade-notification"
-import { safeEvaluateExpression } from "@/lib/number-utils"
+import { applyUpgrade, undoUpgrade } from "@/lib/growth"
+import type { CardChoice } from "./character-sheet-page-two-sections/upgrade-section"
+import { PermanentEffects } from "./domain-card-effects/permanent-effects"
 import {
-  DOMAIN_CARD_AUTOMATION_IDS,
   convertDisplayedHpMaxToStoredBase,
   convertDisplayedStressMaxToStoredBase,
   getDisplayedHpMax,
   getDisplayedStressMax,
 } from "@/lib/domain-card-derived-stats"
-import {
-  MasterOfTheCraftDialog,
-  VitalityChoiceDialog,
-} from "@/components/domain-card-effects/domain-card-automation-dialogs"
-
 import { CharacterDescriptionSection } from "@/components/character-sheet-page-two-sections/character-description-section"
 import { CardDeckSection } from "@/components/character-sheet-page-two-sections/card-deck-section"
 import { UpgradeSection } from "@/components/character-sheet-page-two-sections/upgrade-section"
 import { PageHeader } from "@/components/page-header"
 import { CardSelectionModal } from "@/components/modals/card-selection-modal"
-import type { AttributeValue, DomainCardAutomationState } from "@/lib/sheet-data"
 import { RhodesMulticlassModal } from "@/components/modals/rhodes-multiclass-modal"
 import { rhodesIslandCards } from "@/data/rhodes-island"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
@@ -42,39 +37,12 @@ function createEmptyInventoryCards() {
     .map(() => createEmptyCard())
 }
 
-function ensureAutomationState(state?: DomainCardAutomationState): DomainCardAutomationState {
-  return {
-    appliedPermanentCardIds: state?.appliedPermanentCardIds || [],
-    vitalityChoices: state?.vitalityChoices,
-    masterOfTheCraft: state?.masterOfTheCraft,
-  }
-}
-
-function hasAppliedPermanentEffect(state: DomainCardAutomationState | undefined, cardId: string): boolean {
-  return ensureAutomationState(state).appliedPermanentCardIds.includes(cardId)
-}
-
-function markPermanentEffectApplied(state: DomainCardAutomationState | undefined, cardId: string): DomainCardAutomationState {
-  const nextState = ensureAutomationState(state)
-  if (nextState.appliedPermanentCardIds.includes(cardId)) {
-    return nextState
-  }
-
-  return {
-    ...nextState,
-    appliedPermanentCardIds: [...nextState.appliedPermanentCardIds, cardId],
-  }
-}
-
-function findFocusedCardIndex(cards: StandardCard[] | undefined, cardId: string): number {
-  return (cards || []).findIndex((card) => card?.type === "domain" && card.id === cardId)
-}
-
-function findFirstEmptyInventorySlot(cards: StandardCard[] | undefined): number {
-  return (cards || []).findIndex((card) => isEmptyCard(card))
-}
-
 export default function CharacterSheetPageTwo() {
+  const generation = useSheetStore(state => state.sheetDataGeneration)
+  return <CharacterSheetBack key={generation} />
+}
+
+function CharacterSheetBack() {
   const setFormData = useSheetStore(state => state.setSheetData)
   const isPrintPreview = usePrintPreview()
   const [showUpgrades, setShowUpgrades] = useState(false)
@@ -82,7 +50,6 @@ export default function CharacterSheetPageTwo() {
   const safeFormData = useSafeSheetData()
   const updateHPMax = useSheetStore((state) => state.updateHPMax)
   const updateStressMax = useSheetStore((state) => state.updateStressMax)
-  const createExperienceValuesSnapshot = useSheetStore((state) => state.createExperienceValuesSnapshot)
   const displayedHpMax = getDisplayedHpMax(safeFormData)
   const displayedStressMax = getDisplayedStressMax(safeFormData)
   const minDisplayedHpMax = getDisplayedHpMax({ ...safeFormData, hpMax: 0 })
@@ -96,14 +63,11 @@ export default function CharacterSheetPageTwo() {
   const [upgradeSubclassModalOpen, setUpgradeSubclassModalOpen] = useState(false)
   const [upgradeSubclassCardIndex, setUpgradeSubclassCardIndex] = useState<number>(-1)
 
-  const [vitalityDialogOpen, setVitalityDialogOpen] = useState(false)
-  const [masterDialogOpen, setMasterDialogOpen] = useState(false)
-  const [pendingMasterCardIndex, setPendingMasterCardIndex] = useState<number>(-1)
+  const [pendingChoice, setPendingChoice] = useState<CardChoice>()
   const [multiclassWizardOpen, setMulticlassWizardOpen] = useState(false)
   const [pendingMulticlassCheck, setPendingMulticlassCheck] = useState<{ key: string; index: number } | null>(null)
 
   const isUpdatingRef = useRef(false)
-  const isResolvingAutomationRef = useRef(false)
 
   const handleCardChange = (index: number, card: StandardCard) => {
     if (isUpdatingRef.current) return
@@ -183,6 +147,22 @@ export default function CharacterSheetPageTwo() {
     const options = getUpgradeOptions(tierNum)
     const option = options.find((item, optionIndex) => (item.stateIndex ?? optionIndex) === index)
 
+    if (option && ruleSet.id === "daggerheart") {
+      if (currentlyChecked) {
+        const effect = safeFormData.growth?.choices?.[checkKeyOrTier]
+        const remove = effect?.type === "card" && window.confirm("同时移除这次升级获得的卡牌？取消则保留卡牌，只撤销升级。")
+        setFormData(prev => undoUpgrade(prev, checkKeyOrTier, index, remove))
+        if (!effect && !["domain-card", "subclass-upgrade", "multiclass"].includes(option.action)) {
+          showFadeNotification({ message: "旧记录没有可核实的加值，仅取消勾选，请手动核对数值。", type: "info" })
+        }
+      } else if (option.action === "hp" || option.action === "stress" || option.action === "proficiency") {
+        const type = option.action
+        setFormData(prev => applyUpgrade(prev, checkKeyOrTier, index, { type }))
+      } else {
+        toggleUpgradeCheckbox(checkKeyOrTier, index, true)
+      }
+      return
+    }
     if (option) {
       switch (option.action) {
       case "multiclass": {
@@ -420,175 +400,31 @@ export default function CharacterSheetPageTwo() {
     return [...processedBaseUpgrades, ...tierSpecificUpgrades]
   }
 
-  const handleOpenUpgradeDomainModal = (cardIndex: number, levels?: string[]) => {
+  const handleOpenUpgradeDomainModal = (cardIndex: number, levels?: string[], choice?: CardChoice) => {
+    setPendingChoice(choice)
     setUpgradeDomainCardIndex(cardIndex)
     setUpgradeDomainLevels(levels)
     setUpgradeDomainModalOpen(true)
   }
 
-  const handleOpenUpgradeSubclassModal = (cardIndex: number, _profession?: string) => {
+  const handleOpenUpgradeSubclassModal = (cardIndex: number, _profession?: string, choice?: CardChoice) => {
+    setPendingChoice(choice)
     setUpgradeSubclassCardIndex(cardIndex)
     setUpgradeSubclassModalOpen(true)
   }
 
-  const applyBoneTouchedEffect = () => {
-    setFormData((prev) => {
-      if (hasAppliedPermanentEffect(prev.domainCardAutomation, DOMAIN_CARD_AUTOMATION_IDS.boneTouched)) {
-        return prev
-      }
-
-      const currentAgility = prev.agility ?? ({ checked: false, value: "", spellcasting: false } as AttributeValue)
-      const nextAgilityValue = String(safeEvaluateExpression(currentAgility.value || "0") + 1)
-
-      return {
-        ...prev,
-        agility: {
-          ...currentAgility,
-          value: nextAgilityValue,
-        },
-        domainCardAutomation: markPermanentEffectApplied(prev.domainCardAutomation, DOMAIN_CARD_AUTOMATION_IDS.boneTouched),
-      }
-    })
-
-    showFadeNotification({
-      message: "【骸骨恩泽】已生效：敏捷永久 +1",
-      type: "success",
-      position: "middle",
-    })
-  }
-
-  const handleVitalityConfirm = (choices: Array<"hp" | "stress" | "threshold">) => {
-    setVitalityDialogOpen(false)
-
-    setFormData((prev) => {
-      if (hasAppliedPermanentEffect(prev.domainCardAutomation, DOMAIN_CARD_AUTOMATION_IDS.vitality)) {
-        return prev
-      }
-
-      const automationState = markPermanentEffectApplied(prev.domainCardAutomation, DOMAIN_CARD_AUTOMATION_IDS.vitality)
-      const nextDisplayedHpMax = choices.includes("hp") ? Math.min(getDisplayedHpMax(prev) + 1, 18) : getDisplayedHpMax(prev)
-      const nextDisplayedStressMax = choices.includes("stress")
-        ? Math.min(getDisplayedStressMax(prev) + 1, 18)
-        : getDisplayedStressMax(prev)
-
-      return {
-        ...prev,
-        hpMax: convertDisplayedHpMaxToStoredBase(prev, nextDisplayedHpMax),
-        stressMax: convertDisplayedStressMaxToStoredBase(prev, nextDisplayedStressMax),
-        domainCardAutomation: {
-          ...automationState,
-          vitalityChoices: choices,
-        },
-      }
-    })
-
-    const choiceLabels = choices.map((choice) => {
-      if (choice === "hp") return "生命槽 +1"
-      if (choice === "stress") return "压力槽 +1"
-      return "全部伤害阈值 +2"
-    })
-
-    showFadeNotification({
-      message: `【蓬勃生命】已生效：${choiceLabels.join("、")}`,
-      type: "success",
-      position: "middle",
-    })
-  }
-
-  const handleMasterConfirm = (payload: { mode: "two-plus-two" | "one-plus-three"; indices: number[] }) => {
-    const delta = payload.mode === "two-plus-two" ? 2 : 3
-    const currentValues = safeFormData.experienceValues || ["", "", "", "", ""]
-    const afterValues: Record<number, string> = {}
-
-    payload.indices.forEach((index) => {
-      afterValues[index] = String(safeEvaluateExpression(currentValues[index] || "0") + delta)
-    })
-
-    createExperienceValuesSnapshot(payload.indices, afterValues)
-
-    const inventoryIndex = findFirstEmptyInventorySlot(safeFormData.inventory_cards)
-    const canMoveToInventory = inventoryIndex !== -1 && pendingMasterCardIndex >= 0
-
-    setMasterDialogOpen(false)
-
-    setFormData((prev) => {
-      if (hasAppliedPermanentEffect(prev.domainCardAutomation, DOMAIN_CARD_AUTOMATION_IDS.masterOfTheCraft)) {
-        return prev
-      }
-
-      const newExperienceValues = [...(prev.experienceValues || ["", "", "", "", ""])]
-      payload.indices.forEach((index) => {
-        newExperienceValues[index] = String(safeEvaluateExpression(newExperienceValues[index] || "0") + delta)
-      })
-
-      const nextCards = [...(prev.cards || [])]
-      const nextInventoryCards = [...(prev.inventory_cards || createEmptyInventoryCards())]
-
-      if (canMoveToInventory) {
-        nextInventoryCards[inventoryIndex] = nextCards[pendingMasterCardIndex]
-        nextCards[pendingMasterCardIndex] = createEmptyCard()
-      }
-
-      const automationState = markPermanentEffectApplied(prev.domainCardAutomation, DOMAIN_CARD_AUTOMATION_IDS.masterOfTheCraft)
-
-      return {
-        ...prev,
-        cards: nextCards,
-        inventory_cards: nextInventoryCards,
-        experienceValues: newExperienceValues,
-        domainCardAutomation: {
-          ...automationState,
-          masterOfTheCraft: payload,
-        },
-      }
-    })
-
-    setPendingMasterCardIndex(-1)
-
-    showFadeNotification({
-      message: canMoveToInventory
-        ? "【技艺大师】已生效，经历加值已更新，并已自动移入宝库"
-        : "【技艺大师】已生效，但宝库已满，卡牌仍保留在当前配置中",
-      type: canMoveToInventory ? "success" : "error",
-      position: "middle",
-    })
-  }
-
-  useEffect(() => {
-    if (isResolvingAutomationRef.current || vitalityDialogOpen || masterDialogOpen) {
+  const acceptUpgradeCard = (slot: number, card: StandardCard) => {
+    if (!pendingChoice) {
+      handleCardChange(slot, card)
       return
     }
-
-    const automationState = ensureAutomationState(safeFormData.domainCardAutomation)
-
-    if (!automationState.appliedPermanentCardIds.includes(DOMAIN_CARD_AUTOMATION_IDS.boneTouched)) {
-      const boneTouchedIndex = findFocusedCardIndex(safeFormData.cards, DOMAIN_CARD_AUTOMATION_IDS.boneTouched)
-      if (boneTouchedIndex !== -1) {
-        isResolvingAutomationRef.current = true
-        applyBoneTouchedEffect()
-        queueMicrotask(() => {
-          isResolvingAutomationRef.current = false
-        })
-        return
-      }
-    }
-
-    if (!automationState.appliedPermanentCardIds.includes(DOMAIN_CARD_AUTOMATION_IDS.vitality)) {
-      const vitalityIndex = findFocusedCardIndex(safeFormData.cards, DOMAIN_CARD_AUTOMATION_IDS.vitality)
-      if (vitalityIndex !== -1) {
-        setVitalityDialogOpen(true)
-        return
-      }
-    }
-
-    if (!automationState.appliedPermanentCardIds.includes(DOMAIN_CARD_AUTOMATION_IDS.masterOfTheCraft)) {
-      const masterIndex = findFocusedCardIndex(safeFormData.cards, DOMAIN_CARD_AUTOMATION_IDS.masterOfTheCraft)
-      if (masterIndex !== -1) {
-        setPendingMasterCardIndex(masterIndex)
-        setMasterDialogOpen(true)
-      }
-    }
-  }, [safeFormData, vitalityDialogOpen, masterDialogOpen])
+    const { key, index } = pendingChoice
+    const data = useSheetStore.getState().sheetData
+    const patch = applyUpgrade(data, key, index, { type: "card", slot, card })
+    if (patch.cards) setFormData(patch)
+    else showFadeNotification({ message: "卡位已变动或升级已勾选，未添加卡牌。", type: "error" })
+    setPendingChoice(undefined)
+  }
 
   return (
     <>
@@ -611,6 +447,7 @@ export default function CharacterSheetPageTwo() {
             onInventoryCardChange={handleInventoryCardChange}
           />
 
+          {ruleSet.id === "daggerheart" && !isPrintPreview && <PermanentEffects data={safeFormData} />}
           {ruleSet.id === "daggerheart" && !isPrintPreview && (
             <button type="button" className="dh-upgrades print:hidden" aria-expanded={showUpgrades}
               onClick={() => setShowUpgrades(!showUpgrades)}>
@@ -672,7 +509,7 @@ export default function CharacterSheetPageTwo() {
         isOpen={upgradeDomainModalOpen}
         onClose={() => setUpgradeDomainModalOpen(false)}
         onSelect={(card) => {
-          handleCardChange(upgradeDomainCardIndex, card)
+          acceptUpgradeCard(upgradeDomainCardIndex, card)
           setUpgradeDomainModalOpen(false)
         }}
         selectedCardIndex={upgradeDomainCardIndex}
@@ -686,25 +523,13 @@ export default function CharacterSheetPageTwo() {
           setUpgradeSubclassModalOpen(false)
         }}
         onSelect={(card) => {
-          handleCardChange(upgradeSubclassCardIndex, card)
+          acceptUpgradeCard(upgradeSubclassCardIndex, card)
           setUpgradeSubclassModalOpen(false)
         }}
         selectedCardIndex={upgradeSubclassCardIndex}
         initialTab="subclass"
       />
 
-      <VitalityChoiceDialog
-        open={vitalityDialogOpen}
-        onOpenChange={setVitalityDialogOpen}
-        onConfirm={handleVitalityConfirm}
-      />
-
-      <MasterOfTheCraftDialog
-        open={masterDialogOpen}
-        onOpenChange={setMasterDialogOpen}
-        formData={safeFormData}
-        onConfirm={handleMasterConfirm}
-      />
       <RhodesMulticlassModal
         open={multiclassWizardOpen}
         mainProfessionId={safeFormData.professionRef?.id}

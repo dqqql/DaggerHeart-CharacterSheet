@@ -86,7 +86,7 @@ describe("sheet store derived stat syncing", () => {
     expect(derivedSources).toHaveBeenCalledOnce()
   })
 
-  it("preserves armor marks for unchanged armor and resets them on armor changes or a manual clear", () => {
+  it("retains spent armor boxes within capacity and truncates them only on a manual clear", () => {
     const store = useSheetStore.getState()
     const sheet = () => useSheetStore.getState().sheetData
     const cards = [...sheet().cards]
@@ -104,12 +104,12 @@ describe("sheet store derived stat syncing", () => {
 
     store.setSheetData({ secondaryWeaponName: "塔盾", secondaryWeaponSelection: { mode: "preset", id: "塔盾" } })
     expect(sheet()).toMatchObject({ evasion: "8", armorValue: "5", armorMax: 5 })
-    expect(sheet().armorBoxes).toEqual(Array(12).fill(false))
+    expect(sheet().armorBoxes).toBe(markedBoxes)
 
     store.updateArmorBox(0)
     store.selectArmor("全板甲")
     expect(sheet()).toMatchObject({ evasion: "6", armorValue: "6", minorThreshold: "11", majorThreshold: "20" })
-    expect(sheet().armorBoxes).toEqual(Array(12).fill(false))
+    expect(sheet().armorBoxes?.filter(Boolean)).toHaveLength(1)
 
     store.updateArmorBox(0)
     const armoredBoxes = sheet().armorBoxes

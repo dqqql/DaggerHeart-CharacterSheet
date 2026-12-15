@@ -4,12 +4,13 @@ import { CircleHelp } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 interface StatSourcePopoverProps {
+  onReset?: () => void
   title: string
   value: string
   sources: Array<{ label: string; value: number }>
 }
 
-export function StatSourcePopover({ title, value, sources }: StatSourcePopoverProps) {
+export function StatSourcePopover({ title, value, sources, onReset }: StatSourcePopoverProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -56,6 +57,7 @@ export function StatSourcePopover({ title, value, sources }: StatSourcePopoverPr
           ) : (
             <div className="text-xs text-popover-foreground/70">当前没有可展示的计算来源。</div>
           )}
+          {onReset && <button type="button" className="text-xs underline" onClick={onReset}>清除手动修正</button>}
         </div>
       </PopoverContent>
     </Popover>

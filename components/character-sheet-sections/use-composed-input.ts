@@ -27,3 +27,22 @@ export function useComposedInput(value: string, onValueChange: (value: string) =
     },
   }
 }
+
+/** Defer parsing expressions (and any resulting resource truncation) until
+ * the complete value is committed, rather than interpreting "1" in "12". */
+export function useExpressionInput(value: string, commit: (value: string) => void) {
+  const [pending, setPending] = useState<string>()
+  const input = useComposedInput(pending ?? value, setPending)
+  return {
+    ...input,
+    onBlur() {
+      if (pending !== undefined && pending !== value) commit(pending)
+      setPending(undefined)
+    },
+    onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      if (e.key === "Enter") e.currentTarget.blur()
+      if (e.key === "Escape") setPending(undefined)
+    },
+  }
+}

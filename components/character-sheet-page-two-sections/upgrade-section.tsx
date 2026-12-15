@@ -19,6 +19,8 @@ import type { UpgradeOption } from "@/data/list/upgrade"
 import { RhodesIslandModuleUpgrade } from "@/components/rulesets/rhodes-island-module-upgrade"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 
+export type CardChoice = { key: string; index: number }
+
 interface UpgradeSectionProps {
   tier: number
   title: string
@@ -29,8 +31,8 @@ interface UpgradeSectionProps {
   toggleUpgradeCheckbox: (checkKey: string, index: number, checked: boolean) => void  // 新增：纯粹的状态切换函数
   getUpgradeOptions: (tier: number) => UpgradeOption[]
   onCardChange?: (index: number, card: StandardCard) => void
-  onOpenCardModal?: (index: number, levels?: string[]) => void
-  onOpenSubclassModal?: (index: number, profession?: string) => void
+  onOpenCardModal?: (index: number, levels?: string[], choice?: CardChoice) => void
+  onOpenSubclassModal?: (index: number, profession?: string, choice?: CardChoice) => void
 }
 
 export function UpgradeSection({
@@ -61,7 +63,11 @@ export function UpgradeSection({
     option.action === "domain-card" || option.action === "subclass-upgrade"
 
   // Handle direct modal opening for domain/subclass cards
-  const handleDirectModalOpen = (option: UpgradeOption) => {
+  const handleDirectModalOpen = (option: UpgradeOption, choice?: CardChoice) => {
+    if (choice && isUpgradeChecked(choice.key, choice.index) && formData.growth?.choices?.[choice.key]) {
+      showFadeNotification({ message: "此升级已选卡，请先撤销该格。", type: "info" })
+      return
+    }
     if (option.action === "domain-card") {
       // Domain card logic - same as in DomainCardSelector
       const cards = formData.cards || []
@@ -85,7 +91,7 @@ export function UpgradeSection({
       const targetLevel = currentLevel > 0 ? Math.min(currentLevel, levelCap) : levelCap
       const levelFilter = Array.from({ length: targetLevel }, (_, i) => String(i + 1))
 
-      onOpenCardModal?.(emptySlotIndex, levelFilter)
+      onOpenCardModal?.(emptySlotIndex, levelFilter, choice)
     }
 
     if (option.action === "subclass-upgrade") {
@@ -115,7 +121,7 @@ export function UpgradeSection({
         currentProfession = professionCard.class
       }
 
-      onOpenSubclassModal?.(emptySlotIndex, currentProfession)
+      onOpenSubclassModal?.(emptySlotIndex, currentProfession, choice)
     }
   }
 
@@ -211,8 +217,7 @@ export function UpgradeSection({
     return null
   }
 
-  // 检测 description 是否包含"获得一项额外+2经历"
-  const hasNewExperienceText = description.includes("获得一项额外+2经历")
+  const hasNewExperienceText = [1, 2, 3].includes(tier)
   const upgradeOptions = getUpgradeOptions(tier)
   const moduleOptionIndex = upgradeOptions.findIndex((option) => option.action === "select-module")
   const moduleOption = moduleOptionIndex >= 0 ? upgradeOptions[moduleOptionIndex] : undefined
@@ -388,7 +393,9 @@ export function UpgradeSection({
                   shouldDirectlyOpenModal(option) ? (
                     // Direct modal open button (no popover)
                     <button
-                      onClick={() => handleDirectModalOpen(option)}
+                      onClick={() => handleDirectModalOpen(option, ruleSet.id === "daggerheart"
+                        ? { key: `${tierKey}-${optionStateIndex}-0`, index: optionStateIndex }
+                        : undefined)}
                       className="inline-flex items-center justify-center p-0.5 hover:bg-gray-100 rounded transition-colors print:hidden"
                       title="选择卡牌"
                     >

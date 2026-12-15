@@ -345,6 +345,9 @@ export interface SheetData {
   cards: StandardCard[]
   inventory_cards?: StandardCard[] // 新增：库存卡组
   checkedUpgrades?: CheckedUpgrades
+  growth?: import("./growth-data").Growth
+  inventoryWeapon1Selection?: SheetData["primaryWeaponSelection"]
+  inventoryWeapon2Selection?: SheetData["primaryWeaponSelection"]
   minorThreshold?: string
   majorThreshold?: string
   minorThresholdManualModifier?: string
