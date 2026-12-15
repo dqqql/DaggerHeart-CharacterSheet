@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup, Tag
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(r"D:\Dql\Desktop")
 OLD = ROOT / "data/cards/builtin-base.json"
-PACK = ROOT / "public/card-packs/希望与恐惧SRD车卡器卡包v1.0.json"
+PACK = ROOT / "public/card-packs/希望与恐惧dhsheet卡包v1.0.json"
 
 
 def page(name):
@@ -150,6 +150,7 @@ for type_name, heading_tag, feature_label in (("ancestry", "h3", "种族特性")
                 delta["community"].append(current)
 
 existing_domain = {x["id"]: x for x in pack["domain"]}
+existing_domain_by_name = {(x["领域"], x["名称"]): x for x in pack["domain"]}
 for entry in page("领域卡").select("article.domain-entry"):
     zh = entry.select_one(":scope > .lang-zh")
     if not zh:
@@ -157,18 +158,22 @@ for entry in page("领域卡").select("article.domain-entry"):
     card_id = entry["id"].removeprefix("domain-")
     name = chinese_title(zh.select_one(".adversary-title"))
     stats = [plain(x.select_one("b")) for x in zh.select(".domain-stats > div")]
-    current = existing_domain.get(card_id, {"id": card_id})
+    # SRD slugs can change when English possessives or transliteration change.
+    # Match the card's domain and Chinese name to retain its existing ID.
+    current = existing_domain.get(card_id) or existing_domain_by_name.get((stats[0], name)) or {"id": card_id}
     current.update({"名称": name, "领域": stats[0], "等级": int(stats[1]), "属性": stats[2], "回想": int(stats[3]), "描述": blocks(zh.select_one(".stat-content").children)})
-    if card_id not in existing_domain:
+    if card_id not in existing_domain and (stats[0], name) not in existing_domain_by_name:
         delta["domain"].append(current)
 
 # New character options live in a separate importable pack. Existing options are updated in-place.
 pack["version"] = "V20261026"
 pack["description"] = "系统内置核心卡牌，按希望与恐惧新版 SRD 修订已有条目。"
 OLD.write_bytes((json.dumps(pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-definitions = {key: deepcopy(original["customFieldDefinitions"][key]) for key in ("professions", "ancestries", "communities", "domains")}
+definitions = {}
 for key, category, field in (("professions", "profession", "名称"), ("ancestries", "ancestry", "种族"), ("communities", "community", "名称"), ("domains", "domain", "领域")):
-    definitions[key] = sorted(set(definitions[key]) | {card[field] for card in delta[category]})
+    # The extension declares only fields absent from the core package. Existing
+    # domains used by new cards are supplied by the built-in definition list.
+    definitions[key] = sorted({card[field] for card in delta[category]} - set(original["customFieldDefinitions"][key]))
 delta_pack = {"name": "希望与恐惧", "version": "V20261026", "description": "希望与恐惧新增职业、种族、社群、子职业和领域卡；导入后解锁对应新装备。", "author": "匕首之心 HTML SRD", "customFieldDefinitions": definitions, **delta}
 PACK.parent.mkdir(parents=True, exist_ok=True)
 PACK.write_bytes((json.dumps(delta_pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
