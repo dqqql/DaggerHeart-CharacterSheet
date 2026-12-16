@@ -32,11 +32,28 @@ async function mapCards(data: SheetData, mapper: (card: StandardCard) => Promise
 // Attach local card images once per resource, not once per held instance.
 // The archive importer moves the attachment out of localStorage before saving.
 export async function exportCardImageAttachments(data: SheetData): Promise<SheetData> {
-  if (data.ruleSetId !== "daggerheart" || !isIndexedDBAvailable()) return data
+  if (data.ruleSetId !== "daggerheart") return data
+  // A live object URL cannot be reopened in a new session. Never fetch arbitrary
+  // remote addresses from an imported archive while preparing a recovery file.
+  async function portableImage(url?: string) {
+    if (!url?.startsWith("blob:")) return url
+    try {
+      const image = await (await fetch(url)).blob()
+      if (raster.test(image.type) && image.size <= MAX_IMAGE_BYTES) return await blobToDataUrl(image)
+    } catch { /* Expired URL. Keep the character and its text. */ }
+    return ""
+  }
+  data = { ...data }
+  for (const key of ["characterImage", "companionImage"] as const) {
+    if (data[key]) data[key] = await portableImage(data[key])
+  }
+  const indexed = isIndexedDBAvailable()
   const assets: Record<string, string> = {}
   const ids = new Map<string, string>()
   let total = 0
   const cards = await mapCards(data, async card => {
+    if (card.imageUrl?.startsWith("blob:")) card = { ...card, imageUrl: await portableImage(card.imageUrl) }
+    if (!indexed) return card
     const ext = card as StandardCard & { batchId?: string; source?: CardSource }
     const table = ext.source === CardSource.BUILTIN && !card.editedInSheet && !card.packageImageKey
       ? db.officialImages : card.hasLocalImage && !card.packageImageKey && !ext.batchId
@@ -60,7 +77,7 @@ export async function exportCardImageAttachments(data: SheetData): Promise<Sheet
     }
     return { ...card, officialImageKey: undefined, packageImageKey: key, hasLocalImage: true }
   })
-  return Object.keys(assets).length ? { ...data, ...cards, cardImages: assets } : data
+  return { ...data, ...cards, ...(Object.keys(assets).length ? { cardImages: assets } : {}) }
 }
 
 export async function importCardImageAttachments<T>(data: SheetData, commit: (data: SheetData) => Promise<T>): Promise<T> {

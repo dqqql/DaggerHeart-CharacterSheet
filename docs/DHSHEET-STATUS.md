@@ -90,3 +90,12 @@ P5 与 P6 按用户再次确认的原规格执行。视觉、职业主题、打�
 - 1023px 及以下使用单页，属性每行三个。调整长文本、卡组操作、升级按钮和五个附页的窄屏布局。编辑器样式限定在屏幕阅读区，打印模板留给 P6。
 - 样式和配色依据 [AlchemiZhou/dhsheet 固定版本](https://github.com/AlchemiZhou/dhsheet/tree/967ffff613335f435fc4980eba05ef8f223ece6d) 的 `components/layout/native-editor.css`、`mobile-sheet.css` 和 `character/appearance/theme.ts` 改编（GPL-3.0）。沿用项目已有的职业横幅及 `form-ink.woff2`，文件内容与参考版本一致。字体许可见 [SIL OFL 1.1](../public/print-templates/FONT-LICENSE.txt)。
 - 定向核验通过类型检查和 13 项布局、导航、中文输入相关测试。Chrome 模拟视口使用合成角色，检查桌面单双页和翻页、主题切换、长文本、360px 下七页宽度、320px 下的升级区。隐藏再开启游侠伙伴后保留伙伴名。未做截图、真机或全量构建。D02 跨角色切换后逐页打印留待 P6 联验。
+
+## P6 打印与导出（基于 P5 的 17d4f95）
+
+- SRD 的快捷导出和预览都从同一角色快照排版。独立 A4 文档只生成选中的页面，等待字体、图片和布局完成。默认按角色开关和非空卡组选择，单次选页不改存档。罗德岛保留原有打印流程。
+- 移植 [AlchemiZhou/dhsheet 固定版本](https://github.com/AlchemiZhou/dhsheet/tree/967ffff613335f435fc4980eba05ef8f223ece6d) 的 13 套正反模板、伙伴底图、职业坐标、字段和排版逻辑。上游代码许可为 GPL-3.0，详见 [上游许可](https://github.com/AlchemiZhou/dhsheet/blob/967ffff613335f435fc4980eba05ef8f223ece6d/LICENSE)。沿用 P5 的霞鹜文楷及 [OFL 许可](../public/print-templates/FONT-LICENSE.txt)。原始素材与规则署名沿用上游及项目说明。
+- 模板背面的位阶 2、3、4 对应存档 tier1、tier2、tier3。按选项行号读取 checkedUpgrades，重复格逐个取值，熟练与兼职两格共用一个标记。旧行级记录只勾第一个重复格。修改后的特性遮盖底图原文，自制职业使用通用页。超长字段及卡牌全文在带来源标题的补充页显示。
+- 桌面彩色和黑白 PDF 走系统打印，触控手机逐页生成 PDF，失败可回退打印。JPG 只编码页面像素，浏览器拦截连续下载时可以逐页保存。HTML 内联字体、图片和样式，使用非执行数据块保留旧导入标记，分享前提醒包含未选页。JSON 直接输出完整单角色。离线时无法读取的图片可能只保留文字。
+- Chrome 合成角色复核 #4，先快捷输出 HTML，再展开第二页核对，四个勾的坐标一致。断网打开 HTML 可读到长文末尾，隐藏笔记不显示。桌面打印生成 5 页 A4，触控模拟下仅背面和补页生成 2 页 PDF，单独库存输出 1 页 JPG。切档前后页数为 5、2、5，伙伴和升级记录保留。野兽四位阶和静态架势可完整排版。关闭预览后焦点回到导出按钮。
+- 定向测试覆盖新旧 JSON 与 HTML 回导、卡图附件、升级映射、布局和罗德岛菜单，共 29 项通过。未做截图、真机、物理打印或全量构建。

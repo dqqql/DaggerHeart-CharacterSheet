@@ -143,6 +143,7 @@ import { useSheetAutoSave } from "@/hooks/use-sheet-auto-save"
 const loadPrintHelper = () => import("./print-helper")
 const loadPrintPageRenderer = () => import("@/components/print/print-page-renderer")
   .then(mod => ({ default: mod.PrintPageRenderer }))
+const OutputDialog = dynamic(() => import("@/components/print/output-dialog"), { ssr: false })
 const PrintHelper = lazy(loadPrintHelper)
 const PrintPageRenderer = lazy(loadPrintPageRenderer)
 
@@ -340,6 +341,10 @@ export default function Home() {
   }, [])
   
   // UI状态
+  const [output, setOutput] = useState<import("@/components/print/output-dialog").OutputRequest | null>(null)
+  const openOutput = (format: import("@/character/print-reference/pages").Format) => {
+    setOutput({ sheet: structuredClone(useSheetStore.getState().sheetData), format, text: isTextMode })
+  }
   const [isPrintingAll, setIsPrintingAll] = useState(false)
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [characterManagementModalOpen, setCharacterManagementModalOpen] = useState(false)
@@ -689,6 +694,7 @@ export default function Home() {
   // 键盘快捷键 - 页面切换 + 存档切换 + ESC退出预览
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog.dh-output[open]")) return
       // ESC键退出导出预览
       if (event.key === 'Escape' && isPrintingAll) {
         event.preventDefault()
@@ -1113,20 +1119,23 @@ export default function Home() {
       </div>
 
       {/* 底部功能按钮区域 */}
+      {output && <OutputDialog request={output} close={() => setOutput(null)} />}
       <BottomDock
         mode="main"
+        onQuickExportMono={() => openOutput("mono")}
+        onQuickExportJPG={() => openOutput("jpg")}
         ruleSetId={activeRuleSetId}
         isMobile={isMobile}
         isCardDrawerOpen={isCardDrawerOpen}
         characterCount={characterList.length}
         onToggleCardDrawer={() => setIsCardDrawerOpen(!isCardDrawerOpen)}
         onToggleGuide={toggleGuide}
-        onPrintAll={() => withPrintPages(handlePrintAll)}
+        onPrintAll={() => activeRuleSetId === "daggerheart" ? openOutput("preview") : withPrintPages(handlePrintAll)}
         onOpenZootExport={() => setZootExportModalOpen(true)}
         onOpenDholExport={() => setDholExportModalOpen(true)}
         onQuickExportJSON={handleQuickExportJSON}
-        onQuickExportPDF={() => withPrintPages(handleQuickExportPDF)}
-        onQuickExportHTML={() => withPrintPages(handleQuickExportHTML)}
+        onQuickExportPDF={() => activeRuleSetId === "daggerheart" ? openOutput("pdf") : withPrintPages(handleQuickExportPDF)}
+        onQuickExportHTML={() => activeRuleSetId === "daggerheart" ? openOutput("html") : withPrintPages(handleQuickExportHTML)}
         onOpenCharacterManagement={() => { refreshManagement(); setCharacterManagementModalOpen(true) }}
         onQuickCreateArchive={handleQuickCreateArchive}
         onQuickImportFromJSON={() => chooseImport("JSON")}

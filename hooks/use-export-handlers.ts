@@ -97,12 +97,12 @@ export function useExportHandlers({
 
   const handleExportHTML = useCallback(() => exportHTMLSnapshot(useSheetStore.getState().sheetData), [exportHTMLSnapshot])
 
-  const handleExportJSON = useCallback(() => {
+  const handleExportJSON = useCallback(async () => {
     try {
       const formData = useSheetStore.getState().sheetData
       const module = getRuleSetModule(formData.ruleSetId)
       const exportData = module.prepareForExport(formData)
-      exportCharacterData(exportData)
+      await exportCharacterData(exportData)
       console.log("[ExportHandlers] JSON export completed")
     } catch (error) {
       console.error("[ExportHandlers] JSON export failed:", error)

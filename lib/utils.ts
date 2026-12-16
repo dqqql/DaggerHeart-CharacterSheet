@@ -85,7 +85,8 @@ export function getStaticCardImageUrl(card: StandardCard | undefined): string | 
  */
 export async function getCardImageUrlAsync(
   card: StandardCard | undefined,
-  isError: boolean = false
+  isError: boolean = false,
+  onTemporaryUrl?: (url: string) => void
 ): Promise<string> {
   const basePath = getBasePath();
   const emptyCardUrl = `${basePath}/image/empty-card.webp`;
@@ -135,7 +136,11 @@ export async function getCardImageUrlAsync(
       try {
         const { getImageUrlFromDB } = await import('@/card/package-import/image-db-helpers');
         const blobUrl = await getImageUrlFromDB(card.id);
-        if (blobUrl) return blobUrl;
+        if (blobUrl) {
+          // Editor allocations are caller-owned. Package and official URLs are cached.
+          onTemporaryUrl?.(blobUrl)
+          return blobUrl
+        }
       } catch (error) {
         console.error(`[getCardImageUrlAsync] Failed to load editor image:`, error);
       }
