@@ -1,3 +1,5 @@
+import { replaceOfficialImages } from "@/lib/official-image-pack"
+import { createArchive, deleteCharacterById, saveEditedCharacterById, trashCharacter } from "@/lib/multi-character-storage"
 import { exportCardImageAttachments, importCardImageAttachments } from "@/character/storage/card-image-backup"
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -37,6 +39,7 @@ beforeEach(async () => {
   vi.unstubAllGlobals()
   localStorage.clear()
   await db.images.clear()
+  await db.officialImages.clear()
   useUnifiedCardStore.setState({
     initialized: true, batches: new Map(), cards: new Map(), index: { batches: {}, totalCards: 0, totalBatches: 0, lastUpdate: "" },
     cacheValid: false,
@@ -76,7 +79,11 @@ describe("P4 held cards and atomic package changes", () => {
     const newestKey = catalog().packageImageKey!
     expect(beforeKey).not.toBe(newestKey)
     expect((await db.images.get(beforeKey))?.size).toBe(1)
-    expect(updateHeldCard(held, catalog())).toMatchObject({ description: "2", instanceId: held.instanceId })
+    const updated = updateHeldCard(held, catalog())
+    expect(updated).toMatchObject({ description: "2", instanceId: held.instanceId, updatedFromLibrary: true })
+    expect(restoreHeldCard(updated)).toMatchObject({ description: "1", packageImageKey: beforeKey })
+    const edited = reviseHeldCard(updated, { name: "修改", description: "说明" })
+    expect(restoreHeldCard(edited).description).toBe("1")
     expect(s().removeBatch(second.batchId)).toBe(true)
     await cleanupPackageImages([beforeKey, newestKey])
     expect(await db.images.get(newestKey)).toBeUndefined()
@@ -99,11 +106,70 @@ describe("P4 held cards and atomic package changes", () => {
         return typeof value === "function" ? value.bind(target) : value
       },
     }))
+    expect(await s().setBatchDisabled(first.batchId, true)).toBe(false)
+    expect(s().batches.get(first.batchId)?.disabled).toBe(false)
+    expect(s().index.batches[first.batchId].disabled).toBe(false)
     await expect(install("replacement", first.batchId)).rejects.toMatchObject({ validationErrors: ["no space"] })
     expect(catalog()).toBe(original)
     expect(localStorage.getItem(STORAGE_KEYS.INDEX)).toBe(before)
     expect(await db.images.count()).toBe(1)
     expect(s().batches.size).toBe(1)
+  })
+
+  it("clears the recall cost on private cards without changing a non-cost label", () => {
+    const card = { ...createEmptyCard(), type: "variant", cardSelectDisplay: { item4: "RC.3" } }
+    const changes = { name: "新名称", description: "", recall: undefined }
+    expect(reviseHeldCard(card, changes).cardSelectDisplay?.item4).toBe("")
+    card.cardSelectDisplay.item4 = "标签"
+    expect(reviseHeldCard(card, changes).cardSelectDisplay?.item4).toBe("标签")
+  })
+
+  it("rejects stale imports, toggles and deletion when another page already changed the index", async () => {
+    const first = await install("1")
+    const other = JSON.stringify({ ...s().index, lastUpdate: "another page" })
+    localStorage.setItem(STORAGE_KEYS.INDEX, other)
+    await expect(install("2", first.batchId)).rejects.toMatchObject({
+      validationErrors: [expect.stringContaining("其他标签页")],
+    })
+    expect(await s().setBatchDisabled(first.batchId, true)).toBe(false)
+    expect(s().removeBatch(first.batchId)).toBe(false)
+    expect(localStorage.getItem(STORAGE_KEYS.INDEX)).toBe(other)
+    expect(catalog().description).toBe("1")
+  })
+
+  it("retains selected official images in trash and after updating a copy, including missing replacements", async () => {
+    const source = { ...createEmptyCard(), name: "原版", id: "demo-card", source: "builtin" }
+    const held = holdCard(source)
+    const sheet = createDefaultSheetData()
+    sheet.cards[5] = held
+    localStorage.setItem("dh_character_trash_demo", JSON.stringify(sheet))
+    await replaceOfficialImages(pictures("a"))
+    await replaceOfficialImages(pictures("bb"))
+    const updated = updateHeldCard(held, source)
+    sheet.cards[5] = updated
+    localStorage.setItem("dh_character_trash_demo", JSON.stringify(sheet))
+    await replaceOfficialImages(new Map())
+    expect(await db.officialImages.get(source.id)).toBeUndefined()
+    expect((await db.officialImages.get(updated.officialImageKey!))?.size).toBe(2)
+    expect((await db.officialImages.get(restoreHeldCard(updated).officialImageKey!))?.size).toBe(1)
+  })
+
+  it("reclaims detached imports only after the last copy leaves trash", async () => {
+    const key = "held:test"
+    const blob = new Blob(["picture"])
+    await db.images.add({ key, blob, createdAt: 1, mimeType: "image/png", size: blob.size })
+    const a = createArchive("a", "daggerheart")
+    const b = createArchive("b", "daggerheart")
+    const data = createDefaultSheetData()
+    data.cards[5] = { ...createEmptyCard(), name: "图片", id: "picture", packageImageKey: key }
+    saveEditedCharacterById(a.characterId, data)
+    saveEditedCharacterById(b.characterId, data)
+    trashCharacter(b.characterId)
+    saveEditedCharacterById(a.characterId, createDefaultSheetData())
+    await cleanupPackageImages([key])
+    expect(await db.images.get(key)).toBeDefined()
+    deleteCharacterById(b.characterId)
+    await vi.waitFor(async () => expect(await db.images.get(key)).toBeUndefined())
   })
 
   it("B03 detects package duplicates and foreign IDs even while disabled", async () => {

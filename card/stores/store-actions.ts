@@ -253,6 +253,30 @@ export const createStoreActions = (
   const readyRuleSets = new Set<RuleSetId>();
   const builtinPayloads = new Map<RuleSetId, BuiltinPayload>();
   let customCardsLoaded = false;
+  // The baseline belongs to the loaded store, not the start of the latest import.
+  let loadedIndex: string | null | undefined;
+  function assertCurrentIndex() {
+    if (isServer) return null;
+    const actual = localStorage.getItem(STORAGE_KEYS.INDEX);
+    if (loadedIndex !== undefined && actual !== loadedIndex) {
+      if (!customCardsLoaded && !get().batches.size && actual === null) loadedIndex = null;
+      else throw new Error("卡库已在其他标签页变更，请刷新后重试。");
+    }
+    return actual;
+  }
+
+  function commitIndex(index: CustomCardIndex, batch?: BatchData, retiredId?: string) {
+    if (isServer) return;
+    const expected = assertCurrentIndex();
+    const builtin = index.batches[BUILTIN_BATCH_ID];
+    const durable = builtin && builtinPayloads.size > 0 ? {
+      ...index, totalCards: index.totalCards - builtin.cardCount + fullBuiltinSummary.cardCount,
+      batches: { ...index.batches, [BUILTIN_BATCH_ID]: { ...builtin, ...fullBuiltinSummary } },
+    } : index;
+    persistPackageChange(durable, expected, batch, retiredId);
+    loadedIndex = JSON.stringify(durable);
+    storageSizesLoaded = false;
+  }
   let backgroundSetup: ReturnType<typeof setTimeout> | undefined;
   let imageSetupStarted = false;
   const storedBatchSizes = new Map<string, number>();
@@ -379,6 +403,7 @@ export const createStoreActions = (
 
   resetSystem: async () => {
     await initializationPromise;
+    assertCurrentIndex();
     clearTimeout(backgroundSetup);
     backgroundSetup = undefined;
     imageSetupStarted = false;
@@ -415,6 +440,7 @@ export const createStoreActions = (
       }
     }
 
+    loadedIndex = null;
     // Reset in-memory state
     set({
       cards: new Map(),
@@ -623,6 +649,7 @@ export const createStoreActions = (
       const batchId = get().generateBatchId();
       const packageId = typeof processedData.packageId === "string" && processedData.packageId.trim()
         ? processedData.packageId.trim() : replacement?.packageId;
+      assertCurrentIndex();
       const indexBefore = !isServer ? localStorage.getItem(STORAGE_KEYS.INDEX) : null;
       const check = () => findPackageConflicts(get(), convertResult.cards, packageId, replacement?.id);
       const conflict = check();
@@ -674,16 +701,8 @@ export const createStoreActions = (
         // On a scoped route, the persisted index must still describe both built-in pools.
         const index = { ...current.index, batches: nextEntries, totalCards: newCards.size,
           totalBatches: newBatches.size, lastUpdate: importTime };
-        const builtin = index.batches[BUILTIN_BATCH_ID];
-        const durable = builtin && builtinPayloads.size > 0 ? {
-          ...index, totalCards: index.totalCards - builtin.cardCount + fullBuiltinSummary.cardCount,
-          batches: { ...nextEntries, [BUILTIN_BATCH_ID]: { ...builtin, ...fullBuiltinSummary } },
-        } : index;
-        if (!isServer) {
-          persistPackageChange(durable, { metadata: batchInfo, cards: installedCards,
-            customFieldDefinitions: batchInfo.customFieldDefinitions, variantTypes: batchInfo.variantTypes }, replacement?.id);
-          storageSizesLoaded = false;
-        }
+        commitIndex(index, { metadata: batchInfo, cards: installedCards,
+          customFieldDefinitions: batchInfo.customFieldDefinitions, variantTypes: batchInfo.variantTypes }, replacement?.id);
         set({ batches: newBatches, cards: newCards, index, cacheValid: false });
         if (replacement?.imageCardIds) void cleanupPackageImages(replacement.imageCardIds);
       } finally {
@@ -750,14 +769,7 @@ export const createStoreActions = (
     newIndex.lastUpdate = new Date().toISOString();
 
     try {
-      if (!isServer) {
-        const builtin = newIndex.batches[BUILTIN_BATCH_ID];
-        persistPackageChange(builtin && builtinPayloads.size > 0 ? {
-          ...newIndex, totalCards: newIndex.totalCards - builtin.cardCount + fullBuiltinSummary.cardCount,
-          batches: { ...newIndex.batches, [BUILTIN_BATCH_ID]: { ...builtin, ...fullBuiltinSummary } },
-        } : newIndex, undefined, batchId);
-        storageSizesLoaded = false;
-      }
+      commitIndex(newIndex, undefined, batchId);
     } catch (error) {
       console.error("[UnifiedCardStore] Could not remove batch", error);
       return false;
@@ -778,24 +790,6 @@ export const createStoreActions = (
     const state = get();
     const newBatches = new Map();
     const newCards = new Map();
-
-    void cleanupPackageImages([...state.batches.values()].flatMap(batch => batch.imageCardIds ?? []));
-
-    // Remove all custom batch keys from localStorage
-    if (typeof window !== 'undefined' && !isServer) {
-      for (const [batchId] of state.batches) {
-        // Skip builtin batch
-        if (batchId === BUILTIN_BATCH_ID) continue;
-
-        try {
-          localStorage.removeItem(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
-          storedBatchSizes.delete(`${STORAGE_KEYS.BATCH_PREFIX}${batchId}`);
-          console.log(`[UnifiedCardStore] Removed custom batch ${batchId} from localStorage`);
-        } catch (error) {
-          console.error(`[UnifiedCardStore] Failed to remove batch ${batchId} from localStorage:`, error);
-        }
-      }
-    }
 
     // Keep only builtin batch
     const builtinBatch = state.batches.get(BUILTIN_BATCH_ID);
@@ -819,14 +813,12 @@ export const createStoreActions = (
       lastUpdate: new Date().toISOString()
     };
 
-    set({
-      batches: newBatches,
-      cards: newCards,
-      index: newIndex,
-      cacheValid: false
-    });
-
-    get()._syncToLocalStorage();
+    commitIndex(newIndex);
+    set({ batches: newBatches, cards: newCards, index: newIndex, cacheValid: false });
+    if (!isServer) for (const id of state.batches.keys()) {
+      if (id !== BUILTIN_BATCH_ID) localStorage.removeItem(STORAGE_KEYS.BATCH_PREFIX + id);
+    }
+    void cleanupPackageImages([...state.batches.values()].flatMap(batch => batch.imageCardIds ?? []));
     get()._rebuildCardsByType();
   },
 
@@ -1202,21 +1194,15 @@ export const createStoreActions = (
     const newBatches = new Map(state.batches);
     newBatches.set(batchId, updatedBatch);
 
-    // Update the index as well
-    const newIndex = { ...state.index };
-    if (newIndex.batches[batchId]) {
-      newIndex.batches[batchId] = createBatchIndexEntry(updatedBatch);
+    const newIndex = { ...state.index, lastUpdate: timestamp,
+      batches: { ...state.index.batches, [batchId]: createBatchIndexEntry(updatedBatch) } };
+    try {
+      commitIndex(newIndex);
+    } catch (error) {
+      console.error("卡包状态未保存", error);
+      return false;
     }
-
-    console.log(`[UnifiedCardStore] setBatchDisabled: batch ${batchId} disabled: ${oldDisabled} -> ${disabled}`);
-
-    set({
-      batches: newBatches,
-      index: newIndex,
-      cacheValid: false
-    });
-
-    get()._syncToLocalStorage();
+    set({ batches: newBatches, index: newIndex, cacheValid: false });
 
     // Rebuild subclass count index after toggling batch
     get()._rebuildSubclassIndex();
@@ -1650,6 +1636,7 @@ export const createStoreActions = (
     const state = get();
 
     try {
+      assertCurrentIndex();
       loadStorageSizes();
       const existingIndex = localStorage.getItem(STORAGE_KEYS.INDEX);
       let nextIndex = state.index;
@@ -1680,6 +1667,7 @@ export const createStoreActions = (
         storedIndexSize = byteSize(indexPayload);
       }
 
+      loadedIndex = indexPayload;
       // Retire legacy builtin payloads: metadata, including disabled status, lives in the index.
       const builtinKey = `${STORAGE_KEYS.BATCH_PREFIX}${BUILTIN_BATCH_ID}`;
       if (storedBatchSizes.has(builtinKey) || localStorage.getItem(builtinKey) !== null) {
@@ -1743,6 +1731,7 @@ export const createStoreActions = (
     try {
       // Load index
       const indexStr = localStorage.getItem(STORAGE_KEYS.INDEX);
+      loadedIndex = indexStr;
       if (!indexStr) {
         console.log('[UnifiedCardStore] No custom cards index found');
         return;
@@ -1794,7 +1783,7 @@ export const createStoreActions = (
             name: batchInfo.name,
             fileName: batchInfo.fileName,
             importTime: batchInfo.importTime,
-            lastUpdatedAt: batchData.metadata.lastUpdatedAt ?? batchInfo.lastUpdatedAt ?? batchInfo.importTime,
+            lastUpdatedAt: batchInfo.lastUpdatedAt ?? batchData.metadata.lastUpdatedAt ?? batchInfo.importTime,
             version: batchData.metadata.version,
             description: batchData.metadata.description,
             author: batchData.metadata.author,
@@ -1806,7 +1795,7 @@ export const createStoreActions = (
             sourceKind: batchData.metadata.sourceKind ?? batchInfo.sourceKind ?? inferSourceKind(batchInfo.fileName, batchInfo.isSystemBatch),
             healthStatus: batchData.metadata.healthStatus ?? batchInfo.healthStatus,
             healthMessages: batchData.metadata.healthMessages ?? batchInfo.healthMessages ?? [],
-            activityLog: batchData.metadata.activityLog ?? batchInfo.activityLog,
+            activityLog: batchInfo.activityLog ?? batchData.metadata.activityLog,
             loadError: batchData.metadata.loadError ?? batchInfo.loadError,
             cardIds: batchData.cards.map(card => card.id),
             customFieldDefinitions: batchData.customFieldDefinitions,
@@ -1991,7 +1980,7 @@ export const createStoreActions = (
       // Older card-manager archives exported standardized arrays.
       if (Array.isArray(importData.cards)) {
         for (const item of importData.cards) {
-          const { originalCard, editedInSheet, instanceId, packageImageKey, ...card } = item;
+          const { originalCard, editedInSheet, updatedFromLibrary, officialImageKey, instanceId, packageImageKey, ...card } = item;
           cards.push({ ...card, cardSelectDisplay: card.cardSelectDisplay ?? {}, source: CardSource.CUSTOM });
         }
       }

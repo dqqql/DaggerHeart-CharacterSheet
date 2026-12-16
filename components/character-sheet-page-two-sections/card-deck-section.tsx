@@ -711,7 +711,7 @@ export function CardDeckSection({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     <DropdownMenuItem onSelect={() => setPrivateCard(editTarget(index, true))}>编辑当前副本</DropdownMenuItem>
-                    <DropdownMenuItem disabled={!card.originalCard || !card.editedInSheet}
+                    <DropdownMenuItem disabled={!card.originalCard || (!card.editedInSheet && !card.updatedFromLibrary)}
                       onSelect={() => savePrivateCard(editTarget(index, true), restoreHeldCard(card))}>恢复选入时原版</DropdownMenuItem>
                     <DropdownMenuItem onSelect={async () => {
                       const target = editTarget(index, true)

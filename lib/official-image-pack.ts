@@ -1,5 +1,6 @@
 "use client"
 
+import { liveCards, officialKey } from "@/character/storage/card-references"
 import type JSZip from "jszip"
 
 import builtinCardPack from "@/data/cards/builtin-base.json"
@@ -306,16 +307,42 @@ export async function clearOfficialImageBlobCache() {
   failedOfficialImages.clear()
 }
 
+// Freeze the previous picture once for each held version, including its
+// original snapshot. Keep the catalogue and snapshots in one IDB transaction.
+export async function replaceOfficialImages(images: Map<string, Blob>, progress?: (count: number, id: string) => void) {
+  const saved = new Map<string, string>()
+  for (const card of await liveCards()) {
+    const key = officialKey(card)
+    if (key) saved.set(key, card.id)
+  }
+  const table = db.officialImages
+  await db.transaction("rw", table, async () => {
+    const existing = new Set(await table.toCollection().primaryKeys())
+    for (const [key, id] of saved) {
+      if (existing.has(key) || !existing.has(id)) continue
+      const previous = await table.get(id)
+      if (previous) await table.add({ ...previous, key })
+    }
+    await table.bulkDelete([...existing].filter(key => !saved.has(key)))
+    let count = 0
+    for (const [key, blob] of images) {
+      await table.put({ key, blob, mimeType: blob.type, size: blob.size, createdAt: Date.now() })
+      progress?.(++count, key)
+    }
+  })
+  await clearOfficialImageBlobCache()
+}
+
 export async function clearOfficialImagePackData() {
   if (!isIndexedDBAvailable()) {
     throw new Error("当前环境不支持 IndexedDB，无法清除本地卡图。")
   }
 
-  await db.officialImages.clear()
-  await clearOfficialImageBlobCache()
+  await replaceOfficialImages(new Map())
 }
 
-export async function getOfficialImageUrl(cardId: string): Promise<string | null> {
+export async function getOfficialImageUrl(id: string, savedKey?: string): Promise<string | null> {
+  const cardId = savedKey || id
   if (!isIndexedDBAvailable()) {
     return null
   }
@@ -334,7 +361,7 @@ export async function getOfficialImageUrl(cardId: string): Promise<string | null
 
   const read = (async (): Promise<string | null> => {
   try {
-    const record = await db.officialImages.get(cardId)
+    const record = (savedKey && await db.officialImages.get(savedKey)) || await db.officialImages.get(id)
     if (!record) {
       failedOfficialImages.add(cardId)
       return null
@@ -480,25 +507,8 @@ export async function importOfficialImagePack(
     throw new Error("没有找到可匹配当前内置卡牌的图片。")
   }
 
-  await db.transaction("rw", db.officialImages, async () => {
-    await db.officialImages.clear()
-
-    let writtenCount = 0
-    for (const [cardId, blob] of validImages.entries()) {
-      await db.officialImages.put({
-        key: cardId,
-        blob,
-        mimeType: blob.type,
-        size: blob.size,
-        createdAt: Date.now(),
-      })
-      writtenCount++
-      reportProgress("writing-images", writtenCount, validImages.size, cardId)
-    }
-  })
-
+  await replaceOfficialImages(validImages, (count, id) => reportProgress("writing-images", count, validImages.size, id))
   reportProgress("finalizing", 1, 1)
-  await clearOfficialImageBlobCache()
 
   const metadata: OfficialImagePackMetadata = {
     packId: manifest.packId,

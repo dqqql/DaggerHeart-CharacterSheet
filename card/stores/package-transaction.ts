@@ -1,3 +1,4 @@
+import { liveCards } from "@/character/storage/card-references"
 import { db } from "./image-service/database"
 import { STORAGE_KEYS, type BatchData, type BatchInfo, type CustomCardIndex, type UnifiedCardState } from "./store-types"
 import type { StandardCard } from "../card-types"
@@ -46,8 +47,7 @@ export async function stagePackageImages(batchId: string, cards: StandardCard[],
   return keys
 }
 
-export function persistPackageChange(index: CustomCardIndex, batch?: BatchData, retiredId?: string) {
-  const indexBefore = localStorage.getItem(STORAGE_KEYS.INDEX)
+export function persistPackageChange(index: CustomCardIndex, indexBefore: string | null, batch?: BatchData, retiredId?: string) {
   const newKey = batch && STORAGE_KEYS.BATCH_PREFIX + batch.metadata.id
   // Never overwrite the previous package payload. The index is the commit point.
   if (newKey && localStorage.getItem(newKey) !== null) throw new Error("卡包批次 ID 冲突，请重试")
@@ -73,23 +73,12 @@ export async function cleanupPackageImages(keys: string[], options: { force?: bo
   try {
     const live = new Set<string>()
     if (!options.force) {
-      const { useSheetStore } = await import("@/lib/sheet-store")
-      const sheet = useSheetStore.getState().sheetData
-      const collect = (card?: StandardCard): void => {
-        if (card?.packageImageKey) live.add(card.packageImageKey)
-        if (card?.originalCard?.packageImageKey) live.add(card.originalCard.packageImageKey)
-      }
-      ;[...sheet.cards, ...(sheet.inventory_cards ?? [])].forEach(collect)
-      const records = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(
-        (key): key is string => !!key && (key.startsWith("dh_character_") || ["charactersheet_data", "persistentFormData"].includes(key)),
-      )
-      for (const key of records) {
-        const record = JSON.parse(localStorage.getItem(key) ?? "null")
-        if (!record) continue
-        ;[...(record.cards ?? []), ...(record.inventory_cards ?? [])].forEach(collect)
+      for (const card of await liveCards()) {
+        if (card.packageImageKey) live.add(card.packageImageKey)
       }
     }
-    const released = keys.filter(key => options.force || (key.startsWith("pack:") && !live.has(key)))
+    const released = keys.filter(key => options.force ||
+      ((key.startsWith("pack:") || key.startsWith("held:")) && !live.has(key)))
     if (released.length) await db.images.bulkDelete(released)
   } catch (error) {
     console.warn("[Card Images] Keeping image records after a failed reference check", error)

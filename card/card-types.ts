@@ -43,6 +43,8 @@ export interface StandardCard {
   /** Source at selection time, kept even when the catalogue changes. */
   originalCard?: StandardCard
   editedInSheet?: boolean
+  updatedFromLibrary?: boolean
+  officialImageKey?: string
   standarized: boolean
   /** 内置卡所属规则；历史卡缺失时视为 daggerheart。 */
   ruleset?: "daggerheart" | "rhodes-island"

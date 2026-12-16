@@ -619,7 +619,7 @@ export default function CardManagerPage() {
   const handleSingleToggle = async (row: BatchManagementRow) => {
     const success = await setBatchDisabled(row.id, !row.disabled)
     if (!success) {
-      toast({ variant: 'destructive', title: '操作失败', description: '切换卡包状态失败' })
+      toast({ variant: 'destructive', title: '操作失败', description: '状态未保存，请刷新卡库并检查浏览器存储空间。' })
       return
     }
 

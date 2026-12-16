@@ -8,6 +8,7 @@ import type { SheetData, AttributeValue, ArmorTemplateData, SheetCardReference }
 import { createEmptyCard, type StandardCard } from "@/card/card-types";
 import { showFadeNotification } from "@/components/ui/fade-notification";
 import { changeLevel, proficiencyCount, remapExperienceIds, setProficiency } from "./growth"
+import { bindOfficialCards } from "@/character/storage/card-references"
 import { changeProfession } from "./profession-change"
 import { parseToNumber } from "./number-utils";
 import {
@@ -156,7 +157,7 @@ function getChangedSheetFields(updates: Partial<SheetData>, previous: SheetData)
 
 function commitSheetEdit(state: SheetState, updates: Partial<SheetData>, keepThresholds = false): SheetState | Partial<SheetState> {
     const previous = state.sheetData;
-    const changes = getChangedSheetFields(updates, previous);
+    const changes = bindOfficialCards(getChangedSheetFields(updates, previous), false);
     if (Object.keys(changes).length === 0) return state;
 
     // Edits arriving outside the field components must retire preset effects
@@ -207,7 +208,7 @@ export const useSheetStore = create<SheetState>((set) => ({
         // 清空所有撤回快照，防止跨角色混淆
         // 当切换角色或导入数据时，旧角色的升级快照不应该影响新角色
         return {
-            sheetData: finalData,
+            sheetData: bindOfficialCards(finalData, true),
             sheetDataGeneration: state.sheetDataGeneration + 1,
             attributeUpgradeHistory: {},
             experienceValuesSnapshot: undefined,

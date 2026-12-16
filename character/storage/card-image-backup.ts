@@ -1,3 +1,4 @@
+import { officialKey } from "./card-references"
 import type { StandardCard } from "@/card/card-types"
 import { CardSource } from "@/card/card-types"
 import type { SheetData } from "@/lib/sheet-data"
@@ -42,11 +43,12 @@ export async function exportCardImageAttachments(data: SheetData): Promise<Sheet
         ? db.editorImages : db.images
     const source = card.packageImageKey || (ext.source === CardSource.BUILTIN && !card.editedInSheet || card.hasLocalImage ? card.id : "")
     if (!source || !card.name) return card
-    const lookup = table.name + ":" + source
+    const saved = table === db.officialImages ? officialKey(card) : undefined
+    const lookup = table.name + ":" + (saved || source)
     let key = ids.get(lookup)
     if (!key) {
       try {
-        const image = await table.get(source)
+        const image = (saved && await table.get(saved)) || await table.get(source)
         if (!image || !raster.test(image.mimeType) || image.size > MAX_IMAGE_BYTES || total + image.size > MAX_BACKUP_BYTES) return card
         key = "img-" + ids.size
         assets[key] = await blobToDataUrl(image.blob)
@@ -56,7 +58,7 @@ export async function exportCardImageAttachments(data: SheetData): Promise<Sheet
         return card // Old/missing images never block text export.
       }
     }
-    return { ...card, packageImageKey: key, hasLocalImage: true }
+    return { ...card, officialImageKey: undefined, packageImageKey: key, hasLocalImage: true }
   })
   return Object.keys(assets).length ? { ...data, ...cards, cardImages: assets } : data
 }
