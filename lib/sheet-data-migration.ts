@@ -1,3 +1,4 @@
+import { legacySpellcastTrait } from './spellcast-trait'
 import { normalizeGrowth } from "./growth-data"
 /**
  * SheetData 迁移模块
@@ -85,7 +86,8 @@ function migrateInventoryCards(data: SheetData): SheetData {
  * 属性施法标记迁移
  * 为旧的属性数据添加 spellcasting 字段
  */
-function migrateAttributeSpellcasting(data: SheetData): SheetData {
+function migrateAttributeSpellcasting(data: SheetData, source: Partial<SheetData>): SheetData {
+  const legacyTrait = data.ruleSetId === "daggerheart" ? legacySpellcastTrait(source) : null
   const migrated = { ...data }
   let hasChanges = false
 
@@ -94,8 +96,8 @@ function migrateAttributeSpellcasting(data: SheetData): SheetData {
   attributeKeys.forEach(key => {
     const attrValue = migrated[key] as AttributeValue | undefined
     if (attrValue && typeof attrValue === 'object' && 'checked' in attrValue && 'value' in attrValue) {
-      if (!('spellcasting' in attrValue)) {
-        Object.assign(migrated, { [key]: { ...attrValue, spellcasting: false } })
+      if (key === legacyTrait || !('spellcasting' in attrValue)) {
+        Object.assign(migrated, { [key]: { ...attrValue, spellcasting: key === legacyTrait } })
         hasChanges = true
       }
     }
@@ -525,7 +527,7 @@ export function migrateSheetData(
   }
   migrated = migratePageVisibility(migrated)
   migrated = migrateInventoryCards(migrated)
-  migrated = migrateAttributeSpellcasting(migrated)
+  migrated = migrateAttributeSpellcasting(migrated, sourceData)
   migrated = migratePageVisibilityRename(migrated)
   migrated = migratePageVisibilityFields(migrated)
   migrated = migrateArmorTemplate(migrated)

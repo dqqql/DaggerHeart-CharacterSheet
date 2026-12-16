@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 2,
+  "sheet": {
+    "ruleSetId": "daggerheart",
+    "level": "1",
+    "profession": "",
+    "community": "",
+    "ancestry1": "",
+    "ancestry2": "",
+    "mixedAncestryEnabled": true,
+    "subclass": "",
+    "characterBackground": "",
+    "characterAppearance": "",
+    "characterMotivation": "",
+    "hope": 3,
+    "hopeMax": 6,
+    "evasion": "",
+    "armorValue": "",
+    "minorThreshold": "",
+    "majorThreshold": "",
+    "hpMax": 6,
+    "stressMax": 6,
+    "armorMax": 0,
+    "armorName": "",
+    "armorThreshold": "",
+    "armorBaseScore": "",
+    "armorFeature": "",
+    "companionName": "阿云",
+    "companionDescription": "",
+    "companionWeapon": "爪击 / 近战",
+    "companionRange": "",
+    "companionEvasion": "",
+    "companionStressMax": 3,
+    "primaryWeaponName": "",
+    "primaryWeaponTrait": "",
+    "primaryWeaponDamage": "",
+    "primaryWeaponFeature": "",
+    "secondaryWeaponName": "",
+    "secondaryWeaponTrait": "",
+    "secondaryWeaponDamage": "",
+    "secondaryWeaponFeature": "",
+    "inventoryWeapon1Name": "",
+    "inventoryWeapon1Trait": "",
+    "inventoryWeapon1Damage": "",
+    "inventoryWeapon1Feature": "",
+    "inventoryWeapon1Primary": false,
+    "inventoryWeapon1Secondary": false,
+    "inventoryWeapon2Name": "",
+    "inventoryWeapon2Trait": "",
+    "inventoryWeapon2Damage": "",
+    "inventoryWeapon2Feature": "",
+    "inventoryWeapon2Primary": false,
+    "inventoryWeapon2Secondary": false,
+    "name": "星河",
+    "proficiency": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "hp": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "stress": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "armorBoxes": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "gold": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "experience": [
+      "",
+      "引路者"
+    ],
+    "experienceValues": [
+      "3",
+      "-1"
+    ],
+    "ancestryExperience": [],
+    "ancestryExperienceValues": [],
+    "inventory": [
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "companionStress": [
+      true,
+      false,
+      false
+    ],
+    "companionExperience": [
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "companionExperienceValue": [
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "ancestry1Ref": {
+      "id": "a",
+      "name": "人类"
+    },
+    "ancestry2Ref": {
+      "id": "b",
+      "name": "精灵"
+    },
+    "subclassRef": {
+      "id": "",
+      "name": ""
+    },
+    "communityRef": {
+      "id": "",
+      "name": ""
+    },
+    "professionRef": {
+      "id": "",
+      "name": ""
+    },
+    "agility": {
+      "value": "",
+      "checked": false,
+      "spellcasting": false
+    },
+    "strength": {
+      "value": "",
+      "checked": false,
+      "spellcasting": false
+    },
+    "finesse": {
+      "value": "",
+      "checked": false,
+      "spellcasting": false
+    },
+    "instinct": {
+      "value": "",
+      "checked": false,
+      "spellcasting": false
+    },
+    "presence": {
+      "value": "",
+      "checked": false,
+      "spellcasting": false
+    },
+    "knowledge": {
+      "value": "",
+      "checked": false,
+      "spellcasting": false
+    },
+    "trainingOptions": {
+      "intelligent": [
+        false,
+        false,
+        false
+      ],
+      "radiantInDarkness": [
+        false
+      ],
+      "creatureComfort": [
+        false
+      ],
+      "armored": [
+        false
+      ],
+      "vicious": [
+        false,
+        false,
+        false
+      ],
+      "resilient": [
+        false,
+        false,
+        false
+      ],
+      "bonded": [
+        false
+      ],
+      "aware": [
+        true
+      ]
+    },
+    "cards": [
+      {
+        "id": "p",
+        "name": "自制职业",
+        "type": "profession",
+        "class": "",
+        "description": "知识检定",
+        "cardSelectDisplay": {
+          "item1": "",
+          "item2": "",
+          "item3": ""
+        }
+      }
+    ],
+    "inventory_cards": [
+      {
+        "id": "star",
+        "name": "星图",
+        "type": "variant",
+        "class": "",
+        "description": "知识检定",
+        "recallCost": 0,
+        "cardSelectDisplay": {
+          "item3": "RC.0"
+        },
+        "variantSpecial": {
+          "realType": "星象"
+        }
+      }
+    ],
+    "spellcastTrait": null,
+    "desktopView": {
+      "version": 1,
+      "evasion": "",
+      "armorValue": "",
+      "minorThreshold": "",
+      "majorThreshold": "",
+      "attributes": {
+        "agility": "",
+        "strength": "",
+        "finesse": "",
+        "instinct": "",
+        "presence": "",
+        "knowledge": ""
+      },
+      "hpMax": 6,
+      "stressMax": 6,
+      "armorMax": 0,
+      "primaryWeaponAttribute": "",
+      "primaryWeaponRange": "",
+      "secondaryWeaponAttribute": "",
+      "secondaryWeaponRange": ""
+    }
+  }
+}

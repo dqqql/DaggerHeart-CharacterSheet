@@ -18,7 +18,7 @@ describe('DholExportModal', () => {
     render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={{ ...createDefaultSheetData('daggerheart'), name: '阿岚' }} />)
     expect(screen.getByText('发送到匕首港')).toBeInTheDocument()
     expect(screen.getByText('阿岚')).toBeInTheDocument()
-    expect(screen.queryByText(/全部数据和资源.*覆盖/)).not.toBeInTheDocument()
+    expect(screen.getByText(/同名.*覆盖.*生命.*压力.*希望.*护甲.*金币/)).toBeInTheDocument()
     expect(screen.getByLabelText('房间码')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '发送' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: '自定义服务器地址' })).not.toBeInTheDocument()
@@ -189,10 +189,12 @@ describe('DholExportModal', () => {
 
     render(<DholExportModal archiveId="test-save" isOpen onClose={() => {}} sheetData={sheet} />)
     expect(screen.getByRole('group', { name: '本次投递的施法属性' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '本能' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '本能' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: '知识' })).toHaveAttribute('aria-pressed', 'false')
 
     await user.type(screen.getByLabelText('房间码'), 'ABC123')
+    expect(screen.getByRole('button', { name: '发送' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '本能' }))
     await user.click(screen.getByRole('button', { name: '发送' }))
     expect(await screen.findByText('暂时失败')).toBeInTheDocument()
 
@@ -205,5 +207,45 @@ describe('DholExportModal', () => {
     expect(send.mock.calls[1][0].idempotencyKey).not.toBe(send.mock.calls[0][0].idempotencyKey)
     expect(sheet.instinct?.spellcasting).toBe(true)
     expect(sheet.knowledge?.spellcasting).toBe(true)
+  })
+  it('cancels without sending or inheriting the global or another archive room',async()=>{
+    const user=userEvent.setup()
+    const send=vi.spyOn(dholClient,'sendCharacterToDhol')
+    const close=vi.fn()
+    localStorage.setItem('dhol_last_room_code','OLD123')
+    localStorage.setItem('dhol_last_room_code:a','ABC123')
+    const sheet=createDefaultSheetData()
+    sheet.instinct!.spellcasting=true
+    sheet.knowledge!.spellcasting=true
+    const modal=(id:string)=><DholExportModal archiveId={id} isOpen onClose={close} sheetData={sheet}/>
+    const {rerender}=render(modal('a'))
+    expect(screen.getByLabelText('房间码')).toHaveValue('ABC123')
+    rerender(modal('b'))
+    expect(screen.getByLabelText('房间码')).toHaveValue('')
+    await user.click(screen.getByRole('button',{name:'关闭'}))
+    expect(close).toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+  it('keys a failed retry by destination and visible payload, ignoring private edits', async () => {
+    const user=userEvent.setup()
+    const send=vi.spyOn(dholClient,'sendCharacterToDhol').mockRejectedValue(new Error('未送达'))
+    const base=createDefaultSheetData()
+    const modal=(name:string,characterImage:string)=><DholExportModal archiveId="a" isOpen onClose={()=>{}} sheetData={{...base,name,characterImage}}/>
+    const {rerender}=render(modal('甲','old'))
+    const room=screen.getByLabelText('房间码')
+    const submit=async()=>{await user.click(screen.getByRole('button',{name:'发送'}));await screen.findByText('未送达')}
+    await user.type(room,'abc123')
+    await submit()
+    rerender(modal('甲','new'))
+    await submit()
+    rerender(modal('乙','new'))
+    await submit()
+    await user.clear(room)
+    await user.type(room,'def456')
+    await submit()
+    const ids=send.mock.calls.map(([options])=>options.idempotencyKey)
+    expect(ids[0]).toEqual(ids[1])
+    expect(new Set(ids).size).toBe(3)
+    expect(localStorage.getItem('dhol_last_room_code:a')).toBeNull()
   })
 })

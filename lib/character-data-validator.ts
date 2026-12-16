@@ -427,11 +427,11 @@ function migrateAttributeValue(attrValue: any): AttributeValue | undefined {
   
   // 检查是否是有效的AttributeValue格式
   if ('checked' in attrValue && 'value' in attrValue) {
-    // 如果缺少spellcasting字段，则添加默认值
+    // Keep absence distinct from explicit false until legacy migration.
     return {
       checked: Boolean(attrValue.checked),
       value: String(attrValue.value ?? ''),
-      spellcasting: Boolean(attrValue.spellcasting || false)
+      ...('spellcasting' in attrValue ? { spellcasting: Boolean(attrValue.spellcasting) } : {})
     }
   }
   

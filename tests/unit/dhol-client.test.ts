@@ -7,6 +7,7 @@ import {
   resolveDholSpellcastTrait,
   sendCharacterToDhol,
 } from '@/lib/dhol-client'
+import { validateJSONCharacterData } from '@/lib/character-data-validator'
 import { buildDholDesktopView } from '@/lib/dhol-desktop-view'
 
 describe('dhol-client', () => {
@@ -24,7 +25,7 @@ describe('dhol-client', () => {
     expect(normalizeDholRoomCode(' ab-c 12! ')).toBe('ABC12')
   })
 
-  it.each(['daggerheart', 'rhodes-island'] as const)('sends the full %s export to only the Room V2 endpoint', async ruleSetId => {
+  it.each(['daggerheart', 'rhodes-island'] as const)('sends the public %s projection to only the Room V2 endpoint', async ruleSetId => {
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({
       ok: true,
       action: 'created',
@@ -53,12 +54,12 @@ describe('dhol-client', () => {
           'Content-Type': 'application/json',
           'Idempotency-Key': 'send-1',
         },
-        body: JSON.stringify({
-          schemaVersion: 2,
-          sheet: { ...sheet, spellcastTrait: null, desktopView: buildDholDesktopView(sheet) },
-        }),
+        body: expect.any(String),
       }),
     )
+    const body = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body))
+    expect(body).toMatchObject({schemaVersion:2,sheet:{ruleSetId,name:sheet.name,cards:sheet.cards,spellcastTrait:null,desktopView:buildDholDesktopView(sheet)}})
+    expect(body.sheet).not.toHaveProperty('adventureNotes')
     expect(result).toEqual({ ok: true, action: 'created', name: '测试角色', generation: 4, seq: 4 })
   })
 
@@ -191,7 +192,7 @@ describe('dhol-client', () => {
     expect(body.sheet.spellcastTrait).toBe('presence')
   })
 
-  it('supports fallback and explicit selection when multiple attributes are marked', async () => {
+  it('requires an explicit selection when multiple attributes are marked', async () => {
     vi.mocked(globalThis.fetch)
       .mockResolvedValueOnce(Response.json({ ok: true, action: 'created', name: '双星角色', generation: 1, seq: 1 }))
       .mockResolvedValueOnce(Response.json({ ok: true, action: 'updated', name: '双星角色', generation: 2, seq: 2 }))
@@ -205,7 +206,7 @@ describe('dhol-client', () => {
 
     expect(getMarkedSpellcastTraits(sheet)).toEqual(['presence', 'knowledge'])
 
-    await sendCharacterToDhol({ roomCode: 'ABC123', idempotencyKey: 'spell-multi-1', sheetData: sheet })
+    await expect(sendCharacterToDhol({ roomCode: 'ABC123', idempotencyKey: 'spell-multi-1', sheetData: sheet })).rejects.toThrow(/选择/)
     await sendCharacterToDhol({
       roomCode: 'ABC123',
       idempotencyKey: 'spell-multi-2',
@@ -213,9 +214,46 @@ describe('dhol-client', () => {
       spellcastTrait: 'knowledge',
     })
 
-    const firstBody = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body))
-    const secondBody = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[1][1]?.body))
-    expect(firstBody.sheet.spellcastTrait).toBe('presence')
-    expect(secondBody.sheet.spellcastTrait).toBe('knowledge')
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body)).sheet.spellcastTrait).toBe('knowledge')
+  })
+
+  it('sends only public nested fields and current card text and costs', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({ok:true,action:'created',name:'阿岚',generation:1,seq:1}))
+    const card = {id:'v',name:'星图',type:'variant',class:'群星',description:'修改后',imageUrl:'SECRET',originalCard:{name:'SECRET'},
+      variantSpecial:{realType:'星象',hidden:'SECRET'},cardSelectDisplay:{item3:'RC.0',path:'SECRET'}}
+    const sheetData = {...createDefaultSheetData(),name:' 阿岚 ',characterImage:'SECRET',companionImage:'SECRET',
+      adventureNotes:{backstory:'SECRET'},notebook:'SECRET',roomCode:'SECRET',unknown:'SECRET',
+      professionStory:{background:[{question:'何处',answer:'家乡',private:'SECRET'}],connections:[]},
+      agility:{value:'1',checked:true,cache:'SECRET'},companionName:'星河',cards:[card],inventory_cards:[{...card,召回:2}]} as unknown as SheetData
+    await sendCharacterToDhol({roomCode:'ABC123',idempotencyKey:'p7',sheetData})
+    const body=String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body)
+    expect(body).not.toContain('SECRET')
+    expect(JSON.parse(body).sheet).toMatchObject({name:'阿岚',companionName:'星河',professionStory:{background:[{answer:'家乡'}]},
+      cards:[{description:'修改后',variantSpecial:{realType:'星象'},recallCost:0}],inventory_cards:[{recallCost:2}]})
+  })
+
+  it('checks the UTF-8 size before fetch without truncating text',async()=>{
+    const sheetData={...createDefaultSheetData(),name:'阿岚',characterBackground:'界'.repeat(175000)}
+    await expect(sendCharacterToDhol({roomCode:'ABC123',idempotencyKey:'large',sheetData})).rejects.toThrow(/512 KiB/)
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('only uses subclass hints on legacy sheets without any flags',()=>{
+    const sheet=createDefaultSheetData()
+    for(const key of ['agility','strength','finesse','instinct','presence','knowledge'] as const) delete sheet[key]?.spellcasting
+    sheet.cards[1]={...sheet.cards[1],type:'subclass',cardSelectDisplay:{item3:'风度'}}
+    expect(resolveDholSpellcastTrait(sheet)).toBe('presence')
+    sheet.cards[1].name='旧子职业'
+    sheet.cards[1].id='legacy'
+    const imported=validateJSONCharacterData(JSON.stringify(sheet))
+    expect(imported.valid).toBe(true)
+    expect(resolveDholSpellcastTrait(imported.data!)).toBe('presence')
+    sheet.presence={value:'',checked:false,spellcasting:false}
+    expect(resolveDholSpellcastTrait(sheet)).toBeNull()
+  })
+  it('explains browser network and origin blocks when CORS hides the status', async()=>{
+    vi.mocked(globalThis.fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(sendCharacterToDhol({roomCode:'ABC123',idempotencyKey:'cors',sheetData:{...createDefaultSheetData(),name:'甲'}})).rejects.toThrow(/来源/)
   })
 })

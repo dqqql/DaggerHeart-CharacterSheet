@@ -16,6 +16,7 @@ import {
   normalizeDholRoomCode,
   resolveDholSpellcastTrait,
   sendCharacterToDhol,
+  serializeDholDelivery,
   type DholSpellcastTrait,
 } from '@/lib/dhol-client'
 
@@ -44,35 +45,31 @@ export function DholExportModal({ isOpen, onClose, sheetData, archiveId }: DholE
     setError(null)
     setResult(null)
     setIsSending(false)
-    setSelectedSpellcastTrait(markedSpellcastTraits[0] ?? null)
+    setSelectedSpellcastTrait(null)
     retryId.current = null
     try {
       setRoomCode((roomKey && localStorage.getItem(roomKey)) ?? '')
-    } catch { /* Browser storage is optional. */ }
+    } catch { setRoomCode('') }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, roomKey, markedTraitsKey])
 
   const characterName = sheetData.name?.trim() || ''
   const normalizedCode = normalizeDholRoomCode(roomCode)
-  const canSend = normalizedCode.length === DHOL_ROOM_CODE_LENGTH && !!characterName
+  const canSend = normalizedCode.length === DHOL_ROOM_CODE_LENGTH && !!characterName && (markedSpellcastTraits.length <= 1 || !!selectedSpellcastTrait)
 
   const handleSend = async () => {
     if (isSending || !canSend) return
-    const prepared = getRuleSetModule(sheetData.ruleSetId).prepareForExport(sheetData)
-    const effectiveSpellcastTrait = markedSpellcastTraits.length > 1
-      ? selectedSpellcastTrait
-      : resolveDholSpellcastTrait(prepared)
-    const fingerprint = JSON.stringify({
-      roomCode: normalizedCode,
-      spellcastTrait: effectiveSpellcastTrait,
-      prepared,
-    })
-    const requestId = retryId.current?.fingerprint === fingerprint ? retryId.current.id : crypto.randomUUID()
-    retryId.current = { id: requestId, fingerprint }
-    setIsSending(true)
-    setError(null)
-    setResult(null)
     try {
+      const prepared = getRuleSetModule(sheetData.ruleSetId).prepareForExport(sheetData)
+      const effectiveSpellcastTrait = markedSpellcastTraits.length > 1
+        ? selectedSpellcastTrait
+        : resolveDholSpellcastTrait(prepared)
+      const fingerprint = normalizedCode + serializeDholDelivery(prepared, effectiveSpellcastTrait)
+      const requestId = retryId.current?.fingerprint === fingerprint ? retryId.current.id : crypto.randomUUID()
+      retryId.current = { id: requestId, fingerprint }
+      setIsSending(true)
+      setError(null)
+      setResult(null)
       const response = await sendCharacterToDhol({
         baseUrl: DEFAULT_DHOL_BASE_URL,
         roomCode: normalizedCode,
@@ -109,6 +106,7 @@ export function DholExportModal({ isOpen, onClose, sheetData, archiveId }: DholE
             当前角色：<strong>{characterName || '（未命名角色）'}</strong>
           </div>
 
+          <p className="text-sm text-muted-foreground">同名角色会被完整覆盖，包括生命、压力、希望、护甲消耗和金币。</p>
           <div className="space-y-2">
             <Label htmlFor="dhol-room-code">房间码</Label>
             <Input
