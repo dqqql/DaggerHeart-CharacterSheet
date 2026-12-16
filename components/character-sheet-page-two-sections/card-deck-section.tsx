@@ -723,7 +723,10 @@ export function CardDeckSection({
                         savePrivateCard(target, updateHeldCard(card, newest))
                       }
                     }}>更新到当前卡库版本</DropdownMenuItem>
-                    {!isSpecial && <DropdownMenuItem onSelect={() => handleMoveCard(index)}>移动到另一卡组</DropdownMenuItem>}
+                    {!isSpecial && <>
+                      <DropdownMenuItem onSelect={() => handleMoveCard(index)}>移动到另一卡组</DropdownMenuItem>
+                      <DropdownMenuItem className="text-red-700" onSelect={() => handleCardDelete(index)}>删除卡牌</DropdownMenuItem>
+                    </>}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>

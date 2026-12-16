@@ -236,7 +236,7 @@ export const HeaderSection = memo(function HeaderSection({
       </div>
       <div className="flex flex-col items-center gap-1">
         <div className="flex gap-2">
-          <div className="flex flex-col">
+          <div data-identity="name" className="flex flex-col">
             <label htmlFor={nameInputId} className="text-[9px] text-gray-300">名称</label>
             <input
               type="text"
@@ -247,7 +247,7 @@ export const HeaderSection = memo(function HeaderSection({
               className="bg-white text-gray-800 border border-gray-400 rounded p-1 focus:outline-none w-40 print-empty-hide"
             />
           </div>
-          <div className="flex flex-col">
+          <div data-identity="community" className="flex flex-col">
             <label className="text-[9px] text-gray-300">社群</label>
             {editingField === 'communityRef' ? (
               <input
@@ -292,7 +292,7 @@ export const HeaderSection = memo(function HeaderSection({
           </div>
         </div>
         <div className="flex gap-2">
-          <div className="flex flex-col">
+          <div data-identity="ancestry" className="flex flex-col">
             <div className="flex items-center justify-between">
               <label className="text-[9px] text-gray-300">种族</label>
               {ruleSet.id !== "daggerheart" && (
@@ -398,7 +398,7 @@ export const HeaderSection = memo(function HeaderSection({
               )}
             </div>
           </div>
-          <div className="flex flex-col">
+          <div data-identity="subclass" className="flex flex-col">
             <label className="text-[9px] text-gray-300">{ruleSet.labels.subclass}</label>
             {editingField === 'subclassRef' ? (
               <input

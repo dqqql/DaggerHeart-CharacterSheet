@@ -44,7 +44,7 @@ export function PageDisplay({
   const keyboardPageNavigation = ruleSet.capabilities.keyboardPageNavigation
 
   return (
-    <div data-ri-page-display className={`relative w-full mx-auto transition-[opacity,transform] duration-300 ${isDualPageMode && !isMobile ? 'md:max-w-[425mm]' : 'md:max-w-[210mm]'}`}>
+    <div data-dh-reader={ruleSetId === "daggerheart" ? "" : undefined} data-ri-page-display className={`relative w-full mx-auto transition-[opacity,transform] duration-300 ${isDualPageMode && !isMobile ? 'md:max-w-[425mm]' : 'md:max-w-[210mm]'}`}>
       
       {/* 双页模式布局 */}
       {isDualPageMode && !isMobile ? (
@@ -84,7 +84,7 @@ export function PageDisplay({
               {visibleTabs.map((tab) => {
                 const Component = tab.component
                 return (
-                  <TabsContent key={tab.id} value={tab.tabValue || tab.id}>
+                  <TabsContent data-sheet-tab={tab.id} key={tab.id} value={tab.tabValue || tab.id}>
                     <Component />
                   </TabsContent>
                 )
@@ -126,7 +126,7 @@ export function PageDisplay({
               {visibleTabs.map((tab) => {
                 const Component = tab.component
                 return (
-                  <TabsContent key={tab.id} value={tab.tabValue || tab.id}>
+                  <TabsContent data-sheet-tab={tab.id} key={tab.id} value={tab.tabValue || tab.id}>
                     <Component />
                   </TabsContent>
                 )
@@ -169,7 +169,7 @@ export function PageDisplay({
           {visibleTabs.map((tab) => {
             const Component = tab.component
             return (
-              <TabsContent key={tab.id} value={tab.tabValue || tab.id}>
+              <TabsContent data-sheet-tab={tab.id} key={tab.id} value={tab.tabValue || tab.id}>
                 <Component />
               </TabsContent>
             )
@@ -178,7 +178,7 @@ export function PageDisplay({
       )}
 
       {/* 左侧切换区域 - 仅桌面端单页模式显示 */}
-      {!isDualPageMode && (
+      {!isDualPageMode && !isMobile && (
         <div
           data-ri-page-arrow="previous"
           role={keyboardPageNavigation ? "button" : undefined}
@@ -207,7 +207,7 @@ export function PageDisplay({
       )}
 
       {/* 右侧切换区域 - 仅桌面端单页模式显示 */}
-      {!isDualPageMode && (
+      {!isDualPageMode && !isMobile && (
         <div
           data-ri-page-arrow="next"
           role={keyboardPageNavigation ? "button" : undefined}

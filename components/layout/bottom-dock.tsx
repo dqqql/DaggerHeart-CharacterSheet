@@ -132,70 +132,6 @@ function MainModeContent(props: MainModeProps) {
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
                 <Button
-                  data-testid="export-menu-trigger"
-                  className={cn(
-                    "gap-1.5 bg-primary text-sm text-primary-foreground hover:bg-primary/90",
-                    isMobile ? "px-4 py-2.5" : "px-3 py-1.5",
-                  )}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  导出
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              <p>导出角色卡</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {ruleSet.capabilities.zootExport
-                    ? "导出为 PDF、HTML、JSON 或发送到 ZOOT"
-                    : "导出为 PDF、HTML 或 JSON"}
-              </p>
-            </TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent align="end" side="top" className={cn("w-56", isMobile && "text-base")}>
-            {ruleSet.capabilities.printPreview && <DropdownMenuItem onClick={props.onPrintAll} className={cn(isMobile && "px-4 py-3")}>
-              <FileText className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              打开导出预览界面
-            </DropdownMenuItem>}
-            {ruleSet.capabilities.printPreview && <DropdownMenuSeparator />}
-            <DropdownMenuItem onClick={props.onQuickExportJSON} className={cn(isMobile && "px-4 py-3")}>
-              <FileJson className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              导出 JSON
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={props.onQuickExportPDF} className={cn(isMobile && "px-4 py-3")}>
-              <FileType className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              导出 PDF
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={props.onQuickExportHTML} className={cn(isMobile && "px-4 py-3")}>
-              <Code className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              导出 HTML
-            </DropdownMenuItem>
-            {ruleSet.id === "daggerheart" && <DropdownMenuItem
-              data-testid="export-dhol-item"
-              onClick={props.onOpenDholExport}
-              className={cn(isMobile && "px-4 py-3")}
-            >
-              <Send className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              发送到匕首港
-            </DropdownMenuItem>}
-            {ruleSet.capabilities.zootExport && (
-              <DropdownMenuItem
-                data-testid="export-zoot-item"
-                onClick={props.onOpenZootExport}
-                className={cn(isMobile && "px-4 py-3")}
-              >
-                <Send className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-                发送到 ZOOT
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button
                   data-testid="archive-menu-trigger"
                   className={cn(
                     "gap-1.5 bg-primary text-sm text-primary-foreground hover:bg-primary/90",
@@ -267,7 +203,70 @@ function MainModeContent(props: MainModeProps) {
           </TooltipContent>
         </Tooltip>}
 
-        {!isMobile && <DualPageToggle />}
+        {ruleSet.id === "rhodes-island" && !isMobile && <DualPageToggle />}
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  data-testid="export-menu-trigger"
+                  className={cn(
+                    "gap-1.5 bg-primary text-sm text-primary-foreground hover:bg-primary/90",
+                    isMobile ? "px-4 py-2.5" : "px-3 py-1.5",
+                  )}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  导出
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              <p>导出角色卡</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {ruleSet.capabilities.zootExport
+                    ? "导出为 PDF、HTML、JSON 或发送到 ZOOT"
+                    : "导出为 PDF、HTML 或 JSON"}
+              </p>
+            </TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align="end" side="top" className={cn("w-56", isMobile && "text-base")}>
+            {ruleSet.capabilities.printPreview && <DropdownMenuItem onClick={props.onPrintAll} className={cn(isMobile && "px-4 py-3")}>
+              <FileText className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
+              打开导出预览界面
+            </DropdownMenuItem>}
+            {ruleSet.capabilities.printPreview && <DropdownMenuSeparator />}
+            <DropdownMenuItem onClick={props.onQuickExportJSON} className={cn(isMobile && "px-4 py-3")}>
+              <FileJson className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
+              导出 JSON
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={props.onQuickExportPDF} className={cn(isMobile && "px-4 py-3")}>
+              <FileType className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
+              导出 PDF
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={props.onQuickExportHTML} className={cn(isMobile && "px-4 py-3")}>
+              <Code className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
+              导出 HTML
+            </DropdownMenuItem>
+            {ruleSet.id === "daggerheart" && <DropdownMenuItem
+              data-testid="export-dhol-item"
+              onClick={props.onOpenDholExport}
+              className={cn(isMobile && "px-4 py-3")}
+            >
+              <Send className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
+              发送到匕首港
+            </DropdownMenuItem>}
+            {ruleSet.capabilities.zootExport && (
+              <DropdownMenuItem
+                data-testid="export-zoot-item"
+                onClick={props.onOpenZootExport}
+                className={cn(isMobile && "px-4 py-3")}
+              >
+                <Send className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
+                发送到 ZOOT
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </>
   )
@@ -346,6 +345,7 @@ export function BottomDock(props: BottomDockProps) {
   return (
     <div
       data-ri-bottom-dock
+      data-dh-dock={!isPreviewMode && props.ruleSetId === "daggerheart" ? "" : undefined}
       className={cn(
         "fixed left-0 right-0 print:hidden",
         isMobile ? "bottom-8" : "bottom-4",

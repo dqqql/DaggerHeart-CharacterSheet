@@ -15,6 +15,7 @@ import { ExportPreviewShell } from "@/components/print/export-preview-shell"
 import { usePinnedCardsStore } from "@/lib/pinned-cards-store"
 import { PinnedCardWindow } from "@/components/ui/pinned-card-window"
 import { useTextModeStore } from "@/lib/text-mode-store"
+import { PROFESSION_THEMES, themeColors, type Appearance } from "@/character/appearance/theme"
 import { useDualPageStore } from "@/lib/dual-page-store"
 import { registerPages, getTabPages, resolveVisibleTabValue } from "@/lib/page-registry"
 import { CHARACTER_SHEET_PAGES, preloadVisibleSheetPages } from "@/components/layout/character-sheet-pages"
@@ -328,6 +329,15 @@ export default function Home() {
   const [isClient, setIsClient] = useState(false)
   // 添加移动设备检测
   const [isMobile, setIsMobile] = useState(false)
+  const profession = useSheetStore(state => state.sheetData.cards?.[0])
+  const [appearance, setAppearance] = useState<Appearance>("auto")
+  const colors = themeColors(appearance, profession)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("dh_editor_theme")
+      if (saved === "neutral" || (saved && Object.hasOwn(PROFESSION_THEMES, saved))) setAppearance(saved as Appearance)
+    } catch { /* A non-persistent editor can still change colors. */ }
+  }, [])
   
   // UI状态
   const [isPrintingAll, setIsPrintingAll] = useState(false)
@@ -440,14 +450,16 @@ export default function Home() {
   // Detect mobile layout changes.
   useEffect(() => {
     const checkIsMobile = () => {
-      setIsMobile(window.innerWidth <= 768 || 'ontouchstart' in window)
+      setIsMobile(navigationData.ruleSetId === "daggerheart"
+        ? window.innerWidth < 1024
+        : window.innerWidth <= 768 || "ontouchstart" in window)
     }
 
     checkIsMobile()
     window.addEventListener('resize', checkIsMobile)
 
     return () => window.removeEventListener('resize', checkIsMobile)
-  }, [])
+  }, [navigationData.ruleSetId])
 
   useEffect(() => {
     if (!officialImagePackHydrated) {
@@ -627,25 +639,22 @@ export default function Home() {
     return visibleTabs.map(tab => tab.tabValue || tab.id)
   }
 
-  const switchToNextPage = () => {
+  const spread = isDualPageMode && !isMobile && navigationData.ruleSetId === "daggerheart"
+  const turnPage = (step: number) => {
     const pages = getAvailablePages()
-    const currentIndex = pages.indexOf(currentTabValue)
-    // 循环：如果在最后一页，跳转到第一页
-    const nextIndex = currentIndex < pages.length - 1 ? currentIndex + 1 : 0
-    setCurrentTabValue(pages[nextIndex])
+    const index = pages.indexOf(spread ? leftTabValue : currentTabValue)
+    switchToPage(pages[(index + step + pages.length) % pages.length])
   }
-
-  const switchToPrevPage = () => {
-    const pages = getAvailablePages()
-    const currentIndex = pages.indexOf(currentTabValue)
-    // 循环：如果在第一页，跳转到最后一页
-    const prevIndex = currentIndex > 0 ? currentIndex - 1 : pages.length - 1
-    setCurrentTabValue(pages[prevIndex])
-  }
+  const switchToNextPage = () => turnPage(1)
+  const switchToPrevPage = () => turnPage(-1)
 
   const switchToPage = (pageValue: string) => {
     const pages = getAvailablePages()
     if (pages.includes(pageValue)) {
+      if (spread) {
+        setLeftTab(pageValue)
+        setRightTab(pages[(pages.indexOf(pageValue) + 1) % pages.length])
+      }
       setCurrentTabValue(pageValue)
     }
   }
@@ -695,6 +704,7 @@ export default function Home() {
         (document.activeElement as HTMLElement).contentEditable === 'true'
       )
 
+      if (document.activeElement?.closest('select,[role="tablist"],[role="dialog"],[role="menu"],[role="listbox"]')) return
       // 页面切换快捷键（无修饰键）
       if (ruleSet.capabilities.keyboardPageNavigation && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && !isPrintingAll && !characterManagementModalOpen && !isGuideOpen && !isInputFocused) {
         switch (event.key) {
@@ -756,7 +766,7 @@ export default function Home() {
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [characterList, currentCharacterId, characterManagementModalOpen, isPrintingAll, isGuideOpen, currentTabValue, visibleTabs, ruleSet.capabilities.keyboardPageNavigation])
+  }, [characterList, currentCharacterId, characterManagementModalOpen, isPrintingAll, isGuideOpen, currentTabValue, visibleTabs, spread, leftTabValue, setLeftTab, setRightTab, ruleSet.capabilities.keyboardPageNavigation])
 
   // 已移除聚焦卡牌变更处理函数 - 功能由双卡组系统取代
 
@@ -888,6 +898,9 @@ export default function Home() {
   return (
     <main
       data-ruleset={activeRuleSetId}
+      style={activeRuleSetId === "daggerheart" ? {
+        "--sheet-primary": colors.primary, "--sheet-secondary": colors.secondary,
+      } as React.CSSProperties : undefined}
       className={`min-w-0 w-full max-w-full mx-auto px-0 container ${RULE_SET_SHELL_CLASSES[ruleSet.id]} ${isMobile ? 'pb-32' : 'pb-20'
       }`}
     >
@@ -939,9 +952,36 @@ export default function Home() {
               </div>
             </div>
 
+            {ruleSet.id === "daggerheart" && <div className="dh-view-controls print:hidden">
+              <label>职业主题
+                <select value={appearance} onChange={event => {
+                  const value = event.target.value as Appearance
+                  setAppearance(value)
+                  try { localStorage.setItem("dh_editor_theme", value) } catch { /* session only */ }
+                }}>
+                  <option value="auto">跟随职业</option>
+                  <option value="neutral">中性灰</option>
+                  {Object.entries(PROFESSION_THEMES).map(([id, theme]) =>
+                    <option key={id} value={id}>{theme.name}</option>)}
+                </select>
+              </label>
+              <button type="button" onClick={handleModeToggle} title={hasCardImages ? "切换卡牌显示" : "请先在卡图设置导入官方卡图"}>
+                {isTextMode ? "文字模式" : "图片模式"}
+              </button>
+              {!isMobile && <button type="button" onClick={() => {
+                if (spread) setCurrentTabValue(leftTabValue)
+                else {
+                  const pages = getAvailablePages()
+                  setLeftTab(currentTabValue)
+                  setRightTab(pages[(pages.indexOf(currentTabValue) + 1) % pages.length])
+                }
+                useDualPageStore.getState().toggleDualPageMode()
+              }}>{spread ? "切换单页" : "切换双页"}</button>}
+            </div>}
+
             {/* 页面显示组件 */}
             <PageDisplay
-              isDualPageMode={isDualPageMode}
+              isDualPageMode={isDualPageMode && !isMobile}
               isMobile={isMobile}
               leftPageId={leftPageId}
               rightPageId={rightPageId}
@@ -950,7 +990,7 @@ export default function Home() {
               currentTabValue={currentTabValue}
               visibleTabs={visibleTabs}
               ruleSetId={navigationData.ruleSetId}
-              onSetLeftTab={setLeftTab}
+              onSetLeftTab={value => { setLeftTab(value); if (spread) setCurrentTabValue(value) }}
               onSetRightTab={setRightTab}
               onSetCurrentTab={setCurrentTabValue}
               onSwitchToPrevPage={switchToPrevPage}

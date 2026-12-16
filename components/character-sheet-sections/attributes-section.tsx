@@ -153,6 +153,7 @@ export const AttributesSection = memo(function AttributesSection() {
                       type="button"
                       onClick={() => handleSpellcastingToggle(attr.key)}
                       className={`ml-1 text-[14px] font-bold cursor-pointer transition-colors hover:scale-110 ${isSpellcasting ? "text-white" : "text-gray-600 print:hidden"}`}
+                      aria-pressed={isSpellcasting}
                       title="施法属性标记"
                       aria-label="施法属性标记"
                     >
@@ -165,8 +166,9 @@ export const AttributesSection = memo(function AttributesSection() {
                 const attrValue = formData[attr.key]
 
                 return (
-                  <div
-                    className={`w-2 h-2 rounded-full border border-white cursor-pointer ${isAttributeValue(attrValue) && attrValue.checked ? "bg-gray-800" : "bg-white"}`}
+                  <button type="button" role="checkbox" aria-label={attr.name + "已升级"}
+                    aria-checked={!!(isAttributeValue(attrValue) && attrValue.checked)}
+                    className={`dh-mark w-2 h-2 rounded-full border border-white cursor-pointer ${isAttributeValue(attrValue) && attrValue.checked ? "bg-gray-800" : "bg-white"}`}
                     onClick={() => handleBooleanChange(attr.key)}
                   />
                 )

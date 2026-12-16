@@ -137,6 +137,14 @@ describe('Daggerheart profession banner', () => {
     expect(container.querySelector('.dh-profession-editor')).toHaveValue('血猎人 - 鲜血&骸骨')
   })
 
+  it('keeps the full custom name and domain badges when a profession shares a preset name', () => {
+    const card = { id: 'custom-seraph', name: '神使', cardSelectDisplay: { item1: '辉耀', item2: '勇气' } } as StandardCard
+    const { container } = render(<ProfessionTitle card={card} name="神使 - 北境  -  辉耀&勇气" />)
+    expect(container.querySelector('.dh-profession-art')).toBeNull()
+    expect(container.querySelector('.dh-profession-label')).toHaveTextContent('神使 - 北境')
+    expect(container.querySelector('.dh-domain-badges')).toHaveTextContent('辉耀勇气')
+  })
+
   it('keeps preset profession artwork in place', () => {
     const preset = { id: 'Seraph', name: '神使', class: '神使' } as StandardCard
     const { container } = render(<ProfessionTitle card={preset} name="神使" />)

@@ -1,0 +1,120 @@
+/* Responsive SRD editor, adapted from AlchemiZhou/dhsheet 967ffff.
+   The other rule set and document previews retain their own dimensions. */
+@media screen and (max-width: 1023px) {
+  main[data-ruleset="daggerheart"] { padding-inline: 8px; }
+  main[data-ruleset="daggerheart"] :is([data-ri-utility-bar],[data-ri-mode-region]),
+  [data-dh-reader], [data-dh-reader] > div, [data-dh-reader] [role=tabpanel] {
+    min-width: 0; width: 100% !important; max-width: 100%;
+  }
+  main[data-ruleset="daggerheart"] [data-ri-utility-bar] > div > * { max-width: 100%; }
+  main[data-ruleset="daggerheart"] [data-ri-mode-card] { flex-wrap: wrap; }
+  .dh-view-controls :is(select,button) { min-height: 40px; }
+  [data-dh-reader] .a4-page {
+    width: 100% !important; max-width: 100%; height: auto !important; min-height: 0;
+  }
+  [data-dh-reader] .a4-page[data-dh-page] { padding: 0 12px 12px !important; }
+  [data-dh-reader] [data-ri-tabs] { overscroll-behavior-x: contain; }
+  [data-dh-reader] [role=tablist] { display: flex; width: max-content; min-width: 100%; height: 52px; }
+  [data-dh-reader] [role=tab] { flex: 1 0 auto; min-width: 92px; min-height: 44px; }
+  [data-dh-reader] [role=tablist] > div:last-child { position: sticky; right: 0; background: #ebeae6; z-index: 1; }
+  [data-dh-reader] [role=tablist] > div:last-child button { width: 44px; height: 44px; }
+  [data-dh-reader] .a4-page :is(input:not([type=checkbox]),textarea,select,[contenteditable=true]) { font-size: 16px !important; min-height: 40px; }
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 {
+    margin: 0 -12px 16px; padding: 0 12px 12px;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 56px; grid-template-rows: auto;
+    gap: 10px 8px;
+  }
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 > div:first-child {
+    grid-area: 1 / 1 / 2 / 3; margin-left: -12px; width: calc(100% + 12px); max-width: 264px;
+  }
+  [data-dh-reader] [data-dh-page] > .bg-gray-800 > div:last-child { grid-area: 1 / 3; }
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 .bg-gray-600 { height: 32px; font-size: 12px; }
+  [data-dh-reader] [data-identity=name] { grid-area: 2 / 1 / 3 / 4; }
+  [data-dh-reader] [data-identity=ancestry] { grid-area: 3 / 1 / 4 / 4; }
+  [data-dh-reader] [data-identity=community] { grid-area: 4 / 1; }
+  [data-dh-reader] [data-identity=subclass] { grid-area: 4 / 2 / 5 / 4; }
+  [data-dh-reader] .dh-mixed { grid-area: 5 / 1; }
+  [data-dh-reader] .dh-mixed button { width: 100%; height: 44px; font-size: 14px; justify-content: center; }
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 :is(label,.dh-mixed > span) { font-size: 12px; line-height: 18px; }
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 [data-identity] :is(.group,input:not([type=checkbox])) {
+    height: auto; min-height: 44px; font-size: 16px;
+  }
+  [data-dh-reader] [data-identity] .group button { font-size: 14px; }
+  [data-dh-reader] .group button[title="编辑名称"] { opacity: 1; }
+  [data-dh-reader] .dh-summary, [data-dh-reader] .dh-columns, [data-dh-reader] .dh-stories,
+  [data-dh-reader] [data-dh-upgrades-panel], [data-dh-reader] .martial-stance-tiers {
+    grid-template-columns: minmax(0,1fr);
+  }
+  [data-dh-reader] .dh-summary > div:nth-child(2) > .grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 6px; }
+  [data-dh-reader] .dh-summary > div:nth-child(2) .bg-gray-800 { min-height: 36px; }
+  [data-dh-reader] .dh-summary > div:nth-child(2) button { min-width: 20px; min-height: 28px; margin: 0; }
+  [data-dh-reader] .dh-defenses { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  [data-dh-reader] .dh-defenses .w-24 { width: 100%; height: 94px; }
+  [data-dh-reader] .dh-defenses > div:last-child > .flex > div:last-child { grid-column: 1 / -1; }
+  [data-dh-reader] .dh-defenses .grid { width: 100%; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; }
+  [data-dh-reader] .dh-defenses [role=checkbox] { height: 34px; }
+  [data-dh-reader] .dh-columns, [data-dh-reader] .dh-columns > div { gap: 22px; }
+  /* The level action normally slides out on hover. Keep it reachable on touch screens. */
+  [data-dh-reader] [data-level-control] > div:first-child { display: none; }
+  [data-dh-reader] [data-level-control] > div:last-child { max-width: none; opacity: 1; }
+  [data-dh-reader] [data-level-control] button { min-height: 40px; }
+  [data-dh-reader] .dh-panel { padding-inline: 9px; }
+  [data-dh-reader] .dh-resource-heading { flex-wrap: wrap; }
+  [data-dh-reader] .dh-limit :is(input,button) { height: 40px; width: 38px; }
+  [data-dh-reader] .dh-marks { grid-template-columns: repeat(6,minmax(0,1fr)) !important; gap: 4px; }
+  [data-dh-reader] .dh-marks button { height: 36px; }
+  [data-dh-reader] .dh-panel .group.h-6 { height: auto; min-height: 44px; }
+  [data-dh-reader] .dh-panel .group button { white-space: normal; overflow-wrap: anywhere; }
+  [data-dh-reader] .dh-panel .markdown-content { font-size: 15px; }
+  [data-dh-reader] .dh-back-header { margin-inline: -12px; flex-wrap: wrap; gap: 6px; font-size: 15px; }
+  [data-dh-reader] .dh-back-header p { padding: 0 12px 8px; }
+  [data-dh-reader] .dh-guide { margin-inline: 0; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14px; }
+  [data-dh-reader] .dh-guide > div:first-child { grid-column: 1 / -1; justify-self: center; }
+  [data-dh-reader] .dh-stories header { flex-wrap: wrap; gap: 6px; }
+  [data-dh-reader] .dh-deck > .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  [data-dh-reader] .dh-deck > .flex { flex-wrap: wrap; gap: 8px; }
+  [data-dh-reader] .dh-deck > .flex > .flex { flex-wrap: wrap; }
+  [data-dh-reader] .dh-deck > .flex button { min-height: 44px; }
+  [data-dh-reader] .dh-deck button[title="删除卡牌"] { display: none; }
+  [data-dh-reader] .dh-panel[aria-label="装备武器"] [role=checkbox] { width: 28px; height: 28px; }
+  [data-dh-reader] .dh-panel[aria-label="金币"] .cursor-pointer { width: 22px; height: 22px; }
+  [data-dh-reader] .dh-panel[aria-label="金币"] .gap-6 { flex-wrap: wrap; }
+  [data-dh-reader] .dh-panel[aria-label="希望点"] .justify-center { flex-wrap: wrap; }
+  [data-dh-reader] .dh-panel[aria-label="希望点"] .absolute.right-0 { position: static; width: 100%; justify-content: center; margin-top: 8px; }
+  [data-dh-reader] .dh-summary > div:nth-child(2) .dh-mark { min-width: 16px; min-height: 16px; }
+  [data-dh-reader] .dh-deck .h-16 { min-height: 88px; padding-bottom: 36px; }
+  [data-dh-reader] .dh-deck button[aria-label$="副本操作"] { min-width: 40px; line-height: 32px; }
+  [data-dh-reader] .dh-deck > .flex > .text-gray-500:last-child { display: none; }
+  [data-dh-reader] [data-sheet-tab="page4"] .a4-page > .grid,
+  [data-dh-reader] [data-sheet-tab="adventure-notes"] .a4-page > .grid { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  [data-dh-reader] .a4-page [style*="width: 12rem"] { width: 100% !important; }
+  [data-dh-reader] .beast-form-pagination, [data-dh-reader] .beast-form-tier-buttons, [data-dh-reader] .beast-form-step-buttons,
+  [data-dh-reader] [role=group] { flex-wrap: wrap; }
+  [data-dh-reader] .beast-form-entry { grid-template-columns: 1fr; }
+  [data-dh-reader] .beast-form-table-heading { display: none; }
+  [data-dh-reader] .beast-form-identity { background: #f5f4f1; }
+  [data-dh-reader] .beast-form-traits { font-size: 15px; }
+  [data-dh-dock] { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  [data-dh-dock] > div { padding-inline: 4px; }
+  [data-dh-dock] [data-ri-dock-panel] { width: min(100%,440px); border-radius: 18px; display: grid; grid-template-columns: repeat(5,1fr); padding: 5px; gap: 3px; }
+  [data-dh-dock] [data-ri-dock-panel] > div { display: contents; }
+  [data-dh-dock] [data-ri-dock-panel] > [data-orientation=vertical] { display: none; }
+  [data-dh-dock] [data-ri-dock-panel] button { width: 100%; min-width: 0; height: 50px; border-radius: 13px; padding: 0; flex-direction: column; gap: 2px; font-size: 12px; }
+  [data-dh-dock] [aria-label="打开卡牌抽屉"]::after { content: "卡牌"; }
+}
+@media screen and (max-width: 350px) {
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 > div:first-child { grid-area: 1 / 1 / 2 / 4; }
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 > div:last-child { grid-area: 2 / 3 / 4 / 4; }
+  [data-dh-reader] [data-identity=name] { grid-area: 2 / 1 / 3 / 3; }
+  [data-dh-reader] [data-identity=ancestry] { grid-area: 3 / 1 / 4 / 3; }
+}
+@media screen and (max-width: 470px) {
+  [data-dh-reader] .dh-guide { grid-template-columns: 1fr; }
+  [data-dh-reader] .dh-panel .grid-cols-10 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  [data-dh-reader] .dh-panel .grid-cols-10 > div { grid-column: auto; }
+  [data-dh-reader] .dh-panel .grid-cols-10 > div:first-child { grid-column: 1 / -1; }
+}
+@media screen and (min-width: 600px) and (max-width: 1023px) {
+  [data-dh-reader] .dh-deck > .grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  [data-dh-reader] .dh-marks { grid-template-columns: repeat(12,minmax(0,1fr)) !important; }
+}

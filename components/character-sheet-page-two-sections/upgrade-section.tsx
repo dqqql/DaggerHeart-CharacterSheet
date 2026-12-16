@@ -495,6 +495,7 @@ export function UpgradeSection({
 
         {tier === 1 && (
           <div
+            data-level-control=""
             className="group mt-8 -ml-1 inline-flex flex-row items-stretch rounded-r-md border border-l-0 border-gray-300 overflow-hidden print:hidden cursor-pointer"
             onClick={() => setIsLevelExpanded(prev => !prev)}
           >

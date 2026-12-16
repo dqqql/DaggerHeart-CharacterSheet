@@ -1,0 +1,93 @@
+/* SRD editor, adapted from AlchemiZhou/dhsheet 967ffff (GPL-3.0).
+   All layout rules stay outside the independent preview and print trees. */
+@media screen {
+  body:has(main[data-ruleset="daggerheart"]) { background: #f5f4f1; }
+  main[data-ruleset="daggerheart"] { max-width: none; color: #292929; }
+  main[data-ruleset="daggerheart"] :is([data-ri-utility-bar],[data-ri-mode-region],.dh-view-controls) {
+    margin-inline: auto; max-width: 100%;
+  }
+  main[data-ruleset="daggerheart"] [data-ri-utility-bar] > div { flex-wrap: wrap; gap: 6px; }
+  .dh-view-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+  .dh-view-controls label { display: inline-flex; align-items: center; gap: 6px; }
+  .dh-view-controls :is(select,button) { border: 1px solid #bbb9b2; border-radius: 5px; background: white; min-height: 32px; padding: 4px 10px; }
+  .dh-view-controls :is(select,button):hover { border-color: var(--sheet-primary); color: var(--sheet-primary); }
+  [data-dh-reader] [role=tablist] { background: #ebeae6; }
+  [data-dh-reader] [role=tab][data-state=active] { background: white; color: var(--sheet-primary); border-bottom: 2px solid currentColor; }
+  [data-dh-reader] .a4-page {
+    height: auto; min-height: 297mm; color: #292929; border-radius: 0;
+    box-shadow: 0 4px 24px #29292912; overflow-wrap: anywhere;
+  }
+  [data-dh-reader] .a4-page[data-dh-page] {
+    --dh-ink: var(--sheet-primary) !important;
+    --dh-accent: var(--sheet-secondary) !important;
+    padding: 0 16px 12px !important;
+  }
+  [data-dh-reader] .a4-page * { min-width: 0; }
+  [data-dh-reader] :is(input,textarea,[contenteditable=true]):hover { background-color: #f5f4f1; }
+  [data-dh-reader] :is(input,textarea,button,[role=checkbox]):focus-visible { outline: 2px solid var(--sheet-primary); outline-offset: 2px; }
+  [data-dh-reader] [data-dh-page="front"] > .bg-gray-800 {
+    display: grid; grid-template-columns: 264.43px minmax(0,1.2fr) minmax(0,1fr) 66px 56px;
+    grid-template-rows: repeat(2,minmax(35px,auto)); align-items: stretch; gap: 4px 8px;
+    margin: 0 -16px 22px; padding: 0 16px 8px 0; border-color: var(--dh-ink);
+  }
+  [data-dh-reader] [data-dh-page] > .bg-gray-800 > div:first-child {
+    grid-area: 1 / 1 / 3 / 2; height: auto; width: 100%; align-self: stretch;
+  }
+  [data-dh-reader] [data-dh-page] > .bg-gray-800 > div:first-child :is(.group,.dh-profession-choice) {
+    width: 100%; height: auto; overflow: visible;
+  }
+  [data-dh-reader] [data-dh-page] > .bg-gray-800 > div:nth-child(2),
+  [data-dh-reader] [data-dh-page] > .bg-gray-800 > div:nth-child(2) > div { display: contents; }
+  [data-dh-reader] [data-identity=name] { grid-area: 1 / 2; }
+  [data-dh-reader] [data-identity=ancestry] { grid-area: 1 / 3; }
+  [data-dh-reader] [data-identity=community] { grid-area: 2 / 2; }
+  [data-dh-reader] [data-identity=subclass] { grid-area: 2 / 3; }
+  [data-dh-reader] [data-identity] :is(input,.group) { width: 100% !important; }
+  [data-dh-reader] [data-identity] .group { flex: 1 1 auto; }
+  [data-dh-reader] [data-identity] .group > button:first-child { overflow-wrap: anywhere; white-space: normal; line-height: 1.35; }
+  [data-dh-reader] [data-dh-page] > .bg-gray-800 [data-identity] .group { min-height: 25px; height: auto; }
+  [data-dh-reader] [data-identity=ancestry] .group { flex: 1 1 0%; }
+  [data-dh-reader] [data-identity=ancestry] .group button { padding-inline: 3px; }
+  [data-dh-reader] .dh-mixed { grid-area: 1 / 4 / 3 / 5; align-self: center; width: auto; }
+  [data-dh-reader] [data-dh-page] > .bg-gray-800 > div:last-child { grid-area: 1 / 5 / 3 / 6; align-self: center; }
+  .dh-domain-badges { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+  .dh-domain-badges > span { font: 600 11px/1.5 sans-serif; padding: 0 5px; border-radius: 3px; background: white; }
+  [data-dh-reader] .dh-summary { grid-template-columns: 210px minmax(0,1fr); gap: 16px; margin-bottom: 22px; }
+  [data-dh-reader] .dh-defenses { display: grid; grid-template-columns: 74px 74px minmax(0,1fr); gap: 6px; }
+  [data-dh-reader] .dh-defenses > div:last-child,
+  [data-dh-reader] .dh-defenses > div:last-child > .flex { display: contents; }
+  [data-dh-reader] .dh-defenses .grid { gap: 3px; }
+  [data-dh-reader] .dh-defenses [role=checkbox] { width: 100%; height: 14px; }
+  [data-dh-reader] .dh-summary > div:nth-child(2) > .grid { gap: 6px; }
+  [data-dh-reader] .dh-summary > div:nth-child(2) > .grid > div > .bg-gray-800 { padding: 3px; min-height: 25px; }
+  [data-dh-reader] .dh-columns, [data-dh-reader] .dh-columns > div { gap: 18px; }
+  [data-dh-reader] .dh-panel { padding: 0 12px 12px; }
+  [data-dh-reader] .dh-summary > div:nth-child(2) .bg-gray-800 button[title$="来源说明"] { color: white; }
+  [data-dh-reader] .dh-summary > div:nth-child(2) .bg-gray-800 button[title$="来源说明"]:hover { background: #ffffff22; }
+  [data-dh-reader] .dh-summary .bg-gray-800 button[title="施法属性标记"] { color: #ffffff80; }
+  [data-dh-reader] .dh-summary .bg-gray-800 button[title="施法属性标记"][aria-pressed=true] { color: white; }
+  [data-dh-reader] .dh-summary .bg-gray-800 .dh-mark[aria-checked=true] { outline: 1px solid white; outline-offset: 1px; }
+  [data-dh-reader] .dh-deck button[title="删除卡牌"] { flex-shrink: 0; width: 18px; margin-left: 3px; }
+  [data-dh-reader] .dh-panel::before { border-color: var(--dh-ink); }
+  [data-dh-reader] .dh-panel > h3 { margin-bottom: 8px; }
+  [data-dh-reader] .dh-panel[aria-label="职业特性"] { flex: 1; min-height: 230px; }
+  [data-dh-reader] .dh-panel :is(.markdown-content,[contenteditable=true],textarea) {
+    max-height: none !important; overflow: visible; overflow-wrap: anywhere; white-space: pre-wrap;
+  }
+  [data-dh-reader] .dh-panel[aria-label="金币"] .gap-2 { gap: 3px; }
+  [data-dh-reader] .dh-back-header { margin: 0 -16px 20px; padding: 0 16px 0 0; gap: 16px; }
+  [data-dh-reader] .dh-back-header strong { margin: 0; flex-shrink: 0; }
+  [data-dh-reader] .dh-guide { grid-template-columns: 45mm repeat(2,minmax(0,1fr)); }
+  [data-dh-reader] .dh-stories header { border-color: var(--dh-ink); }
+  [data-dh-reader] .dh-stories textarea { display: block; field-sizing: content; min-height: 4lh; }
+  [data-dh-reader] .dh-answer textarea:first-child { min-height: 2lh; }
+  [data-dh-reader] .dh-stories section > textarea { min-height: 10lh; }
+  [data-dh-reader] .dh-upgrades { border-bottom-color: var(--dh-ink); }
+  [data-dh-reader] .dh-deck .border-blue-500 { border-color: var(--dh-ink); color: var(--dh-ink); background: #f5f4f1; }
+  [data-dh-reader] .dh-deck .h-16 { min-height: 64px; height: auto; padding-bottom: 20px; }
+  [data-dh-reader] .dh-deck .truncate { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+  [data-dh-reader] .dh-deck > .grid { gap: 22px 8px; }
+  [data-dh-reader] .dh-deck button[aria-label$="副本操作"] { min-width: 28px; line-height: 20px; border: 1px solid #ddd; }
+  [data-dh-dock] [data-ri-dock-panel] { background: #fffefbf2 !important; border-color: #29292924 !important; }
+  [data-dh-dock] [data-ri-dock-panel] button { background: var(--sheet-primary); color: white; }
+}

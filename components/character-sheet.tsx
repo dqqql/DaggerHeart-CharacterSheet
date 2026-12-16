@@ -697,7 +697,7 @@ export default memo(function CharacterSheet() {
 
   const daggerheart = ruleSet.id === "daggerheart"
   const defenses = (
-    <div className="flex gap-4">
+    <div className="dh-defenses flex gap-4">
       {!daggerheart && (
         <div className="flex flex-col items-center">
           <ImageUploadCrop
@@ -785,6 +785,16 @@ export default memo(function CharacterSheet() {
                   .map((_, i) => (
                     <div
                       key={`armor-box-${i}`}
+                      role="checkbox" aria-label={`护甲第 ${i + 1} 格`}
+                      aria-checked={!!armorBoxes?.[i] && i < calculatedArmorValue}
+                      tabIndex={i < calculatedArmorValue ? 0 : -1}
+                      aria-disabled={i >= calculatedArmorValue}
+                      onKeyDown={event => {
+                        if (event.key === " " && i < calculatedArmorValue) {
+                          event.preventDefault()
+                          updateArmorBox(i)
+                        }
+                      }}
                       className={`w-4 h-4 border ${i < calculatedArmorValue
                         ? "border-gray-800 cursor-pointer"
                         : "border-gray-400 border-dashed"
@@ -806,12 +816,13 @@ export default memo(function CharacterSheet() {
       {Array(6)
         .fill(0)
         .map((_, i) => (
-          <div
+          <button type="button" role="checkbox" aria-label={`熟练第 ${i + 1} 格`}
+            aria-checked={!!(Array.isArray(proficiency) && proficiency[i])}
             key={`prof-${i}`}
             className={`w-3 h-3 rounded-full border-2 border-gray-800 cursor-pointer ${Array.isArray(proficiency) && proficiency[i] ? "bg-gray-800" : "bg-white"
               }`}
             onClick={() => updateProficiency(i)}
-          ></div>
+          />
         ))}
     </div>
   )
