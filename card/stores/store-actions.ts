@@ -254,13 +254,14 @@ export const createStoreActions = (
   const builtinPayloads = new Map<RuleSetId, BuiltinPayload>();
   let customCardsLoaded = false;
   // The baseline belongs to the loaded store, not the start of the latest import.
-  let loadedIndex: string | null | undefined;
+  let baseline: { index: CustomCardIndex; raw: string | null } | undefined;
   function assertCurrentIndex() {
     if (isServer) return null;
     const actual = localStorage.getItem(STORAGE_KEYS.INDEX);
-    if (loadedIndex !== undefined && actual !== loadedIndex) {
-      if (!customCardsLoaded && !get().batches.size && actual === null) loadedIndex = null;
-      else throw new Error("卡库已在其他标签页变更，请刷新后重试。");
+    // During bootstrap the index can be replaced wholesale. Once initialized,
+    // even derived indexes (such as a different rule scope) share the baseline.
+    if (baseline && (customCardsLoaded || baseline.index === get().index) && baseline.raw !== actual) {
+      throw new Error("卡库已在其他标签页变更，请刷新后重试。");
     }
     return actual;
   }
@@ -274,7 +275,7 @@ export const createStoreActions = (
       batches: { ...index.batches, [BUILTIN_BATCH_ID]: { ...builtin, ...fullBuiltinSummary } },
     } : index;
     persistPackageChange(durable, expected, batch, retiredId);
-    loadedIndex = JSON.stringify(durable);
+    baseline = { index, raw: JSON.stringify(durable) };
     storageSizesLoaded = false;
   }
   let backgroundSetup: ReturnType<typeof setTimeout> | undefined;
@@ -440,7 +441,7 @@ export const createStoreActions = (
       }
     }
 
-    loadedIndex = null;
+    baseline = undefined;
     // Reset in-memory state
     set({
       cards: new Map(),
@@ -1667,7 +1668,7 @@ export const createStoreActions = (
         storedIndexSize = byteSize(indexPayload);
       }
 
-      loadedIndex = indexPayload;
+      baseline = { index: state.index, raw: indexPayload };
       // Retire legacy builtin payloads: metadata, including disabled status, lives in the index.
       const builtinKey = `${STORAGE_KEYS.BATCH_PREFIX}${BUILTIN_BATCH_ID}`;
       if (storedBatchSizes.has(builtinKey) || localStorage.getItem(builtinKey) !== null) {
@@ -1731,8 +1732,8 @@ export const createStoreActions = (
     try {
       // Load index
       const indexStr = localStorage.getItem(STORAGE_KEYS.INDEX);
-      loadedIndex = indexStr;
       if (!indexStr) {
+        baseline = { index: get().index, raw: null };
         console.log('[UnifiedCardStore] No custom cards index found');
         return;
       }
@@ -1834,6 +1835,7 @@ export const createStoreActions = (
       if (builtin) normalizedIndex.batches[BUILTIN_BATCH_ID] = createBatchIndexEntry(builtin);
       normalizedIndex.totalCards = cards.size;
       normalizedIndex.totalBatches = batches.size;
+      baseline = { index: normalizedIndex, raw: indexStr };
       set({
         index: normalizedIndex,
         batches,

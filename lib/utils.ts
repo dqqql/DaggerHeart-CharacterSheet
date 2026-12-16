@@ -113,7 +113,9 @@ export async function getCardImageUrlAsync(
   if ((card as StandardCard & { source?: CardSource }).source === CardSource.BUILTIN && card.id) {
     try {
       const { getOfficialImageUrl } = await import("@/lib/official-image-pack");
-      const blobUrl = await getOfficialImageUrl(card.id, card.officialImageKey);
+      const blobUrl = card.officialImageKey
+        ? await getOfficialImageUrl(card.id, card.officialImageKey)
+        : await getOfficialImageUrl(card.id);
       if (blobUrl) return blobUrl;
     } catch (error) {
       console.error(`[getCardImageUrlAsync] Failed to load official image:`, error);
