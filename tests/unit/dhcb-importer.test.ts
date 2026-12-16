@@ -1,9 +1,16 @@
+import { db } from "@/card/stores/image-service/database"
 import JSZip from 'jszip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CardSource, type ImportData } from '@/card/card-types'
+import { type ImportData } from '@/card/card-types'
 import { useUnifiedCardStore } from '@/card/stores/unified-card-store'
 import { DhcbImportError, importDhcbCardPackage } from '@/card/utils/dhcb-importer'
+
+vi.mock("@/card/stores/image-service/database", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/card/stores/image-service/database")>()
+  const { indexedDB, IDBKeyRange } = await import("fake-indexeddb")
+  return { ...actual, db: new actual.CardImageDB({ indexedDB, IDBKeyRange }), isIndexedDBAvailable: () => true }
+})
 
 function resetStoreState() {
   useUnifiedCardStore.setState({
@@ -85,100 +92,26 @@ describe('importDhcbCardPackage failure layering', () => {
     })
   })
 
-  it('reports orphan images through imageErrors and rolls back the imported batch', async () => {
-    const file = await createDhcbFile(createPackageImportData())
-
-    useUnifiedCardStore.setState((state) => ({
-      ...state,
-      batches: new Map([
-        [
-          'batch-orphan',
-          {
-            id: 'batch-orphan',
-            name: 'Orphan batch',
-            fileName: 'package.dhcb',
-            importTime: new Date().toISOString(),
-            cardCount: 1,
-            cardTypes: ['profession'],
-            size: 1,
-            disabled: false,
-            cardIds: ['card-2'],
-            isSystemBatch: false,
-          },
-        ],
-      ]),
-    }))
-
+  it('rejects orphan images before importing or writing a batch', async () => {
+    const file = await createDhcbFile(createPackageImportData(), ['orphan.png'])
     const store = useUnifiedCardStore.getState()
-    const removeBatchSpy = vi.spyOn(store, 'removeBatch').mockReturnValue(true)
-    vi.spyOn(store, 'importCards').mockResolvedValue({
-      success: true,
-      imported: 1,
-      errors: [],
-      warnings: ['normalized warning'],
-      batchId: 'batch-orphan',
-    })
-
+    const importSpy = vi.spyOn(store, 'importCards')
     await expect(importDhcbCardPackage(file)).rejects.toMatchObject({
       validationErrors: [],
-      warnings: ['normalized warning'],
-      imageErrors: [expect.stringContaining('card-1')],
+      imageErrors: [expect.stringContaining('orphan.png')],
     })
-    expect(removeBatchSpy).toHaveBeenCalledWith('batch-orphan')
+    expect(importSpy).not.toHaveBeenCalled()
+    expect(useUnifiedCardStore.getState().batches.size).toBe(0)
   })
 
-  it('reports image import failures through imageErrors and rolls back the imported batch', async () => {
+  it('leaves the index and cards unchanged if IndexedDB staging fails', async () => {
     const file = await createDhcbFile(createPackageImportData())
-
-    useUnifiedCardStore.setState((state) => ({
-      ...state,
-      batches: new Map([
-        [
-          'batch-image-import',
-          {
-            id: 'batch-image-import',
-            name: 'Image batch',
-            fileName: 'package.dhcb',
-            importTime: new Date().toISOString(),
-            cardCount: 1,
-            cardTypes: ['profession'],
-            size: 1,
-            disabled: false,
-            cardIds: ['card-1'],
-            isSystemBatch: false,
-          },
-        ],
-      ]),
-      cards: new Map([
-        [
-          'card-1',
-          {
-            id: 'card-1',
-            type: 'profession',
-            name: '守夜人',
-            batchId: 'batch-image-import',
-            source: CardSource.CUSTOM,
-          } as any,
-        ],
-      ]),
-    }))
-
-    const store = useUnifiedCardStore.getState()
-    const removeBatchSpy = vi.spyOn(store, 'removeBatch').mockReturnValue(true)
-    vi.spyOn(store, 'importCards').mockResolvedValue({
-      success: true,
-      imported: 1,
-      errors: [],
-      warnings: ['normalized warning'],
-      batchId: 'batch-image-import',
-    })
-    vi.spyOn(store, 'importBatchImages').mockRejectedValue(new Error('indexeddb unavailable'))
-
+    vi.spyOn(db.images, 'bulkAdd').mockRejectedValueOnce(new Error('indexeddb unavailable'))
     await expect(importDhcbCardPackage(file)).rejects.toMatchObject({
-      validationErrors: [],
-      warnings: ['normalized warning'],
-      imageErrors: [expect.stringContaining('indexeddb unavailable')],
+      validationErrors: [expect.stringContaining('indexeddb unavailable')],
     })
-    expect(removeBatchSpy).toHaveBeenCalledWith('batch-image-import')
+    expect(useUnifiedCardStore.getState().batches.size).toBe(0)
+    expect(useUnifiedCardStore.getState().cards.size).toBe(0)
   })
+
 })

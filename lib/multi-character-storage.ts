@@ -1,3 +1,5 @@
+import { visitCards } from "@/character/storage/card-references"
+import { importCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
 import { hydrateImages, prepareImages, removeArchive, stageImages, writeArchive } from "@/character/storage/images"
 import { commitStorage, roomKeys, writeVerified } from "@/character/storage/commit"
@@ -148,12 +150,37 @@ export function createNewCharacter(name: string, rule: RuleSetId = "daggerheart"
   return { ...createDefaultSheetData(rule), name: name || "新角色" }
 }
 
+// Compare only this archive's references on save. Scan the other archives
+// only after a held image is actually detached, once the edit has committed.
+const heldImages = new Map<string, Set<string>>()
+function attachmentKeys(data: Partial<SheetData>) {
+  const keys = new Set<string>()
+  visitCards(data, card => {
+    if (typeof card.packageImageKey === "string" && card.packageImageKey.startsWith("held:")) keys.add(card.packageImageKey)
+  })
+  return keys
+}
+
+function updateAttachments(id: string, data?: SheetData) {
+  const before = heldImages.get(id)
+  const current = data && attachmentKeys(data)
+  if (current?.size) heldImages.set(id, current)
+  else heldImages.delete(id)
+  const removed = [...(before ?? [])].filter(key => !current?.has(key))
+  if (removed.length) setTimeout(() => {
+    void import("@/card/stores/package-transaction")
+      .then(({ cleanupPackageImages }) => cleanupPackageImages(removed))
+      .catch(error => console.warn("保留未确认归属的卡图", error))
+  }, 0)
+}
+
 function writePayload(id: string, data: SheetData, item?: CharacterMetadata) {
   const lastModified = now()
   const record = { ...data, schemaVersion: CHARACTER_ARCHIVE_SCHEMA_VERSION,
     ruleSetId: normalizeRuleSetId(data.ruleSetId), archiveMeta: { ...item, lastModified } }
   delete record.includePageThreeInExport
   writeArchive(keyOf(id), record)
+  updateAttachments(id, data)
   return lastModified
 }
 
@@ -201,6 +228,7 @@ export function loadCharacterById(id: string): SheetData | null {
   try {
     const record = parseRecord(id)
     if (!record || record.archiveMeta?.deletedAt != null) return null
+    heldImages.set(id, attachmentKeys(record))
     const { schemaVersion, archiveMeta, ...data } = record
     if (schemaVersion === CHARACTER_ARCHIVE_SCHEMA_VERSION && data.ruleSetId) {
       if (!validateSheetData(data)) return null
@@ -258,8 +286,8 @@ export async function importArchive(name: string, data: SheetData, targetId?: st
   const id = targetId ?? generateCharacterId()
   const sourceId = getActiveCharacterId()
   const before = targetId ? localStorage.getItem(keyOf(id)) : null
-  const candidate = migrateSheetData(structuredClone(portableSheet(data)))
-  return stageImages(keyOf(id), candidate, () => {
+  const raw = migrateSheetData(structuredClone(portableSheet(data)))
+  return importCardImageAttachments(raw, candidate => stageImages(keyOf(id), candidate, () => {
     flushPendingSheetSaves()
     const list = loadCharacterList()
     if (sourceId !== getActiveCharacterId() || candidate.ruleSetId !== list.activeRuleSetId)
@@ -268,8 +296,9 @@ export async function importArchive(name: string, data: SheetData, targetId?: st
       throw new Error("目标存档已变化，请重新确认")
     const item = targetId ? list.characters.find(c => c.id === id) : add(list, id, name, candidate.ruleSetId)
     if (!item) throw new Error("找不到目标存档")
+    if (before) heldImages.set(id, attachmentKeys(JSON.parse(before)))
     return publish(list, item, candidate, !targetId)
-  })
+  }))
 }
 
 export function switchToRuleSet(rule: RuleSetId): RuleSetSwitchResult {
@@ -349,11 +378,14 @@ export function deleteCharacterById(id: string) {
   const list = readIndex() ?? emptyList()
   if (list.characters.some(c => c.id === id)) throw new Error("请先移入回收站")
   list.trash = list.trash.filter(c => c.id !== id)
+  try { heldImages.set(id, attachmentKeys(parseRecord(id) ?? {})) }
+  catch { /* Damaged trash can still be removed without guessing image ownership. */ }
   commitStorage([CHARACTER_LIST_KEY, ...roomKeys(id), keyOf(id)], () => {
     saveCharacterList(list)
     for (const room of roomKeys(id)) localStorage.removeItem(room)
     removeArchive(keyOf(id))
   })
+  updateAttachments(id)
   deactivateSheetArchive(id)
   return true
 }

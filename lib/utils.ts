@@ -34,7 +34,9 @@ export function getCardImageUrl(
   let imageUrl = card.imageUrl;
   
   // 如果当前卡片没有 imageUrl，尝试从 allCards 中查找同 ID 的卡片
-  if (!imageUrl && card.id) {
+  if (/^data:image\/(png|webp|jpeg|gif);base64,/i.test(imageUrl ?? "")) return imageUrl!;
+  if (card.editedInSheet && !imageUrl && !card.packageImageKey) return emptyCardUrl;
+  if (!imageUrl && card.id && !card.originalCard && !card.packageImageKey) {
     const store = useUnifiedCardStore.getState();
     if (store.initialized) {
       const foundCard = store.getCardById(card.id);
@@ -69,6 +71,7 @@ export function getCardImageUrl(
 
 export function getStaticCardImageUrl(card: StandardCard | undefined): string | null {
   if (!card) return null;
+  if (card.packageImageKey) return null;
   if (getCardRuleSetId(card) === 'rhodes-island') return getCardImageUrl(card);
   if ((card as StandardCard & { source?: CardSource }).source === CardSource.BUILTIN || card.hasLocalImage) return null;
   return getCardImageUrl(card);
@@ -92,6 +95,15 @@ export async function getCardImageUrlAsync(
     return emptyCardUrl;
   }
 
+  if (card.packageImageKey) {
+    try {
+      return await useUnifiedCardStore.getState().getImageUrl(card.packageImageKey) || getCardImageUrl(card);
+    } catch {
+      return getCardImageUrl(card);
+    }
+  }
+  if (card.editedInSheet && !card.hasLocalImage) return getCardImageUrl(card);
+
   // 罗德岛内置卡直接使用随应用发布的本地图片。
   if (getCardRuleSetId(card) === 'rhodes-island') {
     return getCardImageUrl(card, false);
@@ -101,7 +113,9 @@ export async function getCardImageUrlAsync(
   if ((card as StandardCard & { source?: CardSource }).source === CardSource.BUILTIN && card.id) {
     try {
       const { getOfficialImageUrl } = await import("@/lib/official-image-pack");
-      const blobUrl = await getOfficialImageUrl(card.id);
+      const blobUrl = card.officialImageKey
+        ? await getOfficialImageUrl(card.id, card.officialImageKey)
+        : await getOfficialImageUrl(card.id);
       if (blobUrl) return blobUrl;
     } catch (error) {
       console.error(`[getCardImageUrlAsync] Failed to load official image:`, error);

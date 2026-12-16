@@ -143,3 +143,18 @@ describe('希望与恐惧 preinstall', () => {
     expect(write.mock.calls.some(([key]) => key === seedKey)).toBe(false)
   })
 })
+
+it("restores the removable preinstalled pack explicitly after deletion", async () => {
+  localStorage.clear()
+  try {
+    const store = makeStore()
+    await store.getState().initializeSystem()
+    const [batch] = hopeFearBatches(store)
+    store.getState().removeBatch(batch.id)
+    expect((await store.getState().restoreHopeFearPack()).success).toBe(true)
+    expect(hopeFearBatches(store)).toHaveLength(1)
+    expect(hopeFearBatches(store)[0].packageId).toBe("hope-fear-v1")
+  } finally {
+    localStorage.clear()
+  }
+})

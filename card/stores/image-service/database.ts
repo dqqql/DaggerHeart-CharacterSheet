@@ -3,7 +3,7 @@
  * Manages two tables: editorImages (for card editor) and images (for imported batches)
  */
 
-import Dexie, { Table } from 'dexie';
+import Dexie, { Table, type DexieOptions } from 'dexie';
 
 /**
  * Image record structure
@@ -24,8 +24,8 @@ export class CardImageDB extends Dexie {
   images!: Table<ImageRecord, string>;
   officialImages!: Table<ImageRecord, string>;
 
-  constructor() {
-    super('CardImageDB');
+  constructor(options?: DexieOptions) {
+    super('CardImageDB', options);
 
     this.version(1).stores({
       editorImages: 'key, createdAt',  // Editor temporary images

@@ -114,7 +114,7 @@ export function CardHoverPreview({ card, isTextMode = false }: CardHoverPreviewP
     }
 
     // 文字模式下使用 SelectableCard 组件
-    if (isTextMode && card.type !== CardType.Domain) {
+    if (card.editedInSheet || (isTextMode && card.type !== CardType.Domain)) {
         return (
             <div className="shadow-lg">
                 <SelectableCard

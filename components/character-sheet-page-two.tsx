@@ -12,6 +12,7 @@ import {
 import { useSheetStore, useSafeSheetData } from "@/lib/sheet-store"
 import { createEmptyCard, isEmptyCard, type StandardCard } from "@/card/card-types"
 import { showFadeNotification } from "@/components/ui/fade-notification"
+import { holdCard } from "@/lib/held-card"
 import { applyUpgrade, undoUpgrade } from "@/lib/growth"
 import type { CardChoice } from "./character-sheet-page-two-sections/upgrade-section"
 import { PermanentEffects } from "./domain-card-effects/permanent-effects"
@@ -76,7 +77,7 @@ function CharacterSheetBack() {
 
     setFormData((prev) => {
       const newCards = [...(prev.cards || [])]
-      newCards[index] = card
+      newCards[index] = prev.ruleSetId === "daggerheart" && !isEmptyCard(card) && !card.instanceId ? holdCard(card) : card
       return { ...prev, cards: newCards }
     })
 
@@ -92,7 +93,7 @@ function CharacterSheetBack() {
 
     setFormData((prev) => {
       const newInventoryCards = [...(prev.inventory_cards || createEmptyInventoryCards())]
-      newInventoryCards[index] = card
+      newInventoryCards[index] = prev.ruleSetId === "daggerheart" && !isEmptyCard(card) && !card.instanceId ? holdCard(card) : card
       return { ...prev, inventory_cards: newInventoryCards }
     })
 

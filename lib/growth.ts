@@ -1,3 +1,4 @@
+import { holdCard } from "./held-card"
 import { v4 as uuid } from "uuid"
 import { createEmptyCard, isEmptyCard, type StandardCard } from "@/card/card-types"
 import type { CharacterAttributeKey } from "@/types/preset-equipment"
@@ -140,7 +141,7 @@ export function applyUpgrade(data: SheetData, key: string, index: number, choice
       if (choice.slot < 5 || choice.slot >= 20 || !isEmptyCard(data.cards[choice.slot]) || isEmptyCard(choice.card)) return {}
       const instanceId = uuid()
       next.cards = [...data.cards]
-      next.cards[choice.slot] = { ...choice.card, instanceId }
+      next.cards[choice.slot] = { ...holdCard(choice.card), instanceId }
       effect = { type: "card", instanceId }
       break
     }

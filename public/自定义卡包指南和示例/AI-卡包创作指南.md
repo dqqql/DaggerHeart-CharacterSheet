@@ -1,3 +1,10 @@
+## 导入和更新须知
+
+- 按六种数组输出：`profession`、`ancestry`、`community`、`subclass`、`domain`、`variant`，只输出需要的类型。卡牌填写稳定 ID，全包不重复，且不与其他已安装包（含停用包）共用 ID；升级版本只给已有卡牌保留原 ID。
+- 正式发布时使用作者限定的稳定 `packageId`（例如 `my-studio.sea-campaign`），与名称、作者、版本、描述一起写在顶层。更新增加版本号，不改 `packageId`。其他包里的定义应注明前置依赖，不复制它的卡牌。
+- 纯文本交付 JSON。带图片交付 ZIP 或 DHCB：根目录放 `cards.json`；图放 `images/<cardId>.<png|webp|jpg|jpeg|gif|svg>`。每张图片只能对应一张存在的卡牌，不能重名。不要生成官方图片包的 manifest，不要输出本地绝对路径或临时 blob URL。
+- AI 直接给出合法、可解析的 JSON；不要把 Markdown 代码围栏写进文件。安装前可用卡包管理页试导入，复制报错后只提交必要的卡包信息。
+
 # **DaggerHeart 卡包AI创作指南**
 
 ## **第一部分：核心任务与高级原则**

@@ -38,6 +38,13 @@ export interface RhodesIslandCardState {
 export interface StandardCard {
   /** Stable within a sheet, unlike the catalogue ID or current slot. */
   instanceId?: string
+  /** Immutable image storage key; not the printed/catalogue ID. */
+  packageImageKey?: string
+  /** Source at selection time, kept even when the catalogue changes. */
+  originalCard?: StandardCard
+  editedInSheet?: boolean
+  updatedFromLibrary?: boolean
+  officialImageKey?: string
   standarized: boolean
   /** 内置卡所属规则；历史卡缺失时视为 daggerheart。 */
   ruleset?: "daggerheart" | "rhodes-island"
@@ -197,6 +204,9 @@ export interface VariantTypeDefinition {
 
 // 新的导入数据格式定义 - 支持原始卡牌类型
 export interface ImportData {
+  /** Stable publisher-qualified pack identity across versions. */
+  packageId?: string;
+  cards?: StandardCard[]; // early exported ZIP bundles
   name?: string;        // 卡牌包名称
   version?: string;     // 版本
   description?: string; // 描述
