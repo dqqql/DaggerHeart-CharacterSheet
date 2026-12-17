@@ -1,3 +1,4 @@
+import { upgradeChecked } from "./upgrade-checks"
 import { holdCard } from "./held-card"
 import { v4 as uuid } from "uuid"
 import { createEmptyCard, isEmptyCard, type StandardCard } from "@/card/card-types"
@@ -83,7 +84,7 @@ export function checked(data: SheetData, key: string, index: number, value: bool
 }
 
 export function applyUpgrade(data: SheetData, key: string, index: number, choice: Choice): Partial<SheetData> {
-  if (data.checkedUpgrades?.[key]?.[index] && (choice.type !== "card" || data.growth?.choices?.[key])) return {}
+  if (upgradeChecked(data, key, index) && (choice.type !== "card" || data.growth?.choices?.[key])) return {}
   const growth = { ...data.growth }
   const next: Partial<SheetData> = { growth, checkedUpgrades: checked(data, key, index, true) }
   let effect: Contribution
@@ -151,7 +152,7 @@ export function applyUpgrade(data: SheetData, key: string, index: number, choice
 }
 
 export function undoUpgrade(data: SheetData, key: string, index: number, removeCard = false): Partial<SheetData> {
-  if (!data.checkedUpgrades?.[key]?.[index]) return {}
+  if (!upgradeChecked(data, key, index)) return {}
   const next: Partial<SheetData> = { checkedUpgrades: checked(data, key, index, false) }
   const choices = { ...data.growth?.choices }
   const effect = choices[key]

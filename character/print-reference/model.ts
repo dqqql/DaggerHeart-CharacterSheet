@@ -1,3 +1,4 @@
+import { upgradeChecked } from "@/lib/upgrade-checks";
 import type { SheetData } from "@/lib/sheet-data";
 import { getDisplayedAttributeValue } from "@/lib/preset-equipment";
 import { createProfessionStory } from "@/character/profession-setup/story";
@@ -104,16 +105,9 @@ export function referenceCheckValue(name: string, sheet: SheetData): boolean {
     ].indexOf(match[2]);
     const tier = "tier" + (Number(match[1]) - 1);
     const slot = Number(match[3]) - 1;
-    const state = sheet.checkedUpgrades;
-    // Proficiency and multiclass spend two boxes with one action.
-    // Older saves store one flag per row. Never fan it out across repeats.
-    const pair = row === 7 || row === 8;
     const key = tier + "-" + row;
-    return (
-      (pair ? state?.[key]?.[row] : state?.[key + "-" + slot]?.[row]) ??
-      ((pair || slot === 0) &&
-        (state?.[key]?.[row] ?? state?.[tier]?.[row] ?? false))
-    );
+    const pair = row === 7 || row === 8;
+    return upgradeChecked(sheet, pair ? key : key + "-" + slot, row);
   }
   return false;
 }

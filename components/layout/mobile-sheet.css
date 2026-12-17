@@ -54,6 +54,20 @@
   [data-dh-reader] .dh-defenses .grid { width: 100%; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; }
   [data-dh-reader] .dh-defenses [role=checkbox] { height: 34px; }
   [data-dh-reader] .dh-columns, [data-dh-reader] .dh-columns > div { gap: 22px; }
+  /* Keep the ink squares small inside separate touch targets. */
+  [data-dh-reader] [data-upgrade-boxes] { gap: 4px; }
+  [data-dh-reader] [data-upgrade-boxes] > button {
+    display: grid; place-items: center; width: 40px; height: 44px;
+    background: transparent; border: 0; padding: 0;
+  }
+  [data-dh-reader] [data-upgrade-boxes] > button::before {
+    content: ""; width: 18px; height: 18px; border: 1px solid #1f2937; background: white;
+  }
+  [data-dh-reader] [data-upgrade-boxes] > button[aria-pressed=true]::before { background: #1f2937; }
+  [data-dh-reader] [data-upgrade-boxes="paired"] { gap: 0; }
+  [data-dh-reader] [data-upgrade-boxes="paired"] > button::before { border-width: 2px; }
+  [data-dh-reader] [data-upgrade-boxes="paired"] > button:first-child::before { justify-self: end; border-right-width: 1px; }
+  [data-dh-reader] [data-upgrade-boxes="paired"] > button:last-child::before { justify-self: start; border-left-width: 1px; }
   /* The level action normally slides out on hover. Keep it reachable on touch screens. */
   [data-dh-reader] [data-level-control] > div:first-child { display: none; }
   [data-dh-reader] [data-level-control] > div:last-child { max-width: none; opacity: 1; }

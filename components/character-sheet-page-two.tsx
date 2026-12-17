@@ -13,6 +13,7 @@ import { useSheetStore, useSafeSheetData } from "@/lib/sheet-store"
 import { createEmptyCard, isEmptyCard, type StandardCard } from "@/card/card-types"
 import { showFadeNotification } from "@/components/ui/fade-notification"
 import { holdCard } from "@/lib/held-card"
+import { upgradeChecked } from "@/lib/upgrade-checks"
 import { applyUpgrade, undoUpgrade } from "@/lib/growth"
 import type { CardChoice } from "./character-sheet-page-two-sections/upgrade-section"
 import { PermanentEffects } from "./domain-card-effects/permanent-effects"
@@ -141,7 +142,7 @@ function CharacterSheetBack() {
   const handleUpgradeCheck = (checkKeyOrTier: string, index: number) => {
     const tierMatch = checkKeyOrTier.match(/^(tier\d+)/)
     const tier = tierMatch ? tierMatch[1] : checkKeyOrTier
-    const currentlyChecked = safeFormData.checkedUpgrades?.[checkKeyOrTier as keyof typeof safeFormData.checkedUpgrades]?.[index] ?? false
+    const currentlyChecked = isUpgradeChecked(checkKeyOrTier, index)
     const newCheckedState = !currentlyChecked
 
     const tierNum = parseInt(tier.replace("tier", ""))
@@ -374,9 +375,7 @@ function CharacterSheetBack() {
     toggleUpgradeCheckbox(checkKeyOrTier, index, newCheckedState)
   }
 
-  const isUpgradeChecked = (tier: string, index: number): boolean => {
-    return !!safeFormData.checkedUpgrades?.[tier as keyof typeof safeFormData.checkedUpgrades]?.[index]
-  }
+  const isUpgradeChecked = (key: string, index: number) => upgradeChecked(safeFormData, key, index)
 
   const getUpgradeOptions = (tier: number): UpgradeOption[] => {
     const baseUpgrades: UpgradeOption[] = [...upgradeOptionsData.baseUpgrades]

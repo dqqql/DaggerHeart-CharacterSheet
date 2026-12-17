@@ -290,7 +290,7 @@ export function UpgradeSection({
                   }}
                 >
                   <PopoverAnchor asChild>
-                    <span className={`flex flex-shrink-0 items-center justify-end mt-px ${option.doubleBox && option.boxCount === 2 ? '' : 'gap-px'}`} style={{ minWidth: '3.2em' }}>
+                    <span data-upgrade-boxes={option.doubleBox ? "paired" : "single"} className={`flex flex-shrink-0 items-center justify-end mt-px ${option.doubleBox && option.boxCount === 2 ? '' : 'gap-px'}`} style={{ minWidth: '3.2em' }}>
                       {Array(option.boxCount).fill(null).map((_, i) => {
                   const checkKey = option.doubleBox ? `${tierKey}-${optionStateIndex}` : `${tierKey}-${optionStateIndex}-${i}`
                   return (
@@ -349,7 +349,7 @@ export function UpgradeSection({
                   </PopoverContent>
                 </Popover>
               ) : (
-                <span className={`flex flex-shrink-0 items-center justify-end mt-px ${option.doubleBox && option.boxCount === 2 ? '' : 'gap-px'}`} style={{ minWidth: '3.2em' }}>
+                <span data-upgrade-boxes={option.doubleBox ? "paired" : "single"} className={`flex flex-shrink-0 items-center justify-end mt-px ${option.doubleBox && option.boxCount === 2 ? '' : 'gap-px'}`} style={{ minWidth: '3.2em' }}>
                   {Array(option.boxCount).fill(null).map((_, i) => {
                     const checkKey = option.doubleBox ? `${tierKey}-${optionStateIndex}` : `${tierKey}-${optionStateIndex}-${i}`
                     return (
