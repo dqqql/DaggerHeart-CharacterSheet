@@ -146,6 +146,17 @@ describe("Home page navigation ruleset integration", () => {
     vi.useRealTimers()
   })
 
+  it("retains the title supplied by route metadata on mount", () => {
+    const previous = document.title
+    try {
+      document.title = "匕首之心角色卡生成器"
+      render(<Home />)
+      expect(document.title).toBe("匕首之心角色卡生成器")
+    } finally {
+      document.title = previous
+    }
+  })
+
   it("keeps Daggerheart arrow and number shortcuts active when showing the shortcut hint", async () => {
     vi.useFakeTimers()
     const { container } = render(<Home />)

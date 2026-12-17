@@ -140,11 +140,9 @@ import { useCharacterManagement } from "@/hooks/use-character-management"
 import { useExportHandlers } from "@/hooks/use-export-handlers"
 import { useSheetAutoSave } from "@/hooks/use-sheet-auto-save"
 
-const loadPrintHelper = () => import("./print-helper")
 const loadPrintPageRenderer = () => import("@/components/print/print-page-renderer")
   .then(mod => ({ default: mod.PrintPageRenderer }))
 const OutputDialog = dynamic(() => import("@/components/print/output-dialog"), { ssr: false })
-const PrintHelper = lazy(loadPrintHelper)
 const PrintPageRenderer = lazy(loadPrintPageRenderer)
 
 async function withPrintPages(handler: () => Promise<void>) {
@@ -152,7 +150,6 @@ async function withPrintPages(handler: () => Promise<void>) {
     const snapshot = useSheetStore.getState().sheetData
     await Promise.all([
       preloadVisibleSheetPages(snapshot),
-      loadPrintHelper(),
       loadPrintPageRenderer(),
     ])
     if (snapshot !== useSheetStore.getState().sheetData) {
@@ -423,8 +420,6 @@ export default function Home() {
   // Client-only initialization
   useEffect(() => {
     setIsClient(true)
-    // Set the default page title.
-    document.title = "Character Sheet"
 
     // Show the shortcut hint briefly after mount.
     const timer = setTimeout(() => {
@@ -617,19 +612,6 @@ export default function Home() {
 
 
 
-  // Effect for handling "Print All Pages" - 移除自动打印功能
-  // useEffect(() => {
-  //   if (isPrintingAll) {
-  //     const printTimeout = setTimeout(() => {
-  //       window.print();
-  //       setIsPrintingAll(false);
-  //     }, 500);
-
-  //     return () => {
-  //       clearTimeout(printTimeout);
-  //     };
-  //   }
-  // }, [isPrintingAll])
 
   // 切换建卡指引显示状态
   const toggleGuide = () => {
@@ -818,7 +800,6 @@ export default function Home() {
       <PrintProvider containerRef={printContainerRef}>
         <PrintReadyChecker onSkipWaiting={handleSkipWaiting}>
           <ExportPreviewShell ruleSetId={activeRuleSetId}>
-            <PrintHelper />
 
             {/* 顶部提示横条 - 只在屏幕上显示，打印时隐藏 */}
             <div className="fixed top-0 left-0 right-0 z-[70] print:hidden">

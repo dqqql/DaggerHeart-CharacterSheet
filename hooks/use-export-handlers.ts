@@ -110,38 +110,30 @@ export function useExportHandlers({
     }
   }, [])
 
-  const handleQuickExportPDF = useCallback(async () => {
+  // Rhodes keeps its original print tree. The root layout already mounts
+  // PrintHelper, and Next owns the title outside the temporary print session.
+  const quickExport = useCallback(async (format: "PDF" | "HTML") => {
+    const previousTitle = document.title
+    const snapshot = useSheetStore.getState().sheetData
     try {
-      console.log("[ExportHandlers] Starting quick PDF export")
       await handlePrintAll()
       await waitForAllImagesLoaded()
-      window.print()
-
-      setTimeout(() => {
-        setIsPrintingAll(false)
-        document.title = "Character Sheet"
-      }, 300)
+      if (format === "PDF") {
+        window.print()
+      } else {
+        await exportHTMLSnapshot(snapshot)
+      }
     } catch (error) {
-      console.error("[ExportHandlers] Quick PDF export failed:", error)
-      alert(`PDF导出失败: ${error instanceof Error ? error.message : "未知错误"}`)
+      console.error("[ExportHandlers] Quick export failed:", error)
+      alert(format + " 导出失败：" + (error instanceof Error ? error.message : "未知错误"))
+    } finally {
+      document.title = previousTitle
       setIsPrintingAll(false)
-      document.title = "Character Sheet"
-    }
-  }, [handlePrintAll, setIsPrintingAll])
-
-  const handleQuickExportHTML = useCallback(async () => {
-    try {
-      const snapshot = useSheetStore.getState().sheetData
-      await handlePrintAll()
-      await waitForAllImagesLoaded()
-      await exportHTMLSnapshot(snapshot)
-      setIsPrintingAll(false)
-      document.title = "Character Sheet"
-    } catch (error) {
-      console.error("[ExportHandlers] Quick HTML export failed:", error)
-      alert(`HTML导出失败: ${error instanceof Error ? error.message : "未知错误"}`)
     }
   }, [handlePrintAll, exportHTMLSnapshot, setIsPrintingAll])
+
+  const handleQuickExportPDF = useCallback(() => quickExport("PDF"), [quickExport])
+  const handleQuickExportHTML = useCallback(() => quickExport("HTML"), [quickExport])
 
   // JSON needs neither a print tree nor an asynchronous image wait.
   const handleQuickExportJSON = handleExportJSON

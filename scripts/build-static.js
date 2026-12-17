@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const assert = require("node:assert/strict")
+const checkStaticOutput = require("./check-static-output")
 const fs = require("fs")
 const path = require("path")
 const { spawnSync } = require("child_process")
@@ -48,15 +48,8 @@ function buildStatic() {
   run(process.execPath, [path.join(__dirname, "optimize-images.js")])
   run(process.execPath, [nextCli, "build"])
   removeRootTextFiles()
-  for (const file of ["index.html", "card-manager.html"]) {
-    const html = fs.readFileSync(path.join(outDir, file), "utf8")
-    assert(html.includes('src="/_next/'), file + " must load scripts from the site root")
-    assert(!html.includes("/DaggerHeart-CharacterSheet/_next/"), file + " uses the old Pages prefix")
-  }
-  for (const file of ["gm-panel.html", "card-editor.html"]) {
-    assert(!fs.existsSync(path.join(outDir, file)), "Retired route: " + file)
-  }
   run(process.execPath, [path.join(__dirname, "extract-css.js")])
+  checkStaticOutput()
 }
 
 buildStatic()

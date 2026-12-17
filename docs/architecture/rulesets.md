@@ -94,3 +94,9 @@ At minimum:
 8. Update card classification as well as card conversion. `getCardRuleSetId()` in `lib/ruleset.ts` currently returns `rhodes-island` only for that explicit tag and maps every other tagged or untagged card to `daggerheart`; teach it the new stable ID while preserving untagged-card compatibility. Then verify `cardsByRuleSetAndType` isolates the new cards without changing existing card IDs.
 9. Cover registry contract, default isolation, migration/load/save recovery, finalization order and results, page/capability visibility, switcher cycling, card classification/index/filter/order, and JSON/HTML/PDF export behavior.
 10. Run `pnpm exec tsc --noEmit`, `pnpm test:review-gates`, `pnpm test:run -- --reporter=dot`, and `pnpm build`, then perform the manual creation/edit/import/export/print checks for every ruleset.
+
+## Export boundaries
+
+The SRD export dialog snapshots the active sheet when opened. `character/print-reference/` lays out only the requested groups in a separate document. Displayed resource maxima belong to the print view. Recovery data keeps the stored bases. Rhodes uses the existing quick export tree and ZOOT adapter. Both paths use the root print helper.
+
+Use `portableSheet` and the card image attachment helpers for recovery files. Never use a backup as a room request. The SRD adapter in `lib/dhol-client.ts` selects public fields and sends the computed desktop view. A missing legacy spellcast flag and an explicit cleared flag have different meanings. The common contract fixture is `tests/fixtures/dhol/p7-v2.json`.

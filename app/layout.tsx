@@ -11,7 +11,8 @@ import PrintHelper from "./print-helper"
 
 export const metadata: Metadata = {
   title: "DaggerHeart Character Sheet | 匕首之心角色卡生成器",
-  description: "免费开源的DaggerHeart（匕首之心/匕首心）TTRPG角色卡生成器和管理工具。支持中英双语，在线创建、编辑和打印你的DaggerHeart桌游角色。Free open-source character sheet creator for DaggerHeart TTRPG by Critical Role.",
+  description: "在浏览器中创建、管理和打印匕首之心与罗德岛角色。角色保存在本机，支持 JSON 和独立 HTML 备份。",
+  alternates: { canonical: "https://dhsheet.top/" },
   keywords: [
     "DaggerHeart",
     "匕首之心",
@@ -35,7 +36,6 @@ export const metadata: Metadata = {
     url: "https://dhsheet.top/",
     type: "website",
     locale: "zh_CN",
-    alternateLocale: "en_US",
     title: "DaggerHeart Character Sheet | 匕首之心角色卡生成器",
     description: "免费开源的DaggerHeart（匕首之心）TTRPG角色卡生成器和管理工具",
     siteName: "DaggerHeart Character Sheet",
@@ -53,7 +53,6 @@ export const metadata: Metadata = {
       follow: true,
     },
   },
-  generator: "v0.dev",
 }
 
 export const viewport = {
@@ -74,7 +73,7 @@ export default function RootLayout({
     "@type": "WebApplication",
     "name": "DaggerHeart Character Sheet",
     "alternateName": ["匕首之心角色卡生成器", "匕首心车卡器"],
-    "description": "免费开源的DaggerHeart（匕首之心）TTRPG角色卡生成器和管理工具。支持中英双语，在线创建、编辑和打印你的DaggerHeart桌游角色。",
+    "description": metadata.description,
     "url": "https://dhsheet.top/",
     "applicationCategory": "GameApplication",
     "operatingSystem": "Any",
@@ -87,7 +86,7 @@ export default function RootLayout({
       "@type": "Person",
       "name": "RidRisR"
     },
-    "inLanguage": ["zh-CN", "en-US"],
+    "inLanguage": "zh-CN",
     "genre": ["Tabletop RPG", "TTRPG", "DaggerHeart"],
     "keywords": "DaggerHeart, 匕首之心, character sheet, 角色卡, TTRPG, Critical Role, 车卡器",
     "isAccessibleForFree": true,
