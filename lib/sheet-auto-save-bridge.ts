@@ -1,3 +1,4 @@
+import { ArchiveConflict } from "@/character/storage/commit"
 import { reportSaving, reportFailure, trackSave } from "@/character/storage/save-state"
 import { assertImagesSaved, flushImageWrites } from "@/character/storage/images"
 import type { SheetData } from "@/lib/sheet-data"
@@ -91,7 +92,7 @@ export function subscribeToSheetAutoSave({
     } catch (error) {
       reportFailure(error)
       pending ??= snapshot
-      onError?.(error, snapshot.characterId)
+      if (!(error instanceof ArchiveConflict)) onError?.(error, snapshot.characterId)
       throw error
     }
   }

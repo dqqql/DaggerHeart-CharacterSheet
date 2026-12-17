@@ -1,4 +1,4 @@
-import { writeVerified } from "./commit"
+import { observedArchiveKey, assertArchiveCurrent, writeVerified } from "./commit"
 import type { Table } from "dexie"
 
 const fields = ["characterImage", "companionImage"] as const
@@ -30,6 +30,7 @@ function enqueue(job: () => Promise<void>) {
 }
 
 export function assertImagesSaved(key: string) {
+  assertArchiveCurrent(key)
   if (uploads.has(key)) throw new Error("图片尚未保存，请稍后重试")
 }
 
@@ -80,7 +81,7 @@ export function hydrateImages(key: string, record: ImageFields) {
     }
     record[field] = asset.url
   }
-  Object.assign(record, uploads.get(key))
+  Object.assign(record, currentUpload(key))
   delete record.imageAssets
 }
 
@@ -97,10 +98,30 @@ function inline(record: ImageFields, field: Field) {
   return typeof record[field] === "string" && record[field].startsWith("data:image/")
 }
 
+const uploadVersions = new WeakMap<object, string | null>()
+function currentUpload(key: string) {
+  const upload = uploads.get(key)
+  if (upload && uploadVersions.get(upload) !== localStorage.getItem(key)) {
+    // A local metadata rename advances the opened version without replacing
+    // the image. A foreign edit must never inherit this tab's pending upload.
+    if (observedArchiveKey() === key) {
+      try {
+        assertArchiveCurrent(key)
+        uploadVersions.set(upload, localStorage.getItem(key))
+        return upload
+      } catch { /* stale */ }
+    }
+    uploads.delete(key)
+    return
+  }
+  return upload
+}
+
 async function reconcile(key: string) {
   const table = await images()
+  const before = localStorage.getItem(key)
   const record = readArchive(key)
-  const upload = uploads.get(key)
+  const upload = currentUpload(key)
   if (record) {
     Object.assign(record, upload)
     for (const field of fields) {
@@ -112,7 +133,8 @@ async function reconcile(key: string) {
     // An edit, archive switch or deletion may have raced the IDB transaction.
     // Only replace matching images in the latest persisted version.
     const latest = readArchive(key)
-    if (latest && uploads.get(key) === upload && (upload || fields.some(field => inline(latest, field)))) {
+    if (latest && currentUpload(key) === upload &&
+        (upload || (before === localStorage.getItem(key) && fields.some(field => inline(latest, field))))) {
       Object.assign(latest, upload)
       project(key, latest)
       writeVerified(key, latest)
@@ -148,6 +170,7 @@ export function writeArchive(key: string, record: ImageFields) {
       }
     }
     writeVerified(key, record)
+    uploadVersions.set(upload, localStorage.getItem(key))
     uploads.set(key, upload)
     enqueue(async () => {
       if (uploads.get(key) !== upload) return
@@ -155,7 +178,7 @@ export function writeArchive(key: string, record: ImageFields) {
       catch (error) {
         // Restricted browser storage can disable IndexedDB after startup.
         const latest = readArchive(key)
-        if (latest && uploads.get(key) === upload) {
+        if (latest && currentUpload(key) === upload) {
           for (const field of fields) if (upload[field]) delete latest.imageAssets?.[field]
           writeVerified(key, Object.assign(latest, upload))
           uploads.delete(key)

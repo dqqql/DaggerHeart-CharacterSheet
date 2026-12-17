@@ -2,7 +2,7 @@ import { visitCards } from "@/character/storage/card-references"
 import { importCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
 import { hydrateImages, prepareImages, removeArchive, stageImages, writeArchive } from "@/character/storage/images"
-import { commitStorage, roomKeys, writeVerified } from "@/character/storage/commit"
+import { observedArchiveKey, observeArchive, assertArchiveCurrent, commitStorage, roomKeys, writeVerified } from "@/character/storage/commit"
 import { normalizeRuleSetId, type SheetData, type CharacterMetadata, type CharacterList, type RuleSetId, type ActiveCharacterRecord } from "./sheet-data"
 import { validateSheetData } from "./character-data-validator"
 import { createDefaultSheetData } from "./default-sheet-data"
@@ -109,7 +109,7 @@ export function addCharacterToMetadataList(name: string, rule: RuleSetId = "dagg
   return item
 }
 
-function select(list: Index, id: string | null, rule: RuleSetId) {
+function rememberSelection(list: Index, id: string | null, rule: RuleSetId) {
   list.activeCharacterId = id
   list.activeRuleSetId = rule
   list.activeCharacterIds = { ...list.activeCharacterIds, [rule]: id }
@@ -118,6 +118,11 @@ function select(list: Index, id: string | null, rule: RuleSetId) {
   else localStorage.removeItem(ACTIVE_CHARACTER_ID_KEY)
   writeVerified(ACTIVE_CHARACTER_RECORD_KEY, record)
   saveCharacterList(list)
+}
+
+function select(list: Index, id: string | null, rule: RuleSetId) {
+  rememberSelection(list, id, rule)
+  observeArchive(id ? keyOf(id) : null)
   activateSheetArchive(id)
 }
 
@@ -186,6 +191,7 @@ function writePayload(id: string, data: SheetData, item?: CharacterMetadata) {
 
 export function saveCharacterById(id: string, data: SheetData) {
   flushPendingSheetSaves(id)
+  assertArchiveCurrent(keyOf(id))
   const list = readIndex() ?? emptyList()
   if (list.trash.some(c => c.id === id)) throw new Error("存档已在回收站")
   const item = list.characters.find(c => c.id === id)
@@ -206,7 +212,10 @@ export function saveEditedCharacterById(id: string, data: SheetData) {
   if (!list) throw new Error("存档目录无效，请先导出当前角色")
   const item = list.characters.find(c => c.id === id)
   if (list.trash.some(c => c.id === id) || (item && item.ruleSetId !== data.ruleSetId) ||
-      !item) throw new Error("目标存档已变更")
+      !item) {
+    assertArchiveCurrent(keyOf(id))
+    throw new Error("目标存档已变更")
+  }
   return writePayload(id, data, item)
 }
 
@@ -225,6 +234,10 @@ export function loadCharacterDisplayNameById(id: string): string | null {
 
 export function loadCharacterById(id: string): SheetData | null {
   flushPendingSheetSaves(id)
+  return readCharacter(id)
+}
+
+function readCharacter(id: string): SheetData | null {
   try {
     const record = parseRecord(id)
     if (!record || record.archiveMeta?.deletedAt != null) return null
@@ -284,6 +297,7 @@ export async function importArchive(name: string, data: SheetData, targetId?: st
   flushPendingSheetSaves()
   if (!validateSheetData(data)) throw new Error("角色结构无效")
   const id = targetId ?? generateCharacterId()
+  if (targetId) assertArchiveCurrent(keyOf(targetId))
   const sourceId = getActiveCharacterId()
   const before = targetId ? localStorage.getItem(keyOf(id)) : null
   const raw = migrateSheetData(structuredClone(portableSheet(data)))
@@ -299,6 +313,31 @@ export async function importArchive(name: string, data: SheetData, targetId?: st
     if (before) heldImages.set(id, attachmentKeys(JSON.parse(before)))
     return publish(list, item, candidate, !targetId)
   }))
+}
+
+// Conflict recovery deliberately bypasses the stale queue. Only a successful
+// publication advances the archive generation and invalidates the old snapshot.
+export async function copyConflictedArchive(name: string, data: SheetData, unchanged: () => boolean) {
+  const id = generateCharacterId()
+  const copy = structuredClone(portableSheet(data))
+  return stageImages(keyOf(id), copy, () => {
+    if (!unchanged()) throw new Error("角色已变化，请重新另存")
+    const list = loadCharacterList()
+    return publish(list, add(list, id, name, copy.ruleSetId), copy, true)
+  })
+}
+
+export async function reloadArchive(id: string, unchanged: () => boolean): Promise<RuleSetSwitchResult> {
+  await prepareImages(CHARACTER_DATA_PREFIX)
+  if (!unchanged()) throw new Error("角色已变化，请重新确认")
+  const list = loadCharacterList()
+  const item = list.characters.find(c => c.id === id) ?? list.characters.find(c => c.id === list.activeCharacterId)
+  if (!item?.ruleSetId) throw new Error("存档已删除，请另存为新档")
+  const data = readCharacter(item.id)
+  const rule = item.ruleSetId
+  if (!data || data.ruleSetId !== rule) throw new Error("无法读取最新存档，请先导出")
+  commitStorage(indexKeys, () => select(list, item.id, rule))
+  return { ruleSetId: rule, characterId: item.id, characterData: data, created: false }
 }
 
 export function switchToRuleSet(rule: RuleSetId): RuleSetSwitchResult {
@@ -343,7 +382,8 @@ export function trashCharacter(id: string) {
   const rule = item.ruleSetId
   const next = list.characters.find(c => c.id !== id && c.ruleSetId === rule)
   if (!next) throw new Error("每套规则至少保留一个存档")
-  const active = id === list.activeCharacterId
+  const opened = observedArchiveKey()
+  const active = opened ? opened === keyOf(id) : id === list.activeCharacterId
   const data = active ? loadCharacterById(next.id) : null
   if (active && (!data || data.ruleSetId !== rule)) throw new Error("备用存档读取失败")
   const deleted = { ...item, deletedAt: Date.now() }
@@ -353,6 +393,7 @@ export function trashCharacter(id: string) {
   commitStorage([keyOf(id), ...indexKeys], () => {
     updateMeta(deleted)
     if (active) select(list, next.id, rule)
+    else if (list.activeCharacterId === id) rememberSelection(list, next.id, rule)
     else saveCharacterList(list)
   })
   return data ? { characterId: next.id, characterData: data, ruleSetId: rule, created: false } : null
@@ -468,6 +509,7 @@ export function migrateToMultiCharacterStorage() {
 }
 
 export function safeCleanupForTesting() {
+  observeArchive(null)
   activateSheetArchive(null)
   for (const key of [...indexKeys, ...legacyKeys, ...payloadIds().map(keyOf)]) localStorage.removeItem(key)
 }

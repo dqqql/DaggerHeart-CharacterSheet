@@ -86,7 +86,11 @@ describe("character archive autosave", () => {
     expect(write).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(250)
-    expect(read.mock.calls).toEqual([[CHARACTER_LIST_KEY], [CHARACTER_DATA_PREFIX + first]])
+    // Validate the last opened version before publishing, then verify the saved payload.
+    const key = CHARACTER_DATA_PREFIX + first
+    expect(read.mock.calls).toEqual([[CHARACTER_LIST_KEY], [key], [key]])
+    expect(read.mock.invocationCallOrder[1]).toBeLessThan(write.mock.invocationCallOrder[0])
+    expect(read.mock.invocationCallOrder[2]).toBeGreaterThan(write.mock.invocationCallOrder[0])
     expect(write.mock.calls.map(([key]) => key)).toEqual([
       CHARACTER_DATA_PREFIX + first,
     ])

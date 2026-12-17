@@ -1,14 +1,25 @@
+import { ArchiveConflict } from "./commit"
 import { create } from "zustand"
 
-type Status = "saving" | "saved" | "failed"
+type Status = "conflict" | "saving" | "saved" | "failed"
 export const useSaveState = create(() => ({ status: "saved" as Status, message: "" }))
 let revision = 0
+export function reportLoaded() {
+  ++revision
+  useSaveState.setState({ status: "saved", message: "" })
+}
+
 export function reportSaving() {
+  if (useSaveState.getState().status === "conflict") return
   ++revision
   useSaveState.setState({ status: "saving", message: "" })
 }
 export function reportFailure(error: unknown) {
   ++revision
+  if (error instanceof ArchiveConflict) {
+    useSaveState.setState({ status: "conflict", message: error.message })
+    return
+  }
   useSaveState.setState({
     status: "failed",
     message: error instanceof Error && error.name === "QuotaExceededError"

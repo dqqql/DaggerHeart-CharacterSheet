@@ -362,7 +362,7 @@ export default function Home() {
 
   // 使用角色管理Hook
   const {
-    currentCharacterId, loadError, trash, manageTrash, refreshManagement, importCharacter,
+    currentCharacterId, loadError, trash, manageTrash, refreshManagement, importCharacter, recoverConflict,
     activeRuleSetId,
     characterList,
     isLoading,
@@ -922,7 +922,7 @@ export default function Home() {
                 >
                   切换规则
                 </Button>
-                <SaveStatus id={currentCharacterId} />
+                <SaveStatus id={currentCharacterId} onRecover={recoverConflict} />
                 <SaveSwitcher
                   characterList={characterList}
                   currentCharacterId={currentCharacterId}

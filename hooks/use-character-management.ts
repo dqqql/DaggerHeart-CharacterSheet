@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { useSheetStore } from "@/lib/sheet-store"
 import {
-  migrateToMultiCharacterStorage, loadCharacterList, loadCharacterById,
+  copyConflictedArchive, reloadArchive, migrateToMultiCharacterStorage, loadCharacterList, loadCharacterById,
   saveCharacterById, saveEditedCharacterById, setActiveCharacterId, getActiveCharacterRecord,
   updateCharacterInMetadataList, switchToRuleSet, trashCharacter, restoreCharacter,
   deleteCharacterById, purgeExpiredCharacters, getRecentCharacters, createArchive, importArchive,
@@ -10,6 +10,8 @@ import {
 import type { CharacterMetadata, RuleSetId, SheetData } from "@/lib/sheet-data"
 import { useTextModeStore } from "@/lib/text-mode-store"
 import { flushPendingSheetSaves } from "@/lib/sheet-auto-save-bridge"
+import { assertArchiveCurrent } from "@/character/storage/commit"
+import { reportFailure, reportLoaded } from "@/character/storage/save-state"
 import { assertImagesSaved } from "@/character/storage/images"
 import { showFadeNotification } from "@/components/ui/fade-notification"
 
@@ -49,6 +51,7 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
     setCurrentCharacterId(result.characterId)
     useTextModeStore.getState().setRuleSet(result.ruleSetId)
     refresh(result.ruleSetId)
+    reportLoaded()
   }
 
   function flush() {
@@ -89,6 +92,30 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
     }
   }, [activeRuleSetId, isClient, isLoading, loadError])
 
+  useEffect(() => {
+    if (!currentCharacterId) return
+    const key = CHARACTER_DATA_PREFIX + currentCharacterId
+    const check = (event?: StorageEvent) => {
+      if (event?.key && event.key !== key) return
+      try { assertArchiveCurrent(key) } catch (error) { reportFailure(error) }
+    }
+    window.addEventListener("storage", check)
+    check()
+    return () => window.removeEventListener("storage", check)
+  }, [currentCharacterId])
+
+  async function recoverConflict(copy: boolean) {
+    if (!currentCharacterId) return
+    const snapshot = useSheetStore.getState().sheetData
+    const unchanged = () => useSheetStore.getState().sheetData === snapshot
+    try {
+      const result = copy
+        ? await copyConflictedArchive((snapshot.name || "角色") + "（副本）", snapshot, unchanged)
+        : await reloadArchive(currentCharacterId, unchanged)
+      show(result)
+    } catch (error) { failed(error) }
+  }
+
   function switchToCharacter(id: string) {
     try {
       flush()
@@ -97,6 +124,7 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
       setActiveCharacterId(id, activeRuleSetId)
       replaceSheetData(data)
       setCurrentCharacterId(id)
+      reportLoaded()
       return true
     } catch (error) { return failed(error) }
   }
@@ -183,6 +211,6 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
     currentCharacterId, activeRuleSetId, characterList, isLoading, loadError, trash,
     switchToCharacter, switchRuleSetHandler, createNewCharacterHandler, deleteCharacterHandler,
     duplicateCharacterHandler, renameCharacterHandler, handleQuickCreateArchive, persistCharacterData,
-    manageTrash, refreshManagement, importCharacter,
+    manageTrash, refreshManagement, importCharacter, recoverConflict,
   }
 }
