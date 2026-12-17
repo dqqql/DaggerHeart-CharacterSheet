@@ -28,7 +28,7 @@ export function isSheetCustomCard(card: StandardCard): boolean {
   }
 
   // 备用检测：检查 ID 是否以 sheet-custom- 开头
-  return card.id.startsWith('sheet-custom-');
+  return typeof card.id === 'string' && card.id.startsWith('sheet-custom-');
 }
 
 /**

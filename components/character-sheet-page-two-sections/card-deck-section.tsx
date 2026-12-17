@@ -14,6 +14,7 @@ import {
   type RhodesIslandCounter,
   type RhodesIslandCounterColor,
 } from "@/card/card-types"
+import { getCardDisplay } from "@/lib/card-display"
 import { isVariantCard, getVariantRealType } from "@/card/card-types"
 import { CustomCardCreatorModal } from "@/components/modals/custom-card-creator-modal"
 import { holdCard, restoreHeldCard, updateHeldCard } from "@/lib/held-card"
@@ -181,8 +182,18 @@ function Card({
   const ribbon = daggerheart && card?.name ? getDomainCardLabel(standardCard) : undefined
   const usesRhodesSubclassLayout = useRulesetCardLayout && standardCard?.type === "subclass"
 
+  const metadata = daggerheart && card?.name && standardCard && !isSpecial
+    && (standardCard.type === "variant" || standardCard.type === "domain")
+    ? getCardDisplay(standardCard) : undefined
+  const compactLabels = metadata && [
+    ...metadata.tags,
+    !ribbon && metadata.level !== undefined && "Lv." + metadata.level,
+    metadata.recallCost !== undefined && "RC." + metadata.recallCost,
+  ].filter(Boolean)
+
   // Enhanced card type name display for variants
   const displayTypeName = (() => {
+    if (metadata) return metadata.typeLabel
     if (standardCard && isVariantCard(standardCard)) {
       const realType = getVariantRealType(standardCard);
       if (realType) {
@@ -263,7 +274,11 @@ function Card({
       {(!daggerheart || card?.name) && <div className="h-px bg-gray-300 w-full my-0.5"></div>}
 
       {/* 卡牌底部信息 */}
-      {card?.name && (
+      {compactLabels ? (
+        <div className="flex flex-wrap gap-x-2 text-xs text-gray-600 [overflow-wrap:anywhere]">
+          {compactLabels.map((value, i) => <span key={i}>{value}</span>)}
+        </div>
+      ) : card?.name && (
         <div className={usesRhodesSubclassLayout
           ? "flex items-center gap-x-4 !text-xs text-gray-500"
           : "flex items-center justify-between !text-xs text-gray-500"}>
@@ -296,7 +311,7 @@ function Card({
 
       {/* 卡牌类型标签 */}
       {!ribbon && !isSpecial && card?.name && standardCard?.type && (
-        <div className="absolute -top-4 left-0 right-0 text-center">
+        <div className={metadata && displayTypeName.length > 8 ? "text-center [overflow-wrap:anywhere]" : "absolute -top-4 left-0 right-0 text-center"}>
           <span
             className={`text-[10px] font-medium px-1 py-0 rounded-t-sm border border-b-0 ${isVariantCard(standardCard)
               ? "bg-green-100 border-green-300"

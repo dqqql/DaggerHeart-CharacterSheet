@@ -1,3 +1,5 @@
+import { isSheetCustomCard } from "./sheet-custom-card-utils"
+import { displayCost, legacyCostKeys } from "./card-display"
 import type { StandardCard } from "@/card/card-types"
 import { officialKey } from "@/character/storage/card-references"
 import { v4 as uuid } from "uuid"
@@ -19,13 +21,19 @@ export function reviseHeldCard(card: StandardCard, changes: Pick<StandardCard, "
   const next: StandardCard = {
     ...card, ...display, originalCard: original, editedInSheet: true, instanceId: card.instanceId ?? uuid(),
   }
+  // Replaced fields must not reappear through legacy aliases after clearing.
+  for (const key of [...legacyCostKeys, "等级"]) Reflect.deleteProperty(next, key)
   if (realType !== undefined && next.type === "variant") {
+    Reflect.deleteProperty(next, "realType")
     next.variantSpecial = { ...next.variantSpecial, realType }
   }
-  if (recall !== undefined || next.type === "domain" || (next.type === "variant" && next.cardSelectDisplay?.item4?.startsWith("RC."))) {
+  if (recall !== undefined || next.type === "domain" || (next.type === "variant" && displayCost(next.cardSelectDisplay?.item4) !== undefined)) {
     next.cardSelectDisplay = { ...next.cardSelectDisplay, ...(next.type === "domain"
       ? { item3: recall === undefined ? "" : "RC." + recall, item4: changes.level === undefined ? "" : "LV." + changes.level }
       : { item4: recall === undefined ? "" : "RC." + recall }) }
+  }
+  if (next.type === "variant" && !isSheetCustomCard(card) && displayCost(next.cardSelectDisplay?.item3) !== undefined) {
+    next.cardSelectDisplay = { ...next.cardSelectDisplay, item3: "" }
   }
   if (changes.imageUrl !== undefined && changes.imageUrl !== card.imageUrl) {
     next.officialImageKey = undefined

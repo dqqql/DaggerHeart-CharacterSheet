@@ -24,6 +24,7 @@ import {
   customCardFormSchema,
   type CustomCardFormValues,
 } from "@/lib/sheet-custom-card-types"
+import { getCardDisplay } from "@/lib/card-display"
 import { useCardFormPreview } from "@/hooks/use-card-form-preview"
 import { PreviewPanel } from "./custom-card-creator-modal/PreviewPanel"
 import MarkdownEditor from "@/components/ui/markdown-editor"
@@ -75,14 +76,14 @@ export function CustomCardCreatorModal({
     if (isOpen) {
       const newId = generateSheetCustomCardId(characterId)
       setCurrentCardId(newId)
-      const recall = editCard?.cardSelectDisplay?.[editCard.type === "domain" ? "item3" : "item4"]?.match(/^RC\.(\d+)$/)?.[1]
+      const display = editCard && getCardDisplay(editCard)
       form.reset(editCard ? {
         name: editCard.name,
         realType: editCard.variantSpecial?.realType ?? editCard.type,
         description: editCard.description ?? "",
         imageUrl: editCard.imageUrl ?? "",
-        level: editCard.level?.toString() ?? "",
-        recall: recall ?? "",
+        level: display?.level?.toString() ?? "",
+        recall: display?.recallCost?.toString() ?? "",
       } : undefined)
       setTags([])
       setTagInput("")

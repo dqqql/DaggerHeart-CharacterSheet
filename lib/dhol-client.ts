@@ -1,3 +1,4 @@
+import { getCardDisplay } from './card-display'
 import type { SheetData } from '@/lib/sheet-data'
 import { buildDholDesktopView } from '@/lib/dhol-desktop-view'
 
@@ -118,20 +119,16 @@ function publicCard(card: SheetData['cards'][number]) {
     '召回费用',
   ])
   const display = fields(card.cardSelectDisplay, ['item1', 'item2', 'item3', 'item4'])
-  const cost =
-    info.recallCost ??
-    info.recall ??
-    info.回想 ??
-    info.召回 ??
-    info.回想费用 ??
-    info.召回费用 ??
-    String(display.item3).match(/^RC\.\s*(\d+)$/i)?.[1]
+  const { typeLabel, level, recallCost } = getCardDisplay(card)
   return {
     ...info,
-    recallCost: cost != null && /^\d+$/.test(String(cost)) ? Number(cost) : undefined,
+    level,
+    recallCost,
     cardSelectDisplay: display,
     professionSpecial: card.professionSpecial && fields(card.professionSpecial, ['起始生命', '起始闪避', '希望特性']),
-    variantSpecial: card.variantSpecial && fields(card.variantSpecial, ['realType', 'subCategory']),
+    variantSpecial: card.type === 'variant'
+      ? fields({ realType: typeLabel, subCategory: card.variantSpecial?.subCategory }, ['realType', 'subCategory'])
+      : undefined,
   }
 }
 
