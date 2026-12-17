@@ -432,6 +432,28 @@ function migrateMixedAncestryEnabled(data: SheetData): SheetData {
   return migrated
 }
 
+// Older archives may hold a complete special card without a selection reference.
+// Reconcile before the editor synchronizes slots, without consulting the live card pool.
+function restoreMissingCardRefs(data: SheetData): SheetData {
+  if (data.ruleSetId !== "daggerheart") return data
+
+  const slots = [
+    ["professionRef", "profession"],
+    ["subclassRef", "subclass"],
+    ["ancestry1Ref", "ancestry"],
+    ["ancestry2Ref", "ancestry"],
+    ["communityRef", "community"],
+  ] as const
+  const next = { ...data }
+  slots.forEach(([ref, type], index) => {
+    if (data[ref]?.id || (ref === "ancestry2Ref" && !data.mixedAncestryEnabled)) return
+    const card = data.cards?.[index]
+    if (card?.type !== type || !card.id || !card.name || card.id.startsWith("empty-")) return
+    next[ref] = { id: card.id, name: data[ref]?.name || card.name }
+  })
+  return next
+}
+
 /**
  * 清理废弃字段
  * 移除不再使用的字段，保持数据结构清洁
@@ -548,6 +570,7 @@ export function migrateSheetData(
 
   // 混血开关迁移
   migrated = migrateMixedAncestryEnabled(migrated)
+  migrated = restoreMissingCardRefs(migrated)
 
   // 3. 清理废弃字段（最后执行）
   migrated = cleanupDeprecatedFields(migrated)
