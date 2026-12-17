@@ -10,6 +10,7 @@ import {
 } from "@/components/print/reference-sheet";
 import { ReferenceCompanionSheet } from "@/components/print/reference-companion";
 import presets from "@/data/character/profession-presets.json";
+import { cardBody, prefixRange } from "./card-body";
 import { referenceCSS } from "./style";
 import {
   groups,
@@ -42,6 +43,14 @@ article>div{min-height:5mm}
 footer{position:absolute;bottom:6mm;right:13mm;color:#626865;font:9pt sans-serif}
 .cards{display:grid;grid-template-columns:repeat(3,60mm);gap:4mm 2mm}
 .card{height:83mm;padding:4mm 3mm;border:1px solid #92836e;border-radius:3mm;font-size:10pt;line-height:1.35;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap}
+.card-body{white-space:normal}
+.card-body p,.card-body blockquote,.card-body ul,.card-body ol,.card-body pre,.card-body :is(h1,h2,h3,h4,h5,h6){margin:0 0 .3em}
+.card-body ul,.card-body ol{padding-left:1.5em}
+.card-body blockquote{border-left:2px solid #92836e;padding-left:.6em}
+.card-body pre{white-space:pre-wrap}
+.card-body :is(h1,h2,h3,h4,h5,h6){font:bold 1em/1.35 sans-serif;padding:0;border:0}
+.card-body .centered{text-align:center}
+.card-meta{color:#365449;margin-bottom:.4em}
 .card img{width:100%;height:100%;object-fit:contain}
 .avatar{float:right;width:36mm;height:36mm;object-fit:contain;margin-left:5mm}
 @media print{html,body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -86,7 +95,7 @@ async function raster(url: string | undefined, signal: AbortSignal) {
 function flow(
   doc: Document,
   group: Group,
-  blocks: Block[],
+  blocks: (Block | [string, HTMLElement])[],
   extra = false,
   portrait = "",
 ) {
@@ -106,7 +115,10 @@ function flow(
   }
   let page = start();
   for (const [label, value] of blocks) {
-    let chars = Array.from(value),
+    const rich = typeof value === "string" ? undefined : value;
+    let chars = Array.from(
+        typeof value === "string" ? value : (value.textContent ?? ""),
+      ),
       continued = false;
     do {
       const block = element(doc, "article"),
@@ -117,7 +129,17 @@ function flow(
       const fits = () =>
         block.getBoundingClientRect().bottom <=
         page.getBoundingClientRect().bottom - 55;
-      body.textContent = chars.slice(0, 6000).join("");
+      function show(count: number) {
+        const text = chars.slice(0, count).join("");
+        if (!rich) body.textContent = text;
+        else
+          body.replaceChildren(
+            count >= chars.length
+              ? rich.cloneNode(true)
+              : prefixRange(rich, text.length).cloneContents(),
+          );
+      }
+      show(Math.min(chars.length, 6000));
       if (
         (chars.length > 6000 || !fits()) &&
         page.querySelectorAll("article").length > 1
@@ -131,14 +153,19 @@ function flow(
           high = count;
         while (low < high) {
           const mid = Math.ceil((low + high) / 2);
-          body.textContent = chars.slice(0, mid).join("");
+          show(mid);
           if (fits()) low = mid;
           else high = mid - 1;
         }
         if (!low) throw new Error("补充页标题过长，无法排版");
         count = low;
-        body.textContent = chars.slice(0, count).join("");
+        show(count);
       }
+      if (rich && count < chars.length)
+        prefixRange(
+          rich,
+          chars.slice(0, count).join("").length,
+        ).deleteContents();
       chars = chars.slice(count);
       continued = true;
       if (chars.length) page = start();
@@ -166,7 +193,7 @@ async function cards(
   text: boolean,
   signal: AbortSignal,
 ) {
-  const extra: Block[] = [];
+  const extra: [string, HTMLElement][] = [];
   let grid: HTMLElement;
   for (const [i, c] of deck(s, key).entries()) {
     signal.throwIfAborted();
@@ -203,29 +230,19 @@ async function cards(
         continue;
       }
     }
-    const meta = [
-      c.class,
-      c.level != null ? "等级 " + c.level : "",
-      ...Object.values(c.cardSelectDisplay ?? {}),
-    ].filter(Boolean);
-    const content = [
-      Array.from(new Set(meta)).join(" · "),
-      c.description,
-      c.professionSpecial?.希望特性,
-      c.hint,
-    ]
-      .filter(Boolean)
-      .join("\n");
-    box.append(element(doc, "h2", c.name), element(doc, "div", content));
+    const content = cardBody(doc, c);
+    box.append(element(doc, "h2", c.name), content);
     if (box.scrollHeight > box.clientHeight + 1) {
       const number = "第 " + (i + 1) + " 张";
-      extra.push([number, c.name + "\n" + content]);
+      const full = element(doc, "div");
+      full.append(element(doc, "strong", c.name), content);
+      extra.push([number, full]);
       box.replaceChildren(
         element(doc, "h2", number + " · 见补充页"),
         element(
           doc,
           "div",
-          Array.from((c.name + "\n" + content).replace(/\s+/g, " "))
+          Array.from((c.name + "\n" + content.textContent).replace(/\s+/g, " "))
             .slice(0, 50)
             .join("") + "…",
         ),

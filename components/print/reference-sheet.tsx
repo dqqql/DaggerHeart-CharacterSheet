@@ -477,30 +477,51 @@ export function ReferenceSheet({
             ))}
           {page === 1 && (
             <>
-              {(["hp", "stress"] as const).flatMap((kind) =>
-                Array.from({ length: 12 }, (_, i) => {
-                  const f = fields[`slot.${kind}.${i + 1}`],
-                    r = f.rect,
-                    max =
-                      Number(sheet[kind === "hp" ? "hpMax" : "stressMax"]) || 0;
-                  return (
-                    <g key={`${kind}${i}`}>
+              {(["hp", "stress"] as const).map((kind) => {
+                const max =
+                  Number(sheet[kind === "hp" ? "hpMax" : "stressMax"]) || 0;
+                const count = Math.min(18, Math.max(12, max));
+                const [left, top, , bottom] = fields[`slot.${kind}.1`].rect;
+                const right = fields[`slot.${kind}.12`].rect[2];
+                const gap = 1.36;
+                const pitch = (right - left + gap) / count;
+                return (
+                  <g key={kind} data-track={kind}>
+                    {count > 12 && (
                       <rect
-                        x={r[0]}
-                        y={r[1]}
-                        width={r[2] - r[0]}
-                        height={r[3] - r[1]}
-                        rx="1.5"
+                        x={left - 1}
+                        y={top - 1}
+                        width={right - left + 2}
+                        height={bottom - top + 2}
                         fill="white"
-                        stroke={i < max ? "#555" : "#c4c4c4"}
-                        strokeWidth=".8"
-                        strokeDasharray={i < max ? undefined : "2 2"}
                       />
-                      <Tick rect={r} checked={Boolean(sheet[kind]?.[i])} />
-                    </g>
-                  );
-                }),
-              )}
+                    )}
+                    {Array.from({ length: count }, (_, i) => {
+                      const x = left + i * pitch;
+                      const r =
+                        count === 12
+                          ? fields[`slot.${kind}.${i + 1}`].rect
+                          : [x, top, x + pitch - gap, bottom];
+                      return (
+                        <g key={`${kind}${i}`}>
+                          <rect
+                            x={r[0]}
+                            y={r[1]}
+                            width={r[2] - r[0]}
+                            height={r[3] - r[1]}
+                            rx="1.5"
+                            fill="white"
+                            stroke={i < max ? "#555" : "#c4c4c4"}
+                            strokeWidth=".8"
+                            strokeDasharray={i < max ? undefined : "2 2"}
+                          />
+                          <Tick rect={r} checked={Boolean(sheet[kind]?.[i])} />
+                        </g>
+                      );
+                    })}
+                  </g>
+                );
+              })}
               <rect x="426.4" y="166.6" width="67" height="11" fill="white" />
               {Array.from({ length: 6 }, (_, i) => {
                 const r = fields[`proficiency.${i + 1}`].rect;

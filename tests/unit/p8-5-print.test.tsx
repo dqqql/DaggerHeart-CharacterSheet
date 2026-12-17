@@ -1,0 +1,155 @@
+import { act, render } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { ReferenceSheet } from "@/components/print/reference-sheet";
+import { renderDocument } from "@/character/print-reference/document";
+import { createDefaultSheetData } from "@/lib/default-sheet-data";
+
+it("prints all 15 used HP of 16 and stress through slot 18 in the SRD form", () => {
+  const sheet = createDefaultSheetData();
+  sheet.hpMax = 16;
+  sheet.stressMax = 18;
+  sheet.hp = Array.from({ length: 18 }, (_, i) => i < 15);
+  sheet.stress = Array.from({ length: 18 }, (_, i) => i === 17);
+  const { container } = render(
+    <ReferenceSheet sheet={sheet} id="bard" page={1} onOverflow={() => {}} />,
+  );
+  const slots = container.querySelectorAll(".reference-marks [data-track] > g");
+  expect(slots).toHaveLength(34);
+  expect(
+    container.querySelectorAll(
+      ".reference-marks [data-track] > g .reference-tick",
+    ),
+  ).toHaveLength(16);
+  expect(slots[14].querySelector(".reference-tick")).toBeTruthy();
+  expect(slots[15].querySelector(".reference-tick")).toBeNull();
+  expect(slots[33].querySelector(".reference-tick")).toBeTruthy();
+});
+
+async function printCard(
+  long = false,
+  description?: string,
+  variant?: "private" | "legacy",
+) {
+  const sheet = createDefaultSheetData();
+  sheet.cards[1] = {
+    ...sheet.cards[1],
+    type: "domain",
+    name: "漂浮",
+    level: 2,
+    class: "奥术",
+    cardSelectDisplay: {
+      item1: "奥术",
+      item2: "法术",
+      item3: "RC.0",
+      item4: "LV.2",
+    },
+    description:
+      description ??
+      "**施法**\n\n- 选择目标\n- 保留 *效果*\n\n[center]结尾[/center]",
+  };
+  if (variant)
+    Object.assign(sheet.cards[1], {
+      type: "variant",
+      id: variant === "private" ? "sheet-custom-lantern" : "legacy-lantern",
+      variantSpecial: { realType: "法器" },
+      cardSelectDisplay: {
+        item1: "法器",
+        item2: "灯",
+        item3: "RC.9",
+        item4: variant === "private" ? "RC.0" : "",
+      },
+    });
+  const doc = document.implementation.createHTMLDocument();
+  Object.defineProperty(doc, "images", { value: [] });
+  const fonts = { load: async () => [], ready: Promise.resolve() };
+  const original = Object.getOwnPropertyDescriptor(document, "fonts");
+  Object.defineProperty(document, "fonts", {
+    value: fonts,
+    configurable: true,
+  });
+  Object.defineProperty(doc, "fonts", { value: fonts, configurable: true });
+  if (long) {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("card") ? 500 : 0;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        return new DOMRect(
+          0,
+          0,
+          200,
+          this.classList.contains("paper") ? 1000 : 100,
+        );
+      },
+    );
+  }
+  try {
+    let pages!: HTMLElement[];
+    await act(async () => {
+      pages = await renderDocument(
+        doc,
+        sheet,
+        ["focus"],
+        true,
+        new AbortController().signal,
+      );
+    });
+    return pages;
+  } finally {
+    vi.restoreAllMocks();
+    if (original) Object.defineProperty(document, "fonts", original);
+    else Reflect.deleteProperty(document, "fonts");
+  }
+}
+
+it.each([false, true])(
+  "prints formatted cards with deduplicated metadata, supplemental page %s",
+  async (long) => {
+    const pages = await printCard(long);
+    expect(pages).toHaveLength(long ? 2 : 1);
+    const page = pages.at(-1)!;
+    expect(page.querySelector(".card-body strong")?.textContent).toBe("施法");
+    expect(page.querySelectorAll("li")).toHaveLength(2);
+    expect(page.textContent).toContain("结尾");
+    expect(page.textContent).toContain("等级 2");
+    expect(page.textContent).toContain("召回费用 0");
+    expect(page.textContent?.match(/奥术/g)).toHaveLength(1);
+    expect(page.textContent).toContain("法术");
+    expect(page.textContent).toContain("领域");
+    expect(page.textContent).not.toMatch(/\*\*|RC\.|LV\.|\[center\]/);
+  },
+);
+
+it("keeps formatted text across supplementary page breaks", async () => {
+  const text = "✍️星辉🌕".repeat(1300);
+  const pages = await printCard(true, "**" + text + "**");
+  expect(pages.length).toBeGreaterThan(2);
+  expect(
+    pages
+      .slice(1)
+      .map((page) => page.querySelector(".card-body strong")?.textContent)
+      .join(""),
+  ).toBe(text);
+});
+
+it("prints private type and cost without discarding the third user tag", async () => {
+  const [page] = await printCard(
+    false,
+    "<strong>提灯</strong><br>[checkbox:2]",
+    "private",
+  );
+  expect(page.querySelector(".card-meta")?.textContent).toBe(
+    "法器 · 奥术 · 灯 · RC.9 · 等级 2 · 召回费用 0",
+  );
+  expect(page.querySelector("strong")?.textContent).toBe("提灯");
+  expect(page.textContent).toContain("□□");
+});
+
+it("does not repeat the legacy variant recall tag", async () => {
+  const [page] = await printCard(false, "旧灯", "legacy");
+  expect(page.querySelector(".card-meta")?.textContent).toBe(
+    "法器 · 奥术 · 灯 · 等级 2 · 召回费用 9",
+  );
+});
