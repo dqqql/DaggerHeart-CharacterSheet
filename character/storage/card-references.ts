@@ -43,7 +43,7 @@ export async function liveCards() {
   visitCards(useSheetStore.getState().sheetData, add)
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i)
-    if (!key || (!key.startsWith("dh_character_") && !["charactersheet_data", "persistentFormData"].includes(key))) continue
+    if (!key || !key.startsWith("p10_character_")) continue
     const record = JSON.parse(localStorage.getItem(key) ?? "null")
     if (record) visitCards(record, add)
   }

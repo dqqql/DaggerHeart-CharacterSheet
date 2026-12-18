@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup, Tag
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(r"D:\Dql\Desktop")
 OLD = ROOT / "data/cards/builtin-base.json"
-PACK = ROOT / "public/card-packs/希望与恐惧dhsheet卡包v1.0.json"
+PACK = ROOT / "data/cards/preinstalled-hope-fear.json"
 
 
 def page(name):

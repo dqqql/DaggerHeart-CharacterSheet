@@ -206,7 +206,7 @@ export interface VariantTypeDefinition {
 export interface ImportData {
   /** Stable publisher-qualified pack identity across versions. */
   packageId?: string;
-  cards?: StandardCard[]; // early exported ZIP bundles
+
   name?: string;        // 卡牌包名称
   version?: string;     // 版本
   description?: string; // 描述

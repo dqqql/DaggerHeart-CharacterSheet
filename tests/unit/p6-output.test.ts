@@ -109,7 +109,7 @@ describe("P6 output independent of mounted editor pages", () => {
       });
     }
   });
-  it("accepts old window.characterData and JSON saves", () => {
+  it("accepts current HTML and JSON saves", () => {
     const data = { ...createDefaultSheetData(), ...legacy };
     const json = JSON.stringify(data);
     const html =

@@ -289,6 +289,7 @@ export interface NotebookData {
 }
 
 export interface SheetData {
+  sheetFormat?: string
   // 通用属性
   ruleSetId: RuleSetId
   name: string

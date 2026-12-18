@@ -93,20 +93,15 @@ describe("archive lifecycle", () => {
     expect(localStorage.getItem(room(a.characterId))).toBe("ABC123")
   })
 
-  it("keeps old single-save input on failure and migrates it once on retry", async () => {
-    const source = JSON.stringify({ ...legacy, hope: [false, true], includePageThreeInExport: true })
+  it("leaves old saves untouched and starts a fresh archive", async () => {
+    const source = JSON.stringify(legacy)
     localStorage.setItem("persistentFormData", source)
-    localStorage.setItem("focused_card_ids", '["saved-id"]')
-    vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => { throw new Error("quota") })
-    expect(() => migrateToMultiCharacterStorage()).toThrow()
-    expect(localStorage.getItem(CHARACTER_LIST_KEY)).toBeNull()
+    localStorage.setItem("dh_character_list", source)
+    await migrateToMultiCharacterStorage()
     expect(localStorage.getItem("persistentFormData")).toBe(source)
-    await migrateToMultiCharacterStorage()
-    await migrateToMultiCharacterStorage()
-    expect(loadCharacterList().characters).toHaveLength(1)
-    expect(loadCharacterById(getActiveCharacterId()!)).toMatchObject({
-      ...legacy, hope: 2, pageVisibility: { rangerCompanion: true }, focused_card_ids: ["saved-id"],
-    })
+    expect(localStorage.getItem("dh_character_list")).toBe(source)
+    expect(loadCharacterById(getActiveCharacterId()!)?.name).not.toBe(legacy.name)
+    expect(validateJSONCharacterData(source).valid).toBe(false)
   })
 
   it("round-trips extension data and legacy selections but strips private bindings", async () => {

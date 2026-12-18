@@ -208,6 +208,7 @@ export function prepareImages(prefix: string) {
     cache.clear()
     const keys = new Set<string>()
     for (const asset of assets) {
+      if (!asset.archive.startsWith(prefix)) continue
       cache.set(asset.key, asset)
       keys.add(asset.archive)
     }

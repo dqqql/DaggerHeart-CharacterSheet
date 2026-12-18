@@ -65,6 +65,7 @@ function MarkdownEm({ children }: { children?: React.ReactNode }) {
 }
 
 const DEFAULT_COMPONENTS: Components = {
+    img: ({alt}) => <>{alt}</>,
     p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
     ul: ({ children }) => <ul className="mb-2 list-outside list-disc pl-5">{children}</ul>,
     ol: ({ children }) => <ol className="mb-2 list-outside list-decimal pl-5">{children}</ol>,

@@ -5,6 +5,7 @@ export function createDefaultSheetData(
   ruleSetId: RuleSetId = "daggerheart",
 ): SheetData {
   return {
+    sheetFormat: "dhsheet/10",
     ruleSetId,
     name: "",
     characterImage: "",

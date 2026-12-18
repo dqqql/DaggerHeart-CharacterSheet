@@ -50,8 +50,8 @@ const builtinLoaders = {
   'rhodes-island': () => import('../../data/cards/builtin-rhodes-island.compiled.json'),
 } satisfies Record<RuleSetId, () => Promise<unknown>>;
 const builtinRuleSets: RuleSetId[] = ['daggerheart', 'rhodes-island'];
-const PREINSTALLED_PACKS_KEY = 'dh_preinstalled_packs_v1';
-const HOPE_FEAR_PACK_ID = 'hope-fear-v1';
+const PREINSTALLED_PACKS_KEY = 'p10_preinstalled_packs';
+import { HOPE_PACKAGE as HOPE_FEAR_PACK_ID, HOPE_PUBLICATION } from '../market/download'
 const HOPE_FEAR_PACK_FILE = '希望与恐惧dhsheet卡包v1.0.json';
 
 function getSeededPackIds(): string[] {
@@ -119,7 +119,7 @@ function inferSourceKind(fileName: string | undefined, isSystemBatch: boolean | 
     return 'json';
   }
 
-  if (normalizedFileName.endsWith('.zip') || normalizedFileName.endsWith('.dhcb')) {
+  if (normalizedFileName.endsWith('.pbres')) {
     return 'archive';
   }
 
@@ -328,8 +328,6 @@ export const createStoreActions = (
 
     initializationPromise = (async () => {
       try {
-        const firstBoot = !customCardsLoaded;
-        const migrationResult = firstBoot ? await get()._migrateLegacyData() : null;
         await get()._loadAllCards();
         customCardsLoaded = true;
 
@@ -340,14 +338,13 @@ export const createStoreActions = (
         // Import through the normal custom-batch path so the pack remains removable.
         // importCards requires an initialized store; callers still await this promise.
         set({ initialized: true });
-        if (!isServer) {
+        if (!isServer && requestedRuleSets.includes('daggerheart')) {
           const seededIds = getSeededPackIds();
           if (!seededIds.includes(HOPE_FEAR_PACK_ID)) {
             if ([...get().batches.values()].some(batch => !batch.isSystemBatch && isHopeFearBatch(batch))) {
               markPackSeeded(seededIds);
             } else {
-              const { default: pack } = await import('../../data/cards/preinstalled-hope-fear.json');
-              const result = await get().importCards({ ...pack, packageId: HOPE_FEAR_PACK_ID } as ImportData, HOPE_FEAR_PACK_FILE);
+              const result = await get().restoreHopeFearPack();
               const savedIndex = localStorage.getItem(STORAGE_KEYS.INDEX);
               const batchIsSaved = !!(result.batchId &&
                 localStorage.getItem(`${STORAGE_KEYS.BATCH_PREFIX}${result.batchId}`) &&
@@ -385,7 +382,7 @@ export const createStoreActions = (
             }
           }, 0);
         }
-        return { initialized: true, migrationResult };
+        return { initialized: true };
       } catch (error) {
         console.error('[UnifiedCardStore] Initialization failed:', error);
         set({
@@ -549,8 +546,17 @@ export const createStoreActions = (
       const success = await get().setBatchDisabled(existing.id, false);
       return { batchId: existing.id, success, imported: 0, errors: success ? [] : ["启用失败"] };
     }
+    if (typeof window !== 'undefined' && !process.env.VITEST) {
+      try {
+        const { fetchPackage } = await import('../market/adapter')
+        const {data, images, equipment} = await fetchPackage(HOPE_PUBLICATION, 6000)
+        const result = await get().importCards(data, HOPE_PUBLICATION+'.pbres', {images, equipment, publicationId: HOPE_PUBLICATION, requireProfessions: true})
+        if (result.success) return result
+        console.warn(result.errors)
+      } catch { console.warn('市场暂不可用，使用本地预装包') }
+    }
     const { default: pack } = await import('../../data/cards/preinstalled-hope-fear.json');
-    return get().importCards({ ...pack, packageId: HOPE_FEAR_PACK_ID } as ImportData, HOPE_FEAR_PACK_FILE);
+    return get().importCards({ ...pack, packageId: HOPE_FEAR_PACK_ID } as ImportData, HOPE_FEAR_PACK_FILE, {publicationId: HOPE_PUBLICATION});
   },
 
   importCards: async (importData: ImportData, batchName?: string, options?: PackageInstallOptions) => {
@@ -647,6 +653,16 @@ export const createStoreActions = (
         };
       }
 
+      if (options?.requireProfessions && processedData.subclass?.length) {
+        const professions = new Set(convertResult.cards.filter(c => c.type === CardType.Profession).map(c => c.name))
+        for (const card of state.cards.values()) {
+          if (card.type !== CardType.Profession || card.ruleset === "rhodes-island") continue
+          if (card.batchId && (card.batchId === replacement?.id || state.batches.get(card.batchId)?.disabled)) continue
+          professions.add(card.name)
+        }
+        const missing = processedData.subclass.find(card => card.主职 && !professions.has(card.主职))
+        if (missing) return { success: false, imported: 0, errors: ["请先安装并启用职业「" + missing.主职 + "」"], warnings, batchId: "" }
+      }
       const batchId = get().generateBatchId();
       const packageId = typeof processedData.packageId === "string" && processedData.packageId.trim()
         ? processedData.packageId.trim() : replacement?.packageId;
@@ -669,7 +685,7 @@ export const createStoreActions = (
 
         const importTime = new Date().toISOString();
         const batchInfo = normalizeBatchInfo({
-          id: batchId, packageId,
+          id: batchId, packageId, publicationId: options?.publicationId, equipment: options?.equipment,
           name: processedData.name || batchName || `Import ${new Date().toLocaleDateString()}`,
           fileName: batchName || "Imported Cards", importTime, lastUpdatedAt: importTime,
           version: processedData.version, description: processedData.description, author: processedData.author,
@@ -1684,6 +1700,8 @@ export const createStoreActions = (
 
         const batchData: BatchData = {
           metadata: {
+            publicationId: batch.publicationId,
+            equipment: batch.equipment,
             id: batch.id,
             name: batch.name,
             fileName: batch.fileName,
@@ -1779,7 +1797,7 @@ export const createStoreActions = (
           }
 
           const batch = normalizeBatchInfo({
-            packageId: batchInfo.packageId,
+            packageId: batchInfo.packageId, publicationId: batchData.metadata.publicationId, equipment: batchData.metadata.equipment,
             id: batchData.metadata.id || batchId,
             name: batchInfo.name,
             fileName: batchInfo.fileName,
@@ -1886,12 +1904,6 @@ export const createStoreActions = (
   },
 
 
-  _migrateLegacyData: async () => {
-    // Implementation will be added in next iteration
-    console.log('[UnifiedCardStore] Checking for legacy data migration...');
-    return null;
-  },
-
   _computeStats: (): CustomCardStats => {
     const state = get();
     const customCards = Array.from(state.cards.values()).filter(
@@ -1979,14 +1991,6 @@ export const createStoreActions = (
     try {
       const cards: ExtendedStandardCard[] = [];
 
-      // Older card-manager archives exported standardized arrays.
-      if (Array.isArray(importData.cards)) {
-        for (const item of importData.cards) {
-          const { originalCard, editedInSheet, updatedFromLibrary, officialImageKey, instanceId, packageImageKey, ...card } = item;
-          cards.push({ ...card, cardSelectDisplay: card.cardSelectDisplay ?? {}, source: CardSource.CUSTOM });
-        }
-      }
-
       // Import converters dynamically to avoid circular dependencies
       const [
         { professionCardConverter }, { ancestryCardConverter }, { communityCardConverter },
@@ -2064,14 +2068,9 @@ export const createStoreActions = (
       return { isValid: false, errors, warnings };
     }
 
-    if (importData.cards !== undefined && (!Array.isArray(importData.cards) || importData.cards.some(card =>
-      !card?.standarized || typeof card.id !== "string" || !card.id.trim() || typeof card.name !== "string" || !card.name.trim()
-      || !Object.values(CardType).includes(card.type as CardType)))) {
-      return { isValid: false, errors: ["旧版 cards 数组中存在无效卡牌。"], warnings };
-    }
     // Check if at least one card type is present
     const cardTypes = ['profession', 'ancestry', 'community', 'subclass', 'domain', 'variant'];
-    const hasCards = !!importData.cards?.length || cardTypes.some(type => {
+    const hasCards = cardTypes.some(type => {
       const cards = (importData as any)[type];
       return cards && Array.isArray(cards) && cards.length > 0;
     });

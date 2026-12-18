@@ -109,6 +109,7 @@ export const CharacterSheetSelectionModals = forwardRef<
         <WeaponSelectionModal
           isOpen
           onClose={() => setWeaponRequest(null)}
+          isRhodesIsland={ruleSet.capabilities.managedPrimaryWeapon}
           weaponSlotType={weaponRequest.slotType}
           onSelect={(weaponId, weaponType) => {
             onWeaponSelect(weaponRequest.field, weaponId, weaponType)

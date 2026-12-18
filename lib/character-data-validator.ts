@@ -364,6 +364,9 @@ export function validateAndProcessCharacterData(rawData: any, source: 'json' | '
       }
     }
 
+    if (rawData.ruleSetId !== "rhodes-island" && rawData.sheetFormat !== "dhsheet/10") {
+      return {valid:false, error:"请用旧版车卡器打开旧角色，并在新版重新建卡。", warnings:[]}
+    }
     // 2. 结构验证
     if (!validateSheetData(rawData)) {
       return {

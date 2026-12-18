@@ -62,6 +62,8 @@ export interface CustomCardIndex {
 
 export interface BatchData {
   metadata: {
+  publicationId?: string;
+  equipment?: import("../market/adapter").Equipment;
     id: string;
     name: string;
     fileName: string;
@@ -160,6 +162,8 @@ export interface StorageConfig {
 
 // Batch info for internal management
 export interface BatchInfo {
+  publicationId?: string;
+  equipment?: import("../market/adapter").Equipment;
   packageId?: string;
   id: string;
   name: string;
@@ -355,7 +359,7 @@ export interface UnifiedCardActions {
   _loadAllCards: () => Promise<void>;
   _loadCustomCardsFromStorage: () => void;
   _seedBuiltinCards: () => Promise<void>;
-  _migrateLegacyData: () => Promise<any>;
+
   _computeStats: () => CustomCardStats;
   _importBuiltinCards: (jsonCardPack: any, previousDisabledStatus?: boolean, previousBuiltinEntry?: BatchIndexEntry) => Promise<void>;
   _convertImportData: (importData: ImportData) => Promise<{ success: boolean; cards: ExtendedStandardCard[]; errors?: string[] }>;
@@ -368,9 +372,9 @@ export type UnifiedCardStore = UnifiedCardState & UnifiedCardActions;
 
 // Storage keys (maintain compatibility with existing localStorage structure)
 export const STORAGE_KEYS = {
-  INDEX: 'daggerheart_custom_cards_index',
-  BATCH_PREFIX: 'daggerheart_custom_cards_batch_',
-  CONFIG: 'daggerheart_custom_cards_config',
+  INDEX: 'p10_cards_index',
+  BATCH_PREFIX: 'p10_cards_batch_',
+  CONFIG: 'p10_cards_config',
 } as const;
 
 // Default configuration

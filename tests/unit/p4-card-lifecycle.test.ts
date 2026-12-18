@@ -3,17 +3,17 @@ import { createArchive, deleteCharacterById, saveEditedCharacterById, trashChara
 import { exportCardImageAttachments, importCardImageAttachments } from "@/character/storage/card-image-backup"
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import JSZip from "jszip"
+import { portableSheet } from "@/character/storage/portable"
 import { db } from "@/card/stores/image-service/database"
 import { STORAGE_KEYS, useUnifiedCardStore } from "@/card/stores/unified-card-store"
-import { installCardPackage, readCardPackage } from "@/card/utils/dhcb-importer"
+
 import { cleanupPackageImages } from "@/card/stores/package-transaction"
 import { createEmptyCard } from "@/card/card-types"
 import type { ImportData } from "@/card/card-types"
 import { holdCard, restoreHeldCard, reviseHeldCard, updateHeldCard } from "@/lib/held-card"
 import { createDefaultSheetData } from "@/lib/default-sheet-data"
 import { validateAndProcessCharacterData } from "@/lib/character-data-validator"
-import sample from "@/public/自定义卡包指南和示例/神州战役卡牌包.json"
+
 
 vi.mock("@/card/stores/image-service/database", async importOriginal => {
   const actual = await importOriginal<typeof import("@/card/stores/image-service/database")>()
@@ -31,8 +31,13 @@ const pack = (version: string, id = "demo-card"): ImportData => ({
 })
 const pictures = (val: string) => new Map([["demo-card", new Blob([val], { type: "image/png" })]])
 const catalog = () => s().cards.get("demo-card")!
+async function installCardPackage(data:ImportData, images:Map<string,Blob>, name:string, options = {}) {
+  const result = await s().importCards(data,name,{images,...options})
+  if (!result.success) throw {validationErrors: result.errors}
+  return {batchId:result.batchId!}
+}
 const install = (version: string, replacing?: string) =>
-  installCardPackage(pack(version), pictures(version), "sample.zip", { replaceBatchId: replacing })
+  installCardPackage(pack(version), pictures(version), "sample.pbres", { replaceBatchId: replacing })
 
 beforeEach(async () => {
   vi.restoreAllMocks()
@@ -60,7 +65,7 @@ describe("P4 held cards and atomic package changes", () => {
     expect(sameCatalogueId.name).toBe("测试卡")
     const sheet = createDefaultSheetData()
     sheet.cards[5] = revised
-    const imported = validateAndProcessCharacterData(JSON.parse(JSON.stringify(sheet)), "html")
+    const imported = validateAndProcessCharacterData(JSON.parse(JSON.stringify(portableSheet(sheet))), "html")
     expect(restoreHeldCard(imported.data!.cards[5]).name).toBe("测试卡")
     expect(catalog().description).toBe("1")
   })
@@ -70,7 +75,7 @@ describe("P4 held cards and atomic package changes", () => {
     const held = holdCard(catalog())
     const data = createDefaultSheetData()
     data.cards[5] = held
-    localStorage.setItem("dh_character_trashed", JSON.stringify(data))
+    localStorage.setItem("p10_character_trashed", JSON.stringify(data))
     await s().setBatchDisabled(first.batchId, true)
     const second = await install("2", first.batchId)
     expect(s().batches.get(second.batchId)?.disabled).toBe(true)
@@ -142,12 +147,12 @@ describe("P4 held cards and atomic package changes", () => {
     const held = holdCard(source)
     const sheet = createDefaultSheetData()
     sheet.cards[5] = held
-    localStorage.setItem("dh_character_trash_demo", JSON.stringify(sheet))
+    localStorage.setItem("p10_character_trash_demo", JSON.stringify(portableSheet(sheet)))
     await replaceOfficialImages(pictures("a"))
     await replaceOfficialImages(pictures("bb"))
     const updated = updateHeldCard(held, source)
     sheet.cards[5] = updated
-    localStorage.setItem("dh_character_trash_demo", JSON.stringify(sheet))
+    localStorage.setItem("p10_character_trash_demo", JSON.stringify(portableSheet(sheet)))
     await replaceOfficialImages(new Map())
     expect(await db.officialImages.get(source.id)).toBeUndefined()
     expect((await db.officialImages.get(updated.officialImageKey!))?.size).toBe(2)
@@ -184,22 +189,6 @@ describe("P4 held cards and atomic package changes", () => {
     expect(s().batches.size).toBe(1)
   })
 
-  it("B02 route recognizes official manifest and imports real downloadable JSON/ZIP example", async () => {
-    const official = new JSZip()
-    official.file("images-root/manifest.json", JSON.stringify({ type: "official-image-pack" }))
-    const blob = await official.generateAsync({ type: "blob" })
-    expect(await readCardPackage(new File([blob], "official.zip"))).toMatchObject({ kind: "official" })
-    const json = await readCardPackage(new File([JSON.stringify(sample)], "example.json"))
-    const zip = new JSZip()
-    zip.file("cards.json", JSON.stringify(sample))
-    const archive = await readCardPackage(new File([await zip.generateAsync({ type: "blob" })], "example.zip"))
-    if (json.kind !== "cards" || archive.kind !== "cards") throw Error("community sample")
-    const first = await installCardPackage(json.data, json.images, "example.json")
-    const second = await installCardPackage(archive.data, archive.images, "example.zip", { replaceBatchId: first.batchId })
-    expect(second.totalCards).toBeGreaterThan(0)
-    expect(second.totalCards).toBe(first.totalCards)
-  })
-
   it("restores one staged portable image for both a card and its original, and rolls it back when archive save fails", async () => {
     const data = createDefaultSheetData()
     const card = { ...createEmptyCard("domain"), id: "old", name: "旧牌", hasLocalImage: true, packageImageKey: "img-0" }
@@ -221,10 +210,4 @@ describe("P4 held cards and atomic package changes", () => {
     expect(exported.cardImages).toEqual(data.cardImages)
   })
 
-  it("accepts the old standardized cards array inside a DHCB and does not trust embedded image keys", async () => {
-    const original = { ...createEmptyCard("domain"), id: "legacy", name: "旧版卡", class: "骸骨", packageImageKey: "unknown" }
-    const result = await installCardPackage({ name: "旧包", cards: [original] }, new Map(), "old.dhcb")
-    expect(result.totalCards).toBe(1)
-    expect(s().cards.get("legacy")?.packageImageKey).toBeUndefined()
-  })
 })

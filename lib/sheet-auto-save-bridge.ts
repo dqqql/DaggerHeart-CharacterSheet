@@ -88,7 +88,7 @@ export function subscribeToSheetAutoSave({
 
     try {
       save(snapshot.characterId, snapshot.data, snapshot.isReplacement)
-      trackSave(flushImageWrites(), () => assertImagesSaved("dh_character_" + snapshot.characterId))
+      trackSave(flushImageWrites(), () => assertImagesSaved("p10_character_" + snapshot.characterId))
     } catch (error) {
       reportFailure(error)
       pending ??= snapshot

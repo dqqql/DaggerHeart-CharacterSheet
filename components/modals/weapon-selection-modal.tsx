@@ -1,4 +1,5 @@
 "use client"
+import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
 import { getAllWeapons } from "@/data/list/all-weapons";
 import { isHopeFearPackActive } from "@/data/list/hope-fear-equipment";
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store";
@@ -29,6 +30,7 @@ type Range = typeof RANGES[number];
 type Load = typeof LOADS[number];
 
 interface WeaponModalProps {
+  isRhodesIsland?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onSelect: (weaponId: string, weaponType: 'primary' | 'secondary') => void;
@@ -50,7 +52,7 @@ interface Weapon {
   weaponType: "primary" | "secondary";
 }
 
-export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponSlotType }: WeaponModalProps) {
+export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponSlotType, isRhodesIsland }: WeaponModalProps) {
   const batches = useUnifiedCardStore(state => state.batches);
   const includeHopeFear = isHopeFearPackActive(batches);
   useBodyScrollLock(isOpen);
@@ -81,12 +83,19 @@ export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponS
 
 
   const availableWeapons: Weapon[] = useMemo(() => {
-    const allWeapons = getAllWeapons(includeHopeFear);
+    const active = isRhodesIsland ? [] : [...batches.values()].filter(b => !b.disabled && b.equipment)
+    const allWeapons = [
+      ...getAllWeapons(!isRhodesIsland && includeHopeFear && !active.some(isHopeFearBatch)),
+      ...active.flatMap(b => b.equipment!.weapons.map(w => ({
+        ...w, id: isHopeFearBatch(b) && getAllWeapons(true).some(item => item.名称 === w.名称 && item.weaponType === w.weaponType)
+          ? w.名称 : JSON.stringify(w),
+      }))),
+    ]
     if (weaponSlotType === "inventory") {
       return allWeapons; // Use allWeapons directly
     }
     return allWeapons.filter(w => w.weaponType === weaponSlotType);
-  }, [weaponSlotType, includeHopeFear]);
+  }, [weaponSlotType, includeHopeFear, batches, isRhodesIsland]);
 
   // 组合筛选逻辑
   const filteredWeapons = useMemo(() => {

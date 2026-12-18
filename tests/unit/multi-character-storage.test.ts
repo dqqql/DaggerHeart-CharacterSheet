@@ -43,7 +43,7 @@ describe("multi-character storage", () => {
       name: "已自动保存的角色",
     })
 
-    const payload = localStorage.getItem(`dh_character_${metadata!.id}`)
+    const payload = localStorage.getItem(`p10_character_${metadata!.id}`)
     const list = loadCharacterList()
     const savedMetadata = list.characters.find((character) => character.id === metadata!.id)
 

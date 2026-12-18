@@ -4,6 +4,9 @@ import { STORAGE_KEYS, type BatchData, type BatchInfo, type CustomCardIndex, typ
 import type { StandardCard } from "../card-types"
 
 export interface PackageInstallOptions {
+  requireProfessions?: boolean;
+  publicationId?: string;
+  equipment?: import("../market/adapter").Equipment;
   images?: Map<string, Blob>
   replaceBatchId?: string
   replacement?: BatchInfo

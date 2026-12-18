@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { type ArmorItem } from "@/data/list/armor"
 import { armorItems as rhodesIslandArmorItems } from "@/data/list/rhodes-island-armor"
+import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
 import { getDaggerheartArmorCatalog, isHopeFearPackActive } from "@/data/list/hope-fear-equipment"
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock"
@@ -52,14 +53,18 @@ export function ArmorSelectionModal({
   const [levelFilter, setLevelFilter] = useState<Level | "">("")
   const [searchTerm, setSearchTerm] = useState("")
 
-  const processedArmorItems = useMemo<ProcessedArmorItem[]>(
-    () =>
-      (isRhodesIsland ? rhodesIslandArmorItems : getDaggerheartArmorCatalog(includeHopeFear)).map((armor) => ({
-        ...armor,
-        id: armor.名称,
-      })),
-    [isRhodesIsland, includeHopeFear],
-  )
+  const processedArmorItems = useMemo<ProcessedArmorItem[]>(() => {
+    const active = isRhodesIsland ? [] : [...batches.values()].filter(b => !b.disabled && b.equipment)
+    const presets = isRhodesIsland ? rhodesIslandArmorItems
+      : getDaggerheartArmorCatalog(includeHopeFear && !active.some(isHopeFearBatch))
+    return [
+      ...presets.map(armor => ({ ...armor, id: armor.名称 })),
+      ...active.flatMap(b => b.equipment!.armor.map(armor => ({
+        ...armor, id: isHopeFearBatch(b) && getDaggerheartArmorCatalog(true).some(item => item.名称 === armor.名称)
+          ? armor.名称 : JSON.stringify(armor),
+      }))),
+    ]
+  }, [isRhodesIsland, includeHopeFear, batches])
 
   const filteredArmorItems = useMemo(() => {
     return processedArmorItems.filter((armor) => {

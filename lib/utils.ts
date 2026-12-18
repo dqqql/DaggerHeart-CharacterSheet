@@ -129,22 +129,7 @@ export async function getCardImageUrlAsync(
 
   // Check if card has local image in IndexedDB
   if (card.hasLocalImage && card.id) {
-    // Determine which table to query based on batchId
-    const extendedCard = card as any;
-    if (!extendedCard.batchId) {
-      // Editor branch: query editorImages table
-      try {
-        const { getImageUrlFromDB } = await import('@/card/package-import/image-db-helpers');
-        const blobUrl = await getImageUrlFromDB(card.id);
-        if (blobUrl) {
-          // Editor allocations are caller-owned. Package and official URLs are cached.
-          onTemporaryUrl?.(blobUrl)
-          return blobUrl
-        }
-      } catch (error) {
-        console.error(`[getCardImageUrlAsync] Failed to load editor image:`, error);
-      }
-    } else {
+    if ((card as any).batchId) {
       // Real batch branch: query images table via UnifiedStore
       try {
         const store = useUnifiedCardStore.getState();

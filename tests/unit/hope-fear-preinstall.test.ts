@@ -5,7 +5,7 @@ import { CardType } from '@/card/card-types'
 import { BUILTIN_BATCH_ID, DEFAULT_CONFIG, STORAGE_KEYS, type UnifiedCardStore } from '@/card/stores/store-types'
 import type { RuleSetId } from '@/lib/sheet-data'
 
-const seedKey = 'dh_preinstalled_packs_v1'
+const seedKey = 'p10_preinstalled_packs'
 
 function makeStore(ruleSetId: RuleSetId = 'daggerheart') {
   return createStore<UnifiedCardStore>()((set, get) => ({
@@ -74,7 +74,7 @@ describe('希望与恐惧 preinstall', () => {
       .filter(card => card.batchId === batch.id)).toHaveLength(4)
     expect(store.getState().loadCardsByRuleSetAndType('rhodes-island', CardType.Profession)
       .filter(card => card.batchId === batch.id)).toHaveLength(0)
-    expect(JSON.parse(localStorage.getItem(seedKey)!)).toContain('hope-fear-v1')
+    expect(JSON.parse(localStorage.getItem(seedKey)!)).toContain('01a0892f-0e0d-775c-9c85-990bd97c721f')
     const storedPayload = localStorage.getItem(`${STORAGE_KEYS.BATCH_PREFIX}${batch.id}`)!
     expect(storedPayload).not.toBeNull()
     expect(store.getState().getBatchManagementRows().find(row => row.id === batch.id)?.storageSize)
@@ -98,7 +98,7 @@ describe('希望与恐惧 preinstall', () => {
     await first.getState().initializeSystem()
     const [batch] = hopeFearBatches(first)
     expect(first.getState().removeBatch(batch.id)).toBe(true)
-    expect(JSON.parse(localStorage.getItem(seedKey)!)).toContain('hope-fear-v1')
+    expect(JSON.parse(localStorage.getItem(seedKey)!)).toContain('01a0892f-0e0d-775c-9c85-990bd97c721f')
     const reloaded = makeStore()
     await reloaded.getState().initializeSystem()
     expect(hopeFearBatches(reloaded)).toHaveLength(0)
@@ -117,18 +117,13 @@ describe('希望与恐惧 preinstall', () => {
     await reloaded.getState().initializeSystem()
     expect(hopeFearBatches(reloaded)).toHaveLength(1)
     expect(reloaded.getState().batches.size).toBe(first.getState().batches.size)
-    expect(JSON.parse(localStorage.getItem(seedKey)!)).toContain('hope-fear-v1')
+    expect(JSON.parse(localStorage.getItem(seedKey)!)).toContain('01a0892f-0e0d-775c-9c85-990bd97c721f')
   })
 
   it('never lists the preinstalled Daggerheart cards in Rhodes Island pickers', async () => {
     const store = makeStore('rhodes-island')
     await store.getState().initializeSystem()
-    const [batch] = hopeFearBatches(store)
-    expect(batch.cardCount).toBe(67)
-    for (const type of Object.values(CardType)) {
-      expect(store.getState().loadCardsByRuleSetAndType('rhodes-island', type)
-        .some(card => card.batchId === batch.id)).toBe(false)
-    }
+    expect(hopeFearBatches(store)).toHaveLength(0)
   })
 
   it('does not rewrite the pack or builtin payload on a subsequent boot', async () => {
@@ -153,7 +148,7 @@ it("restores the removable preinstalled pack explicitly after deletion", async (
     store.getState().removeBatch(batch.id)
     expect((await store.getState().restoreHopeFearPack()).success).toBe(true)
     expect(hopeFearBatches(store)).toHaveLength(1)
-    expect(hopeFearBatches(store)[0].packageId).toBe("hope-fear-v1")
+    expect(hopeFearBatches(store)[0].packageId).toBe("01a0892f-0e0d-775c-9c85-990bd97c721f")
   } finally {
     localStorage.clear()
   }

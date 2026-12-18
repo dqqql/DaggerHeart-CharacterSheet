@@ -57,8 +57,7 @@ export async function exportCardImageAttachments(data: SheetData): Promise<Sheet
     if (!indexed) return card
     const ext = card as StandardCard & { batchId?: string; source?: CardSource }
     const table = ext.source === CardSource.BUILTIN && !card.editedInSheet && !card.packageImageKey
-      ? db.officialImages : card.hasLocalImage && !card.packageImageKey && !ext.batchId
-        ? db.editorImages : db.images
+      ? db.officialImages : db.images
     const source = card.packageImageKey || (ext.source === CardSource.BUILTIN && !card.editedInSheet || card.hasLocalImage ? card.id : "")
     if (!source || !card.name) return card
     const saved = table === db.officialImages ? officialKey(card) : undefined

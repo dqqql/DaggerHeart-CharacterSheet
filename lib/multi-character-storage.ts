@@ -9,16 +9,15 @@ import { createDefaultSheetData } from "./default-sheet-data"
 import { migrateSheetData } from "./sheet-data-migration"
 import { activateSheetArchive, deactivateSheetArchive, flushPendingSheetSaves } from "./sheet-auto-save-bridge"
 
-export const CHARACTER_LIST_KEY = "dh_character_list"
-export const CHARACTER_DATA_PREFIX = "dh_character_"
-export const ACTIVE_CHARACTER_ID_KEY = "dh_active_character_id"
-export const ACTIVE_CHARACTER_RECORD_KEY = "dh_active_character_record"
+export const CHARACTER_LIST_KEY = "p10_character_list"
+export const CHARACTER_DATA_PREFIX = "p10_character_"
+export const ACTIVE_CHARACTER_ID_KEY = "p10_active_character_id"
+export const ACTIVE_CHARACTER_RECORD_KEY = "p10_active_character_record"
 export const MAX_CHARACTERS = 30
 export const TRASH_TTL = 7 * 24 * 60 * 60 * 1000
 export const CHARACTER_ARCHIVE_SCHEMA_VERSION = 2
 export const CHARACTER_LIST_SCHEMA_VERSION = 2
 const indexKeys = [CHARACTER_LIST_KEY, ACTIVE_CHARACTER_ID_KEY, ACTIVE_CHARACTER_RECORD_KEY]
-const legacyKeys = ["charactersheet_data", "focused_card_ids", "persistentFormData"]
 const now = () => new Date().toISOString()
 const keyOf = (id: string) => {
   if (!id || id === "list") throw new Error("无效存档 ID")
@@ -484,25 +483,9 @@ export function migrateToMultiCharacterStorage() {
     list = recoverCharacterListFromDataKeys() ?? list
   }
   if (!list) {
-    const legacy = localStorage.getItem(legacyKeys[0]) ?? localStorage.getItem(legacyKeys[2])
     if (localStorage.getItem(CHARACTER_LIST_KEY) || payloadIds().length)
       throw new Error("没有可读取的存档，原记录已保留")
-    if (legacy) {
-      const source = JSON.parse(legacy)
-      if (!source || typeof source !== "object" || Array.isArray(source) ||
-        !("name" in source || "cards" in source || "level" in source)) throw new Error("旧存档无法识别")
-      const focused = localStorage.getItem(legacyKeys[1])
-      if (focused) source.focused_card_ids = JSON.parse(focused)
-      const data = migrateSheetData(source)
-      if (!validateSheetData(data)) throw new Error("无法校验旧存档，已保留原始数据")
-      const index = emptyList()
-      const item = add(index, generateCharacterId(), "迁移的存档", data.ruleSetId)
-      // Keep original legacy keys available for rollback, including inline images.
-      commitStorage([keyOf(item.id), ...indexKeys], () => {
-        writeVerified(keyOf(item.id), { ...data, archiveMeta: item, schemaVersion: CHARACTER_ARCHIVE_SCHEMA_VERSION })
-        select(index, item.id, data.ruleSetId)
-      })
-    } else createArchive("存档 1", "daggerheart")
+    createArchive("存档 1", "daggerheart")
   }
   purgeExpiredCharacters()
   return prepareImages(CHARACTER_DATA_PREFIX)
@@ -511,5 +494,5 @@ export function migrateToMultiCharacterStorage() {
 export function safeCleanupForTesting() {
   observeArchive(null)
   activateSheetArchive(null)
-  for (const key of [...indexKeys, ...legacyKeys, ...payloadIds().map(keyOf)]) localStorage.removeItem(key)
+  for (const key of [...indexKeys, ...payloadIds().map(keyOf)]) localStorage.removeItem(key)
 }

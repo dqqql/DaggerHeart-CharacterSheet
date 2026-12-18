@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import pack from "../../public/card-packs/希望与恐惧dhsheet卡包v1.0.json"
-import legacyPack from "../../public/card-packs/希望与恐惧SRD车卡器卡包v1.0.json"
+import pack from "../../data/cards/preinstalled-hope-fear.json"
 import builtin from "../../data/cards/builtin-base.json"
 import { useUnifiedCardStore } from "../../card/stores/unified-card-store"
 import { getAllWeapons } from "../../data/list/all-weapons"
@@ -8,7 +7,7 @@ import { getDaggerheartArmorCatalog, isHopeFearPackActive } from "../../data/lis
 import type { BatchInfo } from "../../card/stores/store-types"
 
 describe("希望与恐惧卡包", () => {
-  it.each([[pack, 67], [legacyPack, 72]] as const)("imports package %# without built-in ID collisions", async (source, count) => {
+  it.each([[pack, 67]] as const)("imports package %# without built-in ID collisions", async (source, count) => {
     const store = useUnifiedCardStore.getState()
     const validation = store._validateImportData(source, "import_relaxed")
     expect(validation.errors).toEqual([])
@@ -30,7 +29,7 @@ describe("希望与恐惧卡包", () => {
   })
 
   it("shows additional equipment only while the imported package is enabled", () => {
-    const batch = { name: "希望与恐惧", version: "V20261026", disabled: false, isSystemBatch: false } as BatchInfo
+    const batch = { packageId:"01a0892f-0e0d-775c-9c85-990bd97c721f", name: "希望与恐惧", version: "V20261026", disabled: false, isSystemBatch: false } as BatchInfo
     const batches = new Map([["hope-fear", batch]])
     expect(getAllWeapons(false).some(weapon => weapon.名称 === "武士刀")).toBe(false)
     expect(getDaggerheartArmorCatalog(false).some(armor => armor.名称 === "法师长袍")).toBe(false)

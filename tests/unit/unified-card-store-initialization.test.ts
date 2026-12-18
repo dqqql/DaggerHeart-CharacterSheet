@@ -29,7 +29,7 @@ describe("unified card store initialization", () => {
 
   it("shares one in-flight promise across concurrent callers", async () => {
     vi.useFakeTimers()
-    localStorage.setItem('dh_preinstalled_packs_v1', '["hope-fear-v1"]')
+    localStorage.setItem('p10_preinstalled_packs', '["01a0892f-0e0d-775c-9c85-990bd97c721f"]')
     const migration = deferred<null>()
     let state: any
     const set = vi.fn((partial: any) => {
@@ -41,8 +41,8 @@ describe("unified card store initialization", () => {
     state = {
       initialized: false,
       loading: false,
-      _migrateLegacyData: vi.fn(() => migration.promise),
-      _loadAllCards: vi.fn().mockResolvedValue(undefined),
+      _loadAllCards: vi.fn(() => migration.promise),
+
       _recomputeAggregations: vi.fn(),
       _rebuildCardsByType: vi.fn(),
       _rebuildSubclassIndex: vi.fn(),
@@ -56,12 +56,12 @@ describe("unified card store initialization", () => {
     const second = actions.initializeSystem()
 
     expect(second).toBe(first)
-    expect(state._migrateLegacyData).toHaveBeenCalledTimes(1)
+    expect(state._loadAllCards).toHaveBeenCalledTimes(1)
 
     migration.resolve(null)
     await expect(Promise.all([first, second])).resolves.toEqual([
-      { initialized: true, migrationResult: null },
-      { initialized: true, migrationResult: null },
+      { initialized: true },
+      { initialized: true },
     ])
     expect(state._loadAllCards).toHaveBeenCalledTimes(1)
     expect(state._rebuildCardsByType).toHaveBeenCalledTimes(1)
@@ -73,7 +73,7 @@ describe("unified card store initialization", () => {
 
   it("clears the in-flight cache after a failed attempt so initialization can retry", async () => {
     vi.useFakeTimers()
-    localStorage.setItem('dh_preinstalled_packs_v1', '["hope-fear-v1"]')
+    localStorage.setItem('p10_preinstalled_packs', '["01a0892f-0e0d-775c-9c85-990bd97c721f"]')
     vi.spyOn(console, "error").mockImplementation(() => {})
     let state: any
     const set = vi.fn((partial: any) => {
@@ -85,11 +85,11 @@ describe("unified card store initialization", () => {
     state = {
       initialized: false,
       loading: false,
-      _migrateLegacyData: vi
+      _loadAllCards: vi
         .fn()
         .mockRejectedValueOnce(new Error("failed"))
         .mockResolvedValueOnce(null),
-      _loadAllCards: vi.fn().mockResolvedValue(undefined),
+
       _recomputeAggregations: vi.fn(),
       _rebuildCardsByType: vi.fn(),
       _rebuildSubclassIndex: vi.fn(),
@@ -102,10 +102,9 @@ describe("unified card store initialization", () => {
     await expect(actions.initializeSystem()).resolves.toEqual({ initialized: false })
     await expect(actions.initializeSystem()).resolves.toEqual({
       initialized: true,
-      migrationResult: null,
+
     })
-    expect(state._migrateLegacyData).toHaveBeenCalledTimes(2)
-    expect(state._loadAllCards).toHaveBeenCalledTimes(1)
+    expect(state._loadAllCards).toHaveBeenCalledTimes(2)
     await vi.runOnlyPendingTimersAsync()
   })
 
@@ -130,11 +129,11 @@ describe("unified card store initialization", () => {
 
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })
       const otherRuleSet = firstRuleSet === "daggerheart" ? "rhodes-island" : "daggerheart"
-      expect(state.cards.size).toBe(firstRuleSet === "daggerheart" ? 388 : 475)
+      expect(state.cards.size).toBe(firstRuleSet === "daggerheart" ? 388 : 408)
       expect(state.batches.get(BUILTIN_BATCH_ID)?.disabled).toBe(true)
       expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(firstRuleSet, CardType.Domain))?.length).toBeGreaterThan(0)
       expect(state.cardsByRuleSetAndType.get(createRuleSetTypeKey(otherRuleSet, CardType.Domain))?.length ?? 0)
-        .toBe(firstRuleSet === 'rhodes-island' ? 21 : 0)
+        .toBe(0)
       expect(preprocess).not.toHaveBeenCalled()
       expect(computeStats).not.toHaveBeenCalled()
       await vi.runOnlyPendingTimersAsync()
@@ -149,7 +148,7 @@ describe("unified card store initialization", () => {
       await expect(state.initializeSystem()).resolves.toMatchObject({ initialized: true })
       await vi.runOnlyPendingTimersAsync()
       expect(state.batches.get(BUILTIN_BATCH_ID)?.disabled).toBe(true)
-      expect(localStorage.getItem(STORAGE_KEYS.INDEX)).toBe(savedIndex)
+      if (firstRuleSet === "daggerheart") expect(localStorage.getItem(STORAGE_KEYS.INDEX)).toBe(savedIndex)
       expect(convert).toHaveBeenCalledTimes(1)
       expect(preprocess).toHaveBeenCalledTimes(1)
     },
