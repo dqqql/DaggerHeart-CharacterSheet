@@ -52,6 +52,7 @@ import { ArmorSection } from "@/components/character-sheet-sections/armor-sectio
 import { InventorySection } from "@/components/character-sheet-sections/inventory-section"
 import { InventoryWeaponSection } from "@/components/character-sheet-sections/inventory-weapon-section"
 import ProfessionDescriptionSection from "@/components/character-sheet-sections/profession-description-section"
+import dynamic from "next/dynamic"
 import { createEmptyCard, type StandardCard } from "@/card/card-types";
 import { ImageUploadCrop } from "@/components/ui/image-upload-crop"
 import { StatSourcePopover } from "@/components/ui/stat-source-popover"
@@ -60,6 +61,8 @@ import {
   convertDisplayedEvasionToManualModifier,
 } from "@/lib/domain-card-derived-stats"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
+
+const SrdProfessionDescription = dynamic(() => import("./character-sheet-sections/srd-profession-description"))
 
 function DaggerheartReserve({ children }: { children: React.ReactNode }) {
   const [expanded, setExpanded] = useState(false)
@@ -857,7 +860,7 @@ export default memo(function CharacterSheet() {
                 <Panel title="希望点"><HopeSection /></Panel>
                 <Panel title="经历"><ExperienceSection /></Panel>
                 <Panel title="金币"><GoldSection /></Panel>
-                <Panel title="职业特性"><ProfessionDescriptionSection description={cards[0]?.description} /></Panel>
+                <Panel title="职业特性">{cards[0]?.name && <SrdProfessionDescription card={cards[0]} />}</Panel>
               </div>
               <div>
                 <Panel title="装备武器">

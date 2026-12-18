@@ -22,7 +22,7 @@ export const groups = {
   martialStances: "武术架势",
 };
 export type Group = keyof typeof groups;
-export type Format = "preview" | "pdf" | "mono" | "html" | "jpg";
+export type Format = "preview" | "pdf" | "html";
 export type Block = [string, string];
 export const keys = Object.keys(groups) as Group[];
 export function deck(s: SheetData, key: "focus" | "inventory") {

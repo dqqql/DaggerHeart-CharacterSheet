@@ -29,6 +29,7 @@ async function printCard(
   long = false,
   description?: string,
   variant?: "private" | "legacy",
+  inventoryCount = 0,
 ) {
   const sheet = createDefaultSheetData();
   sheet.cards[1] = {
@@ -59,6 +60,9 @@ async function printCard(
         item4: variant === "private" ? "RC.0" : "",
       },
     });
+  sheet.inventory_cards = Array.from({ length: inventoryCount }, (_, i) => ({
+    ...sheet.cards[1], name: "库存" + i,
+  }));
   const doc = document.implementation.createHTMLDocument();
   Object.defineProperty(doc, "images", { value: [] });
   const fonts = { load: async () => [], ready: Promise.resolve() };
@@ -91,7 +95,7 @@ async function printCard(
       pages = await renderDocument(
         doc,
         sheet,
-        ["focus"],
+        inventoryCount ? ["focus", "inventory"] : ["focus"],
         true,
         new AbortController().signal,
       );
@@ -114,7 +118,7 @@ it.each([false, true])(
     expect(page.querySelectorAll("li")).toHaveLength(2);
     expect(page.textContent).toContain("结尾");
     expect(page.textContent).toContain("等级 2");
-    expect(page.textContent).toContain("召回费用 0");
+    expect(page.textContent).toContain("回想费用 0");
     expect(page.textContent?.match(/奥术/g)).toHaveLength(1);
     expect(page.textContent).toContain("法术");
     expect(page.textContent).toContain("领域");
@@ -141,7 +145,7 @@ it("prints private type and cost without discarding the third user tag", async (
     "private",
   );
   expect(page.querySelector(".card-meta")?.textContent).toBe(
-    "法器 · 奥术 · 灯 · RC.9 · 等级 2 · 召回费用 0",
+    "法器 · 奥术 · 灯 · RC.9 · 等级 2 · 回想费用 0",
   );
   expect(page.querySelector("strong")?.textContent).toBe("提灯");
   expect(page.textContent).toContain("□□");
@@ -150,6 +154,14 @@ it("prints private type and cost without discarding the third user tag", async (
 it("does not repeat the legacy variant recall tag", async () => {
   const [page] = await printCard(false, "旧灯", "legacy");
   expect(page.querySelector(".card-meta")?.textContent).toBe(
-    "法器 · 奥术 · 灯 · 等级 2 · 召回费用 9",
+    "法器 · 奥术 · 灯 · 等级 2 · 回想费用 9",
   );
+});
+
+it("shares a nine-card sheet across focus and inventory without extra pages", async () => {
+  const pages = await printCard(false, undefined, undefined, 9);
+  expect(pages).toHaveLength(2);
+  expect(pages[0].querySelectorAll(".text-card")).toHaveLength(9);
+  expect(pages[0].querySelector("h2")?.textContent).toBe("漂浮");
+  expect(pages[1].querySelector("h2")?.textContent).toBe("库存8");
 });

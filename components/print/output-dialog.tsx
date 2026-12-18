@@ -14,7 +14,7 @@ import { renderDocument } from "@/character/print-reference/document";
 import {
   preferFile,
   saveHTML,
-  saveImages,
+  savePDF,
 } from "@/character/print-reference/files";
 import { exportCharacterData } from "@/lib/storage";
 import "./output-dialog.css";
@@ -42,7 +42,7 @@ export default function OutputDialog({
   const [retry, setRetry] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [fallback, setFallback] = useState<"pdf" | "mono" | null>(null);
+  const [fallback, setFallback] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const busy = !!status;
 
@@ -58,12 +58,10 @@ export default function OutputDialog({
     };
   }, []);
 
-  function print(doc: Document, mono: boolean) {
-    doc.body.classList.toggle("sheet-print-mono", mono);
+  function print(doc: Document) {
     doc.defaultView!.addEventListener(
       "afterprint",
       () => {
-        doc.body.classList.remove("sheet-print-mono");
         if (format !== "preview") close();
       },
       { once: true, signal: controller.current!.signal },
@@ -77,7 +75,7 @@ export default function OutputDialog({
   ) {
     const doc = list[0].ownerDocument;
     setError("");
-    setFallback(null);
+    setFallback(false);
     try {
       if (kind === "html") {
         if (
@@ -88,25 +86,21 @@ export default function OutputDialog({
           return;
         setStatus("正在打包离线 HTML…");
         await saveHTML(sheet, doc, signal);
-      } else if (
-        kind === "jpg" ||
-        ((kind === "mono" || kind === "pdf") && preferFile())
-      ) {
+      } else if (kind === "pdf" && preferFile()) {
         setStatus("正在生成文件…");
-        doc.body.classList.remove("sheet-print-mono");
-        await saveImages(list, sheet.name || "角色卡", kind, signal, (i) =>
+        await savePDF(list, sheet.name || "角色卡", signal, (i) =>
           setStatus("正在生成第 " + i + " / " + list.length + " 页"),
         );
-      } else if (kind === "pdf" || kind === "mono") {
+      } else if (kind === "pdf") {
         // Some browsers return before the print dialog closes. Keep the frame alive.
-        print(doc, kind === "mono");
+        print(doc);
         return;
       }
-      if (!signal.aborted && format !== "preview" && kind !== "jpg") close();
+      if (!signal.aborted && format !== "preview") close();
     } catch (e) {
       if (signal.aborted) return;
       setError(e instanceof Error ? e.message : "导出失败，请重试");
-      if (kind === "pdf" || kind === "mono") setFallback(kind);
+      if (kind === "pdf") setFallback(true);
     } finally {
       if (!signal.aborted) setStatus("");
     }
@@ -118,7 +112,7 @@ export default function OutputDialog({
     const { signal } = abort;
     setPages([]);
     setError("");
-    setFallback(null);
+    setFallback(false);
     if (!selected.length) {
       setStatus("");
       return;
@@ -172,10 +166,8 @@ export default function OutputDialog({
   }, [sheet, selected, text, retry]);
 
   const actions = [
-    ["pdf", "彩色 PDF"],
-    ["mono", "黑白 PDF"],
+    ["pdf", "导出PDF"],
     ["html", "离线 HTML"],
-    ["jpg", "逐页 JPG"],
   ] as const;
   return (
     <dialog
@@ -238,7 +230,7 @@ export default function OutputDialog({
             {fallback && (
               <button
                 onClick={() =>
-                  print(pages[0].ownerDocument, fallback === "mono")
+                  print(pages[0].ownerDocument)
                 }
               >
                 改用系统打印
@@ -260,26 +252,7 @@ export default function OutputDialog({
         <button onClick={() => exportCharacterData(sheet)}>
           完整角色 JSON
         </button>
-        <small>
-          HTML 和 JSON 包含未选页的数据。分享画面可用
-          JPG。多页下载如被拦截，请允许浏览器下载多个文件。
-        </small>
-        {pages.length > 1 && (
-          <details>
-            <summary>单独下载 JPG</summary>
-            {pages.map((page, i) => (
-              <button
-                key={i}
-                disabled={busy}
-                onClick={() =>
-                  output("jpg", [page], controller.current!.signal)
-                }
-              >
-                {i + 1} · {groups[page.dataset.group as Group]}
-              </button>
-            ))}
-          </details>
-        )}
+        <small>HTML 和 JSON 包含完整存档。只分享选中页面请导出 PDF。</small>
       </aside>
       <div ref={holder} className="dh-output-pages" />
     </dialog>

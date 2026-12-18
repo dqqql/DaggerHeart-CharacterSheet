@@ -1,5 +1,7 @@
 "use client"
 
+import { typedRaster } from "./raster-blob"
+
 import { liveCards, officialKey } from "@/character/storage/card-references"
 import type JSZip from "jszip"
 
@@ -487,7 +489,7 @@ export async function importOfficialImagePack(
     }
 
     const blob = await zipFile.async("blob")
-    validImages.set(cardId, blob)
+    validImages.set(cardId, await typedRaster(blob))
     extractedCount++
     reportProgress(
       "extracting-images",

@@ -17,7 +17,7 @@ function metadata(card: ExtendedStandardCard) {
         card.class,
         ...tags,
         level != null ? "等级 " + level : "",
-        recallCost != null ? "召回费用 " + recallCost : "",
+        recallCost != null ? "回想费用 " + recallCost : "",
       ]
         .map((value) => value?.trim())
         .filter(Boolean),
@@ -29,7 +29,7 @@ function metadata(card: ExtendedStandardCard) {
 export function cardBody(doc: Document, card: ExtendedStandardCard) {
   const host = doc.createElement("div");
   const root = createRoot(host);
-  const text = [card.description, card.professionSpecial?.希望特性, card.hint]
+  const text = [card.description, card.professionSpecial?.希望特性]
     .filter(Boolean)
     .join("\n\n");
   try {
@@ -63,6 +63,7 @@ export function cardBody(doc: Document, card: ExtendedStandardCard) {
               </CardMarkdown>
             ),
           )}
+          {card.hint && <div className="card-hint">{card.hint}</div>}
         </div>,
       ),
     );

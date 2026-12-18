@@ -1,3 +1,4 @@
+import { typedRaster } from "@/lib/raster-blob";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { ReactNode } from "react";
@@ -9,7 +10,7 @@ import {
   type PrintOverflow,
 } from "@/components/print/reference-sheet";
 import { ReferenceCompanionSheet } from "@/components/print/reference-companion";
-import presets from "@/data/character/profession-presets.json";
+import { professionCopy } from "../appearance/profession-copy";
 import { cardBody, prefixRange } from "./card-body";
 import { referenceCSS } from "./style";
 import {
@@ -33,7 +34,7 @@ const css =
 body{margin:0;background:#e6e4df;color:#272b29;font:11pt/1.45 "Reference Ink",sans-serif}
 .paper{width:210mm;height:297mm;overflow:hidden;background:white;margin:0 auto 4mm;position:relative;break-inside:avoid}
 .paper:last-child{margin-bottom:0}
-.sheet-print-mono .paper{filter:grayscale(1)}
+
 .flow{padding:12mm 13mm 14mm}
 h1{margin:0 0 6mm;padding-bottom:3mm;border-bottom:2px solid #365449;font:700 18pt/1.25 sans-serif;color:#365449}
 h2{font:700 11pt/1.4 sans-serif;color:#365449;margin:0 0 1mm}
@@ -41,8 +42,15 @@ article{border-left:2pt solid #c3ae86;padding:1.5mm 3mm;margin-bottom:3mm;overfl
 article:last-of-type{margin-bottom:0}
 article>div{min-height:5mm}
 footer{position:absolute;bottom:6mm;right:13mm;color:#626865;font:9pt sans-serif}
-.cards{display:grid;grid-template-columns:repeat(3,60mm);gap:4mm 2mm}
-.card{height:83mm;padding:4mm 3mm;border:1px solid #92836e;border-radius:3mm;font-size:10pt;line-height:1.35;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap}
+.card-sheet{padding:5mm}
+.card-sheet h1{display:flex;align-items:center;gap:3mm;margin:0 0 3mm;padding:0;border:0;font:500 11pt/6mm sans-serif;color:#374151}
+.card-sheet h1:before,.card-sheet h1:after{content:"";height:1px;background:#9ca3af;flex:1}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm;margin-bottom:2mm}
+.card{position:relative;isolation:isolate;min-height:88mm;max-height:88mm;padding:2.2mm;border:1px solid #c8c9c6;border-radius:2mm;font:9pt/1.35 Arial,"Microsoft YaHei",sans-serif;overflow:hidden;overflow-wrap:anywhere}
+.card.text-card:before{content:"";position:absolute;inset:0;z-index:-1;background:center / contain no-repeat url("/image/empty-card.webp");opacity:.065}
+.card.art-card{padding:0;border:0;height:88mm}
+.card h2{color:#222;font-size:1.22em}
+.card .card-hint{font-size:.86em;line-height:1.3;margin-top:.6em;color:#53585d;font-style:italic}
 .card-body{white-space:normal}
 .card-body p,.card-body blockquote,.card-body ul,.card-body ol,.card-body pre,.card-body :is(h1,h2,h3,h4,h5,h6){margin:0 0 .3em}
 .card-body ul,.card-body ol{padding-left:1.5em}
@@ -66,7 +74,8 @@ export async function inline(url: string, signal: AbortSignal) {
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
   if (!response.ok) throw new Error("无法读取打印资源");
-  const blob = await response.blob();
+  const raw = await response.blob();
+  const blob = url === font ? raw : await typedRaster(raw);
   if (url !== font && !/^image\/(png|jpeg|webp|gif)$/i.test(blob.type))
     throw new Error("不支持的图片");
   return new Promise<string>((resolve, reject) => {
@@ -189,24 +198,38 @@ function paper(doc: Document, group: Group) {
 async function cards(
   doc: Document,
   s: SheetData,
-  key: "focus" | "inventory",
+  selected: Group[],
   text: boolean,
   signal: AbortSignal,
 ) {
   const extra: [string, HTMLElement][] = [];
-  let grid: HTMLElement;
-  for (const [i, c] of deck(s, key).entries()) {
+  // Keep the reference sheet's slot order and share rows between both decks.
+  const keys = (["focus", "inventory"] as const).filter((k) => selected.includes(k));
+  const list = keys.flatMap(k => deck(s, k));
+  const key = keys[0];
+  if (!list.length) return;
+  function newPage() {
+    const page = paper(doc, key);
+    page.classList.add("card-sheet");
+    page.append(element(doc, "h1", "角色卡牌"));
+    return page;
+  }
+  let page = newPage();
+  let grid = element(doc, "div");
+  for (const [i, c] of list.entries()) {
     signal.throwIfAborted();
-    if (i % 9 === 0) {
-      const page = paper(doc, key);
-      page.classList.add("flow");
-      grid = element(doc, "div");
+    if (i % 3 === 0) {
+      if (i) grid = element(doc, "div");
       grid.className = "cards";
-      page.append(element(doc, "h1", groups[key]), grid);
+      page.append(grid);
     }
     const box = element(doc, "div");
     box.className = "card";
-    grid!.append(box);
+    grid.append(box);
+    if (page.scrollHeight > page.clientHeight + 1 || page.children.length > 4) {
+      page = newPage();
+      page.append(grid);
+    }
     if (
       !text &&
       !c.editedInSheet &&
@@ -225,13 +248,28 @@ async function cards(
         const img = doc.createElement("img");
         img.src = src;
         img.alt = c.name;
-        box.style.padding = "0";
+        box.classList.add("art-card");
         box.append(img);
         continue;
       }
     }
+    box.classList.add("text-card");
     const content = cardBody(doc, c);
     box.append(element(doc, "h2", c.name), content);
+    // Compact the card first. Long rows can take more space on the same
+    // sheet or move together to the next one before resorting to an appendix.
+    for (const pt of [8.5, 8]) {
+      if (box.scrollHeight <= box.clientHeight + 1) break;
+      box.style.fontSize = pt + "pt";
+    }
+    if (box.clientHeight && box.scrollHeight > box.clientHeight + 1 &&
+        box.scrollHeight < page.clientHeight * .91) {
+      box.style.maxHeight = "none";
+      if (page.scrollHeight > page.clientHeight + 1 && page.children.length > 2) {
+        page = newPage();
+        page.append(grid);
+      }
+    }
     if (box.scrollHeight > box.clientHeight + 1) {
       const number = "第 " + (i + 1) + " 张";
       const full = element(doc, "div");
@@ -271,15 +309,14 @@ async function template(
     node = <ReferenceCompanionSheet sheet={s} onOverflow={report} />;
   } else if (id) {
     const card = s.cards[0];
+    const { customRules, customHope } = professionCopy(card);
     node = (
       <ReferenceSheet
         sheet={s}
         id={id}
         page={front ? 1 : 2}
-        customRules={card.description !== presets[id].description}
-        customHope={
-          card.professionSpecial?.希望特性 !== presets[id].hopeFeature
-        }
+        customRules={customRules}
+        customHope={customHope}
         onOverflow={report}
       />
     );
@@ -352,9 +389,10 @@ export async function renderDocument(
       s.companionImage = await raster(s.companionImage, signal);
     if (key === "front" || key === "back" || key === "rangerCompanion")
       await template(doc, s, key, signal);
-    else if (key === "focus" || key === "inventory")
-      await cards(doc, s, key, text, signal);
-    else flow(doc, key, await appendix(s, key));
+    else if (key === "focus" || key === "inventory") {
+      if (key === "focus" || !selected.includes("focus"))
+        await cards(doc, s, selected, text, signal);
+    } else flow(doc, key, await appendix(s, key));
   }
   await Promise.all(Array.from(doc.images, (img) => img.decode()));
   await doc.fonts.ready;
@@ -379,5 +417,7 @@ export async function renderDocument(
 }
 
 export async function offlineCSS(signal: AbortSignal) {
-  return css.replace(font, await inline(font, signal));
+  const fallback = "/image/empty-card.webp";
+  return css.replace(font, await inline(font, signal))
+    .replace(fallback, await inline(fallback, signal));
 }

@@ -7,7 +7,7 @@
     margin-inline: auto; max-width: 100%;
   }
   main[data-ruleset="daggerheart"] [data-ri-utility-bar] > div { flex-wrap: wrap; gap: 6px; }
-  .dh-view-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+  .dh-view-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid #dedcd6; border-radius: 12px; background: white; font-size: 13px; }
   .dh-view-controls label { display: inline-flex; align-items: center; gap: 6px; }
   .dh-view-controls :is(select,button) { border: 1px solid #bbb9b2; border-radius: 5px; background: white; min-height: 32px; padding: 4px 10px; }
   .dh-view-controls :is(select,button):hover { border-color: var(--sheet-primary); color: var(--sheet-primary); }
@@ -74,6 +74,20 @@
   [data-dh-reader] .dh-panel :is(.markdown-content,[contenteditable=true],textarea) {
     max-height: none !important; overflow: visible; overflow-wrap: anywhere; white-space: pre-wrap;
   }
+  /* Markdown already supplies paragraphs, line breaks and list items. */
+  [data-dh-reader] .dh-panel .markdown-content { white-space: normal; }
+  [data-dh-reader] [data-profession-description] :is(ul,ol) { margin-block: 0; padding-left: 1.65em; }
+  [data-dh-reader] .dh-thresholds {
+    display: grid; grid-template-columns: 1fr 12% 1.15fr 12% 1.15fr;
+    gap: 3px; container-type: inline-size;
+  }
+  [data-dh-reader] .dh-thresholds > input { min-width: 0; width: 100%; margin: 0; }
+  [data-dh-reader] .dh-thresholds > div {
+    white-space: nowrap; font-size: clamp(9px, 3.4cqw, 11px); padding-inline: 1px;
+  }
+  [data-dh-reader] .dh-thresholds > div > .flex { gap: 1px; }
+  [data-dh-reader] .dh-thresholds button { color: white; }
+  [data-dh-reader] .dh-thresholds button:hover { color: #292929; }
   [data-dh-reader] .dh-panel[aria-label="金币"] .gap-2 { gap: 3px; }
   [data-dh-reader] .dh-back-header { margin: 0 -16px 20px; padding: 0 16px 0 0; gap: 16px; }
   [data-dh-reader] .dh-back-header strong { margin: 0; flex-shrink: 0; }

@@ -44,8 +44,6 @@ interface MainModeProps extends BottomDockBaseProps {
   onToggleGuide: () => void
   onPrintAll: () => void
   onQuickExportJSON: () => void
-  onQuickExportMono?: () => void
-  onQuickExportJPG?: () => void
   onQuickExportPDF: () => void
   onQuickExportHTML: () => void
   onOpenZootExport?: () => void
@@ -227,7 +225,7 @@ function MainModeContent(props: MainModeProps) {
               <p className="mt-1 text-xs text-muted-foreground">
                 {ruleSet.capabilities.zootExport
                     ? "导出为 PDF、HTML、JSON 或发送到 ZOOT"
-                    : "选页导出 PDF、HTML、JPG 或保存完整 JSON"}
+                    : "选页导出 PDF、HTML 或保存完整 JSON"}
               </p>
             </TooltipContent>
           </Tooltip>
@@ -243,12 +241,8 @@ function MainModeContent(props: MainModeProps) {
             </DropdownMenuItem>
             <DropdownMenuItem onClick={props.onQuickExportPDF} className={cn(isMobile && "px-4 py-3")}>
               <FileType className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
-              导出 PDF
+              {ruleSet.id === "daggerheart" ? "导出PDF" : "导出 PDF"}
             </DropdownMenuItem>
-            {ruleSet.id === "daggerheart" && <>
-              <DropdownMenuItem onClick={props.onQuickExportMono}><FileType className="mr-2 h-4 w-4" />导出黑白 PDF</DropdownMenuItem>
-              <DropdownMenuItem onClick={props.onQuickExportJPG}><Download className="mr-2 h-4 w-4" />导出 JPG</DropdownMenuItem>
-            </>}
             <DropdownMenuItem onClick={props.onQuickExportHTML} className={cn(isMobile && "px-4 py-3")}>
               <Code className={cn("mr-2", isMobile ? "h-5 w-5" : "h-4 w-4")} />
               导出 HTML
@@ -291,7 +285,7 @@ function PreviewModeContent(props: PreviewModeProps) {
           isMobile ? "px-6 py-3 text-base" : "px-4 py-2 text-sm",
         )}
       >
-        导出为 PDF
+        {ruleSet.id === "daggerheart" ? "导出PDF" : "导出为 PDF"}
       </Button>
       <Button
         onClick={props.onExportHTML}

@@ -1,3 +1,4 @@
+import { typedRaster } from "@/lib/raster-blob"
 import { officialKey } from "./card-references"
 import type { StandardCard } from "@/card/card-types"
 import { CardSource } from "@/card/card-types"
@@ -66,9 +67,11 @@ export async function exportCardImageAttachments(data: SheetData): Promise<Sheet
     if (!key) {
       try {
         const image = (saved && await table.get(saved)) || await table.get(source)
-        if (!image || !raster.test(image.mimeType) || image.size > MAX_IMAGE_BYTES || total + image.size > MAX_BACKUP_BYTES) return card
+        if (!image || image.size > MAX_IMAGE_BYTES || total + image.size > MAX_BACKUP_BYTES) return card
+        const blob = await typedRaster(image.blob)
+        if (!raster.test(blob.type)) return card
         key = "img-" + ids.size
-        assets[key] = await blobToDataUrl(image.blob)
+        assets[key] = await blobToDataUrl(blob)
         total += image.size
         ids.set(lookup, key)
       } catch {

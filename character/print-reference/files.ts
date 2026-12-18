@@ -51,22 +51,14 @@ export function preferFile() {
   );
 }
 
-export async function saveImages(
+export async function savePDF(
   pages: HTMLElement[],
   name: string,
-  mode: "pdf" | "mono" | "jpg",
   signal: AbortSignal,
   progress: (page: number) => void,
 ) {
   const { default: capture } = await import("html2canvas-pro");
-  const pdf =
-    mode === "jpg"
-      ? null
-      : new (await import("jspdf")).jsPDF({
-          format: "a4",
-          unit: "mm",
-          compress: true,
-        });
+  const pdf = new (await import("jspdf")).jsPDF({ format: "a4", unit: "mm", compress: true });
   for (const [i, page] of pages.entries()) {
     signal.throwIfAborted();
     progress(i + 1);
@@ -85,51 +77,12 @@ export async function saveImages(
     });
     try {
       signal.throwIfAborted();
-      if (mode === "mono") {
-        const ctx = canvas.getContext("2d")!;
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const p = pixels.data;
-        for (let j = 0; j < p.length; j += 4)
-          p[j] =
-            p[j + 1] =
-            p[j + 2] =
-              0.299 * p[j] + 0.587 * p[j + 1] + 0.114 * p[j + 2];
-        ctx.putImageData(pixels, 0, 0);
-      }
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (b) =>
-            b?.type === "image/jpeg"
-              ? resolve(b)
-              : reject(new Error("无法生成 JPG")),
-          "image/jpeg",
-          0.94,
-        ),
-      );
-      signal.throwIfAborted();
-      if (pdf) {
-        if (i) pdf.addPage();
-        pdf.addImage(
-          new Uint8Array(await blob.arrayBuffer()),
-          "JPEG",
-          0,
-          0,
-          210,
-          297,
-        );
-      } else
-        download(
-          blob,
-          `${name}-${String(Number(index) + 1).padStart(2, "0")}.jpg`,
-        );
+      if (i) pdf.addPage();
+      pdf.addImage(canvas, "PNG", 0, 0, 210, 297);
     } finally {
       canvas.width = canvas.height = 0;
     }
   }
   signal.throwIfAborted();
-  if (pdf)
-    download(
-      pdf.output("blob"),
-      name + (mode === "mono" ? "-黑白" : "") + ".pdf",
-    );
+  download(pdf.output("blob"), name + ".pdf");
 }

@@ -49,9 +49,6 @@ export const referenceCSS = `
   color: #292929;
   font: bold 8.5pt Arial, "Noto Sans CJK SC", sans-serif;
 }
-.sheet-print-mono .reference-character-portrait {
-  border-color: #303030;
-}
 .reference-sheet .reference-field {
   position: absolute;
   box-sizing: border-box;
@@ -125,10 +122,6 @@ export const referenceCSS = `
   right: 8px;
   font-size: 6px;
   color: #616161;
-}
-.sheet-print-mono .reference-sheet .reference-field,
-.sheet-print-mono .reference-sheet .reference-marks {
-  color: #303030 !important;
 }
 .reference-companion .reference-companion-portrait {
   position: absolute;

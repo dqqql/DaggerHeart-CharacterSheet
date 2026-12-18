@@ -725,7 +725,7 @@ export function CardDeckSection({
                       aria-label={`${card.name}的副本操作`}>⋯</button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
-                    <DropdownMenuItem onSelect={() => setPrivateCard(editTarget(index, true))}>编辑当前副本</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setPrivateCard(editTarget(index, true))}>编辑当前卡片</DropdownMenuItem>
                     <DropdownMenuItem disabled={!card.originalCard || (!card.editedInSheet && !card.updatedFromLibrary)}
                       onSelect={() => savePrivateCard(editTarget(index, true), restoreHeldCard(card))}>恢复选入时原版</DropdownMenuItem>
                     <DropdownMenuItem onSelect={async () => {
@@ -734,10 +734,10 @@ export function CardDeckSection({
                       if (!newest) {
                         showFadeNotification({ message: "卡库中找不到原卡，当前副本仍保留。", type: "info" }); return
                       }
-                      if (await confirm({ title: "更新此副本？", description: "用当前卡库版本替换这张卡；此副本的手动编辑会被清除。", confirmText: "更新副本" })) {
+                      if (await confirm({ title: "更新到卡包最新版？", description: "更新后会清除当前卡片的手动修改。", confirmText: "确认更新" })) {
                         savePrivateCard(target, updateHeldCard(card, newest))
                       }
-                    }}>更新到当前卡库版本</DropdownMenuItem>
+                    }}>更新到卡包最新版</DropdownMenuItem>
                     {!isSpecial && <>
                       <DropdownMenuItem onSelect={() => handleMoveCard(index)}>移动到另一卡组</DropdownMenuItem>
                       <DropdownMenuItem className="text-red-700" onSelect={() => handleCardDelete(index)}>删除卡牌</DropdownMenuItem>

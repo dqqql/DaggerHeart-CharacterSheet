@@ -168,7 +168,7 @@ export function CustomCardCreatorModal({
       size="xl"
       header={
         <ModalHeader
-          title={editCard ? "编辑当前角色的卡牌副本" : "创建自定义卡牌"}
+          title={editCard ? "编辑当前卡片" : "创建自定义卡牌"}
           subtitle="仅保存到当前角色，不影响公共卡库"
           onClose={handleClose}
         />
@@ -218,7 +218,7 @@ export function CustomCardCreatorModal({
 
             <div className="grid grid-cols-2 gap-3">
               <label>等级<Input inputMode="numeric" {...form.register("level")} /></label>
-              <label>召回费用<Input inputMode="numeric" {...form.register("recall")} /></label>
+              <label>回想费用<Input inputMode="numeric" {...form.register("recall")} /></label>
             </div>
 
             {/* 简略信息 */}

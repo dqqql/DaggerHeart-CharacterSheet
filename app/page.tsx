@@ -517,6 +517,7 @@ export default function Home() {
         onProgress: setOfficialImagePackImportProgress,
       })
       setOfficialImagePackMetadata(result.metadata)
+      setTextMode(false)
 
       showFadeNotification({
         message: `卡图包导入成功，共导入 ${result.metadata.imageCount} 张图片`,
@@ -939,7 +940,29 @@ export default function Home() {
               </div>
             </div>
 
-            {ruleSet.id === "daggerheart" && <div className="dh-view-controls print:hidden">
+            {/* 页面显示组件 */}
+            <PageDisplay
+              isDualPageMode={isDualPageMode && !isMobile}
+              isMobile={isMobile}
+              leftPageId={leftPageId}
+              rightPageId={rightPageId}
+              leftTabValue={leftTabValue}
+              rightTabValue={rightTabValue}
+              currentTabValue={currentTabValue}
+              visibleTabs={visibleTabs}
+              ruleSetId={navigationData.ruleSetId}
+              onSetLeftTab={value => { setLeftTab(value); if (spread) setCurrentTabValue(value) }}
+              onSetRightTab={setRightTab}
+              onSetCurrentTab={setCurrentTabValue}
+              onSwitchToPrevPage={switchToPrevPage}
+              onSwitchToNextPage={switchToNextPage}
+            />
+
+          </div>
+
+          {/* 角色卡视图与卡图管理 */}
+          <div data-ri-mode-region className={`print:hidden mt-3 flex flex-col gap-3 ${isDualPageMode && !isMobile ? 'w-[425mm] min-w-[425mm]' : 'w-[210mm]'}`}>
+            {ruleSet.id === "daggerheart" ? <div className="dh-view-controls print:hidden">
               <label>职业主题
                 <select value={appearance} onChange={event => {
                   const value = event.target.value as Appearance
@@ -964,50 +987,9 @@ export default function Home() {
                 }
                 useDualPageStore.getState().toggleDualPageMode()
               }}>{spread ? "切换单页" : "切换双页"}</button>}
-            </div>}
-
-            {/* 页面显示组件 */}
-            <PageDisplay
-              isDualPageMode={isDualPageMode && !isMobile}
-              isMobile={isMobile}
-              leftPageId={leftPageId}
-              rightPageId={rightPageId}
-              leftTabValue={leftTabValue}
-              rightTabValue={rightTabValue}
-              currentTabValue={currentTabValue}
-              visibleTabs={visibleTabs}
-              ruleSetId={navigationData.ruleSetId}
-              onSetLeftTab={value => { setLeftTab(value); if (spread) setCurrentTabValue(value) }}
-              onSetRightTab={setRightTab}
-              onSetCurrentTab={setCurrentTabValue}
-              onSwitchToPrevPage={switchToPrevPage}
-              onSwitchToNextPage={switchToNextPage}
-            />
-
-          </div>
-
-          {/* 文字模式切换开关 - 胶囊型，在容器外右下角 */}
-          <div data-ri-mode-region className={`print:hidden mt-3 flex flex-col gap-3 ${isDualPageMode && !isMobile ? 'w-[425mm] min-w-[425mm]' : 'w-[210mm]'}`}>
-            <div data-ri-mode-card className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-800">
-                  {ruleSet.capabilities.officialImagePack
-                    ? hasOfficialImagePack ? "卡图包已导入" : "当前为 SRD 纯文字模式"
-                    : ruleSet.labels.cardLibrary}
-                </div>
-                {ruleSet.capabilities.officialImagePack && (
-                  <div className="text-xs text-slate-500">
-                    {hasOfficialImagePack
-                      ? `版本 ${officialImagePackMetadata?.version}，共 ${officialImagePackMetadata?.imageCount} 张`
-                      : "导入官方卡图包后可启用图片模式"}
-                  </div>
-                )}
-                {officialImagePackMetadata?.warnings?.[0] && (
-                  <div className="mt-1 text-xs text-amber-600">
-                    {officialImagePackMetadata.warnings[0]}
-                  </div>
-                )}
-              </div>
+            </div> : (
+            <div data-ri-mode-card className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
+              <span className="text-sm font-semibold text-slate-800">{ruleSet.labels.cardLibrary}</span>
             <div
               data-ri-mode-toggle
               className={`rounded-full p-0.5 shadow-md transition-[transform,opacity,background-color,box-shadow] duration-200 hover:shadow-lg scale-90 ${
@@ -1046,6 +1028,10 @@ export default function Home() {
             </div>
 
             </div>
+            )}
+            {officialImagePackMetadata?.warnings?.[0] && ruleSet.capabilities.officialImagePack && (
+              <div className="text-xs text-amber-600">{officialImagePackMetadata.warnings[0]}</div>
+            )}
 
             <div className="flex flex-wrap justify-end gap-2">
               {ruleSet.capabilities.officialImagePack && <Button
@@ -1103,8 +1089,6 @@ export default function Home() {
       {output && <OutputDialog request={output} close={() => setOutput(null)} />}
       <BottomDock
         mode="main"
-        onQuickExportMono={() => openOutput("mono")}
-        onQuickExportJPG={() => openOutput("jpg")}
         ruleSetId={activeRuleSetId}
         isMobile={isMobile}
         isCardDrawerOpen={isCardDrawerOpen}

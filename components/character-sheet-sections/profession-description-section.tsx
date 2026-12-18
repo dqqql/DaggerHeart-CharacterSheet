@@ -55,31 +55,10 @@ const ProfessionDescriptionSection: React.FC<ProfessionDescriptionSectionProps> 
                         customComponents={{
                             p: ({ children }) => <p className="first:mt-0 mb-0 mt-1">{children}</p>,
                             li: ({ children }) => <li className="mb-0.5 last:mb-0">{children}</li>,
-                            strong: ({ children }) => {
-                                const childArray = React.Children.toArray(children);
-                                const hasEmElement = childArray.some(
-                                    child => React.isValidElement(child) && typeof child.type === 'function' && child.type.name === 'em'
-                                );
-
-                                if (hasEmElement) {
-                                    return <strong className="font-bold italic text-gray-800">{children}</strong>;
-                                }
-
-                                return <strong className="font-bold text-gray-800">{children}</strong>;
-                            },
-                            em: ({ children }) => {
-                                const childArray = React.Children.toArray(children);
-                                const hasStrongElement = childArray.some(
-                                    child => React.isValidElement(child) && typeof child.type === 'function' && child.type.name === 'strong'
-                                );
-
-                                if (hasStrongElement) {
-                                    const textContent = childArray.map(extractText).join('');
-                                    return <span className="font-bold italic text-gray-800">{textContent}</span>;
-                                }
-
-                                return <span className="text-amber-800">「{children}」</span>;
-                            },
+                            strong: ({ children }) => <strong className="font-bold text-gray-800">{children}</strong>,
+                            em: ({ node, children }) => node?.children.some(child => child.type === 'element' && child.tagName === 'strong')
+                                ? <em className="font-bold italic text-gray-800">{children}</em>
+                                : <span className="text-amber-800">「{children}」</span>,
                             code: ({ className, children, ...props }) => {
                                 const placeholder = React.Children.toArray(children).map(extractText).join('').trim();
                                 const match = /^card-(input|box|checkbox)(?::(\d+))?$/.exec(placeholder);

@@ -157,7 +157,7 @@ export const HitPointsSection = memo(function HitPointsSection() {
     <div className="py-1 mb-1 print:mt-1.5">
       <h3 className="text-xs font-bold text-center mb-2.5">生命点与压力点</h3>
 
-      <div className="flex justify-between items-center gap-1">
+      <div className="dh-thresholds flex justify-between items-center gap-1">
         <div className="bg-gray-800 text-white text-[10px] p-1 text-center rounded-md flex-1">
           <div>轻度伤害</div>
           <div className="text-[8px] mt-0.5 text-gray-300">标记 1 生命点</div>
