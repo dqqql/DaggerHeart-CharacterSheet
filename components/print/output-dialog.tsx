@@ -32,12 +32,11 @@ export default function OutputDialog({
   request: OutputRequest;
   close: () => void;
 }) {
-  const { sheet, format } = request;
+  const { sheet, format, text } = request;
   const dialog = useRef<HTMLDialogElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const quick = useRef(format);
   const [selected, setSelected] = useState(() => defaults(sheet));
-  const [text, setText] = useState(request.text);
   const [pages, setPages] = useState<HTMLElement[]>([]);
   const [retry, setRetry] = useState(0);
   const [status, setStatus] = useState("");
@@ -208,16 +207,6 @@ export default function OutputDialog({
               </label>
             ))}
           </div>
-          <label>
-            卡牌样式{" "}
-            <select
-              value={text ? "text" : "image"}
-              onChange={(e) => setText(e.target.value === "text")}
-            >
-              <option value="text">文字</option>
-              <option value="image">图片</option>
-            </select>
-          </label>
         </fieldset>
         <p role="status">
           {status ||

@@ -36,8 +36,7 @@
   justify-content: space-between;
   font-size: 17px;
 }
-.dh-output button,
-.dh-output select {
+.dh-output button {
   border: 1px solid #bbc6c0;
   border-radius: 5px;
   padding: 7px 10px;

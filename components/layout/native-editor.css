@@ -10,7 +10,8 @@
   .dh-view-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid #dedcd6; border-radius: 12px; background: white; font-size: 13px; }
   .dh-view-controls label { display: inline-flex; align-items: center; gap: 6px; }
   .dh-view-controls :is(select,button) { border: 1px solid #bbb9b2; border-radius: 5px; background: white; min-height: 32px; padding: 4px 10px; }
-  .dh-view-controls :is(select,button):hover { border-color: var(--sheet-primary); color: var(--sheet-primary); }
+  .dh-view-controls button:disabled { cursor: not-allowed; opacity: .5; }
+  .dh-view-controls :is(select,button):enabled:hover { border-color: var(--sheet-primary); color: var(--sheet-primary); }
   [data-dh-reader] [role=tablist] { background: #ebeae6; }
   [data-dh-reader] [role=tab][data-state=active] { background: white; color: var(--sheet-primary); border-bottom: 2px solid currentColor; }
   [data-dh-reader] .a4-page {

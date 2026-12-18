@@ -975,7 +975,7 @@ export default function Home() {
                     <option key={id} value={id}>{theme.name}</option>)}
                 </select>
               </label>
-              <button type="button" onClick={handleModeToggle} title={hasCardImages ? "切换卡牌显示" : "请先在卡图设置导入官方卡图"}>
+              <button type="button" onClick={handleModeToggle} title={hasCardImages ? "切换卡牌显示" : "请先点击「导入卡图」"}>
                 {isTextMode ? "文字模式" : "图片模式"}
               </button>
               {!isMobile && <button type="button" onClick={() => {
@@ -987,6 +987,22 @@ export default function Home() {
                 }
                 useDualPageStore.getState().toggleDualPageMode()
               }}>{spread ? "切换单页" : "切换双页"}</button>}
+              {ruleSet.capabilities.officialImagePack && <button
+                type="button"
+                onClick={handleOpenOfficialImagePackPicker}
+                disabled={isImportingOfficialImagePack}
+              >
+                {isImportingOfficialImagePack && officialImagePackProgressView
+                  ? `导入中 ${officialImagePackProgressView.percent}%`
+                  : "导入卡图"}
+              </button>}
+              {ruleSet.capabilities.officialImagePack && <button
+                type="button"
+                onClick={handleClearOfficialImagePack}
+                disabled={!hasOfficialImagePack || isImportingOfficialImagePack}
+              >
+                清除卡图
+              </button>}
             </div> : (
             <div data-ri-mode-card className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
               <span className="text-sm font-semibold text-slate-800">{ruleSet.labels.cardLibrary}</span>
@@ -1032,26 +1048,6 @@ export default function Home() {
             {officialImagePackMetadata?.warnings?.[0] && ruleSet.capabilities.officialImagePack && (
               <div className="text-xs text-amber-600">{officialImagePackMetadata.warnings[0]}</div>
             )}
-
-            <div className="flex flex-wrap justify-end gap-2">
-              {ruleSet.capabilities.officialImagePack && <Button
-                size="sm"
-                onClick={handleOpenOfficialImagePackPicker}
-                disabled={isImportingOfficialImagePack}
-              >
-                {isImportingOfficialImagePack && officialImagePackProgressView
-                  ? `导入中 ${officialImagePackProgressView.percent}%`
-                  : "导入卡图"}
-              </Button>}
-              {ruleSet.capabilities.officialImagePack && <Button
-                size="sm"
-                variant="outline"
-                onClick={handleClearOfficialImagePack}
-                disabled={!hasOfficialImagePack || isImportingOfficialImagePack}
-              >
-                清除卡图
-              </Button>}
-            </div>
 
             {isImportingOfficialImagePack && officialImagePackProgressView && (
               <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 shadow-sm">
