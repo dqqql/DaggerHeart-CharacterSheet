@@ -23,6 +23,18 @@ interface PageDisplayProps {
   onSwitchToNextPage: () => void
 }
 
+// Unmount the previous sheet immediately, even if its exit animation never finishes.
+function SelectedSheet({ tabs, value }: { tabs: PageDefinition[]; value: string }) {
+  const tab = tabs.find(page => (page.tabValue || page.id) === value)
+  if (!tab) return null
+  const Component = tab.component
+  return (
+    <TabsContent key={tab.id} data-sheet-tab={tab.id} value={value}>
+      <Component />
+    </TabsContent>
+  )
+}
+
 export function PageDisplay({
   isDualPageMode,
   isMobile,
@@ -63,7 +75,7 @@ export function PageDisplay({
                   {visibleTabs.map((tab, index) => (
                     <TabsTrigger
                       key={tab.id}
-                      value={tab.id}
+                      value={tab.tabValue || tab.id}
                       className="transition-[transform,opacity,color,background-color,box-shadow] duration-200 ease-in-out animate-in slide-in-from-right-2 py-1.5 text-sm"
                       style={{
                         animationDelay: `${index * 50}ms`
@@ -81,14 +93,7 @@ export function PageDisplay({
               </div>
 
               {/* 左页Tab内容 */}
-              {visibleTabs.map((tab) => {
-                const Component = tab.component
-                return (
-                  <TabsContent data-sheet-tab={tab.id} key={tab.id} value={tab.tabValue || tab.id}>
-                    <Component />
-                  </TabsContent>
-                )
-              })}
+              <SelectedSheet tabs={visibleTabs} value={leftTabValue} />
             </Tabs>
           </div>
           
@@ -105,7 +110,7 @@ export function PageDisplay({
                   {visibleTabs.map((tab, index) => (
                     <TabsTrigger
                       key={tab.id}
-                      value={tab.id}
+                      value={tab.tabValue || tab.id}
                       className="transition-[transform,opacity,color,background-color,box-shadow] duration-200 ease-in-out animate-in slide-in-from-right-2 py-1.5 text-sm"
                       style={{
                         animationDelay: `${index * 50}ms`
@@ -123,14 +128,7 @@ export function PageDisplay({
               </div>
 
               {/* 右页Tab内容 */}
-              {visibleTabs.map((tab) => {
-                const Component = tab.component
-                return (
-                  <TabsContent data-sheet-tab={tab.id} key={tab.id} value={tab.tabValue || tab.id}>
-                    <Component />
-                  </TabsContent>
-                )
-              })}
+              <SelectedSheet tabs={visibleTabs} value={rightTabValue} />
             </Tabs>
           </div>
         </div>
@@ -148,7 +146,7 @@ export function PageDisplay({
               {visibleTabs.map((tab, index) => (
                 <TabsTrigger
                   key={tab.id}
-                  value={tab.id}
+                  value={tab.tabValue || tab.id}
                   className={`transition-[transform,opacity,color,background-color,box-shadow] duration-200 ease-in-out animate-in slide-in-from-right-2 ${isMobile ? 'py-2.5 text-sm' : 'py-1.5 text-sm'}`}
                   style={{
                     animationDelay: `${index * 50}ms`
@@ -166,14 +164,7 @@ export function PageDisplay({
           </div>
 
           {/* 动态渲染Tab内容 */}
-          {visibleTabs.map((tab) => {
-            const Component = tab.component
-            return (
-              <TabsContent data-sheet-tab={tab.id} key={tab.id} value={tab.tabValue || tab.id}>
-                <Component />
-              </TabsContent>
-            )
-          })}
+          <SelectedSheet tabs={visibleTabs} value={currentTabValue} />
         </Tabs>
       )}
 
