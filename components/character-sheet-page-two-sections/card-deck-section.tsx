@@ -16,7 +16,7 @@ import {
 } from "@/card/card-types"
 import { getCardDisplay } from "@/lib/card-display"
 import { isVariantCard, getVariantRealType } from "@/card/card-types"
-import { CustomCardCreatorModal } from "@/components/modals/custom-card-creator-modal"
+import dynamic from "next/dynamic"
 import { holdCard, restoreHeldCard, updateHeldCard } from "@/lib/held-card"
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
 import { useSheetStore } from "@/lib/sheet-store"
@@ -47,6 +47,11 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
+
+const CustomCardCreatorModal = dynamic(
+  () => import("@/components/modals/custom-card-creator-modal").then(mod => mod.CustomCardCreatorModal),
+  { ssr: false },
+)
 
 interface CardDeckSectionProps {
   formData: SheetData

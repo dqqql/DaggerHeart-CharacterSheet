@@ -1,5 +1,6 @@
 import { createElement, lazy, Suspense, useState, type ComponentType } from "react"
 import { isEmptyCard } from "@/card/card-types"
+import CharacterSheetPageTwo from "@/components/character-sheet-page-two"
 import CharacterSheet from "@/components/character-sheet"
 import { getVisiblePages, type PageDefinition } from "@/lib/page-registry"
 import type { SheetData } from "@/lib/sheet-data"
@@ -47,7 +48,7 @@ export const CHARACTER_SHEET_PAGES = [
   {
     id: "page2",
     label: "第二页",
-    component: lazyPage(() => import("@/components/character-sheet-page-two")),
+    component: CharacterSheetPageTwo,
     printClass: "page-two",
     visibility: { type: "always" },
     printOrder: 2,

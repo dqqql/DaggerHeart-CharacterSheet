@@ -81,7 +81,7 @@ describe("page registry ruleset policies", () => {
   })
 
   it("loads only visible pages when preparing print content for the current ruleset", async () => {
-    expect(loadedPages.size).toBe(0)
+    expect([...loadedPages]).toEqual(["page2"])
 
     const daggerheart = sheetDataFor("daggerheart")
     await preloadVisibleSheetPages({ ...daggerheart, pageVisibility: defaultSheetData.pageVisibility })

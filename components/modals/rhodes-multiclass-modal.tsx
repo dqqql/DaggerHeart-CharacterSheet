@@ -10,14 +10,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { rhodesIslandCatalog } from "@/data/rhodes-island"
+import type { StandardCard } from "@/card/card-types"
+import { rhodesIslandCatalog, rhodesIslandCards } from "@/data/rhodes-island"
 import type { MulticlassSelection } from "@/lib/sheet-data"
 
 interface RhodesMulticlassModalProps {
   open: boolean
   mainProfessionId?: string
   onOpenChange: (open: boolean) => void
-  onConfirm: (selection: MulticlassSelection) => void
+  onConfirm: (selection: MulticlassSelection, cards: StandardCard[]) => void
 }
 
 export function RhodesMulticlassModal({
@@ -40,11 +41,16 @@ export function RhodesMulticlassModal({
     const branch = branches.find(item => item.id === branchId)
     const domain = rhodesIslandCatalog.domains.find(item => item.id === domainId)
     if (!profession || !branch || !domain) return
+    const cards = rhodesIslandCards.filter(card =>
+      card.id === profession.id ||
+      card.id === branch.id ||
+      (card.type === "domain" && card.level === 1 && card.class === domain.name)
+    ) as StandardCard[]
     onConfirm({
       profession: { id: profession.id, name: profession.name },
       branch: { id: branch.id, name: branch.name },
       domain: { id: domain.id, name: domain.name },
-    })
+    }, cards)
     onOpenChange(false)
   }
 

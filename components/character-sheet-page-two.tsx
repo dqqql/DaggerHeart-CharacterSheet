@@ -28,10 +28,11 @@ import { CardDeckSection } from "@/components/character-sheet-page-two-sections/
 import { UpgradeSection } from "@/components/character-sheet-page-two-sections/upgrade-section"
 import { PageHeader } from "@/components/page-header"
 import { CardSelectionModal } from "@/components/modals/card-selection-modal"
-import { RhodesMulticlassModal } from "@/components/modals/rhodes-multiclass-modal"
-import { rhodesIslandCards } from "@/data/rhodes-island"
+import dynamic from "next/dynamic"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 import { usePrintPreview } from "@/contexts/print-context"
+
+const RhodesMulticlassModal = dynamic(() => import("@/components/modals/rhodes-multiclass-modal").then(mod => mod.RhodesMulticlassModal), { ssr: false })
 
 function createEmptyInventoryCards() {
   return Array(20)
@@ -530,19 +531,14 @@ function CharacterSheetBack() {
         initialTab="subclass"
       />
 
-      <RhodesMulticlassModal
+      {multiclassWizardOpen && <RhodesMulticlassModal
         open={multiclassWizardOpen}
         mainProfessionId={safeFormData.professionRef?.id}
         onOpenChange={(open) => {
           setMulticlassWizardOpen(open)
           if (!open) setPendingMulticlassCheck(null)
         }}
-        onConfirm={(selection) => {
-          const selectedCards = rhodesIslandCards.filter(card =>
-            card.id === selection.profession.id ||
-            card.id === selection.branch.id ||
-            (card.type === "domain" && card.level === 1 && card.class === selection.domain.name)
-          ) as StandardCard[]
+        onConfirm={(selection, selectedCards) => {
           setFormData(prev => {
             const cards = [...prev.cards]
             for (const selectedCard of selectedCards) {
@@ -555,7 +551,7 @@ function CharacterSheetBack() {
             toggleUpgradeCheckbox(pendingMulticlassCheck.key, pendingMulticlassCheck.index, true)
           }
         }}
-      />
+      />}
     </>
   )
 }

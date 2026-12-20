@@ -12,12 +12,13 @@ describe("RhodesMulticlassModal", () => {
     const extraProfession = rhodesIslandCatalog.professions[1]
     const branch = rhodesIslandCatalog.branches.find(item => item.professionId === extraProfession.id)!
 
+    const onConfirm = vi.fn()
     render(
       <RhodesMulticlassModal
         open
         mainProfessionId={mainProfession.id}
         onOpenChange={vi.fn()}
-        onConfirm={vi.fn()}
+        onConfirm={onConfirm}
       />,
     )
 
@@ -34,5 +35,18 @@ describe("RhodesMulticlassModal", () => {
     expect(branchSelect).not.toBeDisabled()
     expect(branchSelect).toHaveClass("bg-white", "text-slate-800")
     expect(screen.getByRole("option", { name: branch.name })).toBeVisible()
+
+    const domain = rhodesIslandCatalog.domains[0]
+    await user.selectOptions(branchSelect, branch.id)
+    await user.selectOptions(screen.getByLabelText("领域"), domain.id)
+    await user.click(screen.getByRole("button", { name: "确认兼职" }))
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ domain: { id: domain.id, name: domain.name } }),
+      expect.arrayContaining([
+        expect.objectContaining({ id: extraProfession.id }),
+        expect.objectContaining({ id: branch.id }),
+        expect.objectContaining({ type: "domain", class: domain.name, level: 1 }),
+      ]),
+    )
   })
 })
