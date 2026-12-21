@@ -1,3 +1,4 @@
+import { migrateSheetData } from "@/lib/sheet-data-migration"
 import { replaceOfficialImages } from "@/lib/official-image-pack"
 import { createArchive, deleteCharacterById, saveEditedCharacterById, trashCharacter } from "@/lib/multi-character-storage"
 import { exportCardImageAttachments, importCardImageAttachments } from "@/character/storage/card-image-backup"
@@ -210,4 +211,58 @@ describe("P4 held cards and atomic package changes", () => {
     expect(exported.cardImages).toEqual(data.cardImages)
   })
 
+})
+
+it("requires matching package, resource and type to refresh held cards", async () => {
+  await install("1")
+  const held = holdCard(catalog())
+  expect(held.packageId).toBe("synthetic.example")
+  for (const change of [{ packageId: "foreign" }, { packageId: undefined }, { id: "other" }, { type: "variant" as const }]) {
+    expect(updateHeldCard(held, { ...catalog(), ...change })).toBe(held)
+  }
+})
+
+it("asks once before omitting unavailable artwork and leaves live cards untouched", async () => {
+  const data = createDefaultSheetData()
+  const card = { ...createEmptyCard("domain"), id: "local", name: "缺图", hasLocalImage: true, packageImageKey: "missing" }
+  data.cards[5] = { ...card, originalCard: card }
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+  await expect(exportCardImageAttachments(data)).rejects.toThrow("已取消导出")
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("缺图"))
+  confirm.mockReturnValue(true)
+  const copy = await exportCardImageAttachments(data)
+  expect(copy.cards[5].packageImageKey).toBeUndefined()
+  expect(copy.cards[5].originalCard?.hasLocalImage).toBe(false)
+  expect(data.cards[5].packageImageKey).toBe("missing")
+  expect(data.cards[5].originalCard?.hasLocalImage).toBe(true)
+})
+
+it("binds a preview copy only to its own batch, even after replacement", async () => {
+  const { batchId } = await install("1")
+  const data = createDefaultSheetData()
+  const card = { ...catalog(), packageId: undefined }
+  data.cards[5] = { ...card, originalCard: card }
+  expect(migrateSheetData(data).cards[5].packageId).toBe("synthetic.example")
+  localStorage.setItem(STORAGE_KEYS.INDEX, JSON.stringify({ batches: {} }))
+  expect(migrateSheetData(data).cards[5].packageId).toBeUndefined()
+  localStorage.setItem(STORAGE_KEYS.INDEX, JSON.stringify({ batches: {}, legacyPackages: { [batchId]: "synthetic.example" } }))
+  expect(migrateSheetData(data).cards[5].originalCard?.packageId).toBe("synthetic.example")
+})
+
+it("cancels both JSON downloads and offline HTML before an oversized image is lost", async () => {
+  const { exportCharacterData, exportCharacterDataForMultiCharacter } = await import("@/lib/storage")
+  const { saveHTML } = await import("@/character/print-reference/files")
+  const data = createDefaultSheetData()
+  data.cards[5] = { ...createEmptyCard("domain"), id: "large", name: "大图", hasLocalImage: true, packageImageKey: "large" }
+  const blob = new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" })
+  vi.spyOn(db.images, "get").mockResolvedValue({ key: "large", blob, mimeType: blob.type, size: blob.size, createdAt: 1 })
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+  await exportCharacterData(data)
+  await exportCharacterDataForMultiCharacter(data)
+  await expect(saveHTML(data, document, new AbortController().signal)).rejects.toThrow("已取消导出")
+  expect(confirm).toHaveBeenCalledTimes(3)
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("5 MiB"))
+  expect(click).not.toHaveBeenCalled()
 })

@@ -1,4 +1,4 @@
-import { exportCardImageAttachments } from "@/character/storage/card-image-backup"
+import { BackupCancelled, exportCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
 import {
   getStandardCardsByTypeAsync,
@@ -48,13 +48,21 @@ export async function exportCharacterData(formData: SheetData): Promise<void> {
     linkElement.click();
     setTimeout(() => URL.revokeObjectURL(dataUri), 1000);
   } catch (error) {
+    if (error instanceof BackupCancelled) return
     console.error("导出角色数据失败:", error)
     alert("导出角色数据失败")
   }
 }
 
 export async function exportCharacterDataForMultiCharacter(data: SheetData): Promise<void> {
-  const jsonString = JSON.stringify(await exportCardImageAttachments(portableSheet(data)), null, 2);
+  let backup: SheetData
+  try {
+    backup = await exportCardImageAttachments(portableSheet(data))
+  } catch (error) {
+    if (error instanceof BackupCancelled) return
+    throw error
+  }
+  const jsonString = JSON.stringify(backup, null, 2);
   const blob = new Blob([jsonString], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   

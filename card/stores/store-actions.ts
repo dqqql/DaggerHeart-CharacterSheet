@@ -710,7 +710,7 @@ export const createStoreActions = (
         }
         newBatches.set(batchId, batchInfo);
         const installedCards = convertResult.cards.map(card => ({
-          ...card, batchId, source: CardSource.CUSTOM, packageImageKey: imageKeys.get(card.id),
+          ...card, packageId, batchId, source: CardSource.CUSTOM, packageImageKey: imageKeys.get(card.id),
           hasLocalImage: imageKeys.has(card.id),
         }));
         installedCards.forEach(card => newCards.set(card.id, card));
@@ -1673,7 +1673,7 @@ export const createStoreActions = (
         try {
           const previous = JSON.parse(existingIndex) as CustomCardIndex;
           const withoutTimestamp = (index: CustomCardIndex) => JSON.stringify({
-            batches: index.batches, totalCards: index.totalCards, totalBatches: index.totalBatches
+            batches: index.batches, legacyPackages: index.legacyPackages, totalCards: index.totalCards, totalBatches: index.totalBatches
           });
           if (withoutTimestamp(previous) === withoutTimestamp(nextIndex)) nextIndex = previous;
         } catch { /* Replace invalid index. */ }
@@ -1828,11 +1828,15 @@ export const createStoreActions = (
           normalizedIndex.batches[batchId] = createBatchIndexEntry(batch);
           customBatchCount++;
 
+          if (batchInfo.packageId && batchData.cards.some(card => !card.packageId)) {
+            normalizedIndex.legacyPackages = { ...normalizedIndex.legacyPackages, [batchId]: batchInfo.packageId };
+          }
           // Add cards to the cards map, ensuring they have the correct batchId
           batchData.cards.forEach(card => {
             const cardWithBatchId = {
               ...card,
               batchId: batchId,
+              packageId: batchInfo.packageId,
               source: CardSource.CUSTOM // Ensure source is set
             };
             cards.set(card.id, cardWithBatchId);

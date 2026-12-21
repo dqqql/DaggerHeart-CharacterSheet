@@ -1,3 +1,4 @@
+import { sheetResourceId } from '@/card/utils/hope-fear-identity'
 import type { StandardCard } from '@/card/card-types'
 
 export const DOMAIN_COLORS = {
@@ -29,7 +30,7 @@ export type ProfessionThemeId = keyof typeof PROFESSION_THEMES
 export function resolveProfessionThemeId(card?: StandardCard): ProfessionThemeId | undefined {
   if (!card) return undefined
   // Names and domain pairs are editable and can be shared by homebrew classes.
-  const id = card.id?.toLowerCase() as ProfessionThemeId
+  const id = sheetResourceId(card.packageId, card.type, card.id)?.toLowerCase() as ProfessionThemeId
   if (!Object.prototype.hasOwnProperty.call(PROFESSION_THEMES, id)) return undefined
   return card.name === PROFESSION_THEMES[id].name ? id : undefined
 }

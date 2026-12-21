@@ -1,6 +1,7 @@
 import { isSheetCustomCard } from "./sheet-custom-card-utils"
 import { displayCost, legacyCostKeys } from "./card-display"
-import type { StandardCard } from "@/card/card-types"
+import { type StandardCard, type ExtendedStandardCard, CardSource } from "@/card/card-types"
+import { sheetResourceId } from "@/card/utils/hope-fear-identity"
 import { officialKey } from "@/character/storage/card-references"
 import { v4 as uuid } from "uuid"
 
@@ -49,10 +50,21 @@ export function restoreHeldCard(card: StandardCard): StandardCard {
     : card
 }
 
+export function canUpdateHeldCard(card: ExtendedStandardCard, candidate: ExtendedStandardCard) {
+  if (isSheetCustomCard(card) || isSheetCustomCard(candidate) || card.type !== candidate.type ||
+      (card.ruleset ?? "daggerheart") !== (candidate.ruleset ?? "daggerheart")) return false
+  if (card.packageId || candidate.packageId) {
+    return !!card.packageId && card.packageId === candidate.packageId
+      && sheetResourceId(card.packageId, card.type, card.id) === sheetResourceId(candidate.packageId, candidate.type, candidate.id)
+  }
+  if (card.source === CardSource.CUSTOM || candidate.source === CardSource.CUSTOM) return false
+  return card.id === candidate.id && card.source === candidate.source
+}
+
 export function updateHeldCard(card: StandardCard, catalogueCard: StandardCard): StandardCard {
-  if (card.id !== catalogueCard.id) return card
+  if (!canUpdateHeldCard(card, catalogueCard)) return card
   return {
-    ...holdCard(catalogueCard), instanceId: card.instanceId ?? uuid(),
+    ...holdCard(catalogueCard), id: card.id, instanceId: card.instanceId ?? uuid(),
     originalCard: card.originalCard ?? holdCard(card).originalCard, updatedFromLibrary: true,
   }
 }

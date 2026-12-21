@@ -18,6 +18,7 @@ export interface DamageThresholdBreakdown {
 
 export interface ResourceMaxBreakdown {
   total: number
+  automationBonus: number
   display: string
   sources: DerivedStatSourceLine[]
 }
@@ -331,6 +332,26 @@ export function calculateDamageThresholdBreakdown(data: ThresholdInput, combat =
   }
 }
 
+function resourceMaxBreakdown(
+  ruleSetId: SheetData["ruleSetId"] | undefined,
+  base: DerivedStatSourceLine,
+  automation: DerivedStatSourceLine[],
+): ResourceMaxBreakdown {
+  const automationBonus = sumSources(automation)
+  const raw = base.value + automationBonus
+  const total = normalizeRuleSetId(ruleSetId) === "daggerheart" ? Math.min(18, raw) : raw
+  const sources = [base, ...automation]
+  if (total < raw) sources.push({ label: "最终上限修正", value: total - raw })
+  return { total, display: String(total), automationBonus, sources }
+}
+
+function resourceStoredBase(current: ResourceMaxBreakdown, displayedValue: number) {
+  // A capped total has several possible bases. Re-entering it must preserve
+  // the original base, including any growth hidden by a temporary bonus.
+  if (displayedValue === current.total) return current.sources[0].value
+  return Math.max(0, displayedValue - current.automationBonus)
+}
+
 export function calculateHpMaxBreakdown(data: HpMaxInput): ResourceMaxBreakdown {
   const storedBase = typeof data.hpMax === "number" ? data.hpMax : 6
   const automationSources: DerivedStatSourceLine[] = []
@@ -345,16 +366,7 @@ export function calculateHpMaxBreakdown(data: HpMaxInput): ResourceMaxBreakdown 
 
   const ruleSources = getRuleSetDerivedStatSources(data)
   automationSources.push(...ruleSources.hpMax)
-  const total = storedBase + sumSources(automationSources)
-
-  return {
-    total,
-    display: String(total),
-    sources: [
-      { label: "基础生命槽", value: storedBase },
-      ...automationSources,
-    ],
-  }
+  return resourceMaxBreakdown(data.ruleSetId, { label: "基础生命槽", value: storedBase }, automationSources)
 }
 
 export function getDisplayedHpMax(data: HpMaxInput): number {
@@ -362,9 +374,7 @@ export function getDisplayedHpMax(data: HpMaxInput): number {
 }
 
 export function convertDisplayedHpMaxToStoredBase(data: HpMaxInput, displayedValue: number): number {
-  const storedBase = typeof data.hpMax === "number" ? data.hpMax : 6
-  const automationBonus = calculateHpMaxBreakdown(data).total - storedBase
-  return Math.max(0, displayedValue - automationBonus)
+  return resourceStoredBase(calculateHpMaxBreakdown(data), displayedValue)
 }
 
 export function calculateStressMaxBreakdown(data: StressMaxInput): ResourceMaxBreakdown {
@@ -381,16 +391,7 @@ export function calculateStressMaxBreakdown(data: StressMaxInput): ResourceMaxBr
 
   const ruleSources = getRuleSetDerivedStatSources(data)
   automationSources.push(...ruleSources.stressMax)
-  const total = storedBase + sumSources(automationSources)
-
-  return {
-    total,
-    display: String(total),
-    sources: [
-      { label: "基础压力槽", value: storedBase },
-      ...automationSources,
-    ],
-  }
+  return resourceMaxBreakdown(data.ruleSetId, { label: "基础压力槽", value: storedBase }, automationSources)
 }
 
 export function getDisplayedStressMax(data: StressMaxInput): number {
@@ -398,9 +399,7 @@ export function getDisplayedStressMax(data: StressMaxInput): number {
 }
 
 export function convertDisplayedStressMaxToStoredBase(data: StressMaxInput, displayedValue: number): number {
-  const storedBase = typeof data.stressMax === "number" ? data.stressMax : 6
-  const automationBonus = calculateStressMaxBreakdown(data).total - storedBase
-  return Math.max(0, displayedValue - automationBonus)
+  return resourceStoredBase(calculateStressMaxBreakdown(data), displayedValue)
 }
 
 export function convertDisplayedEvasionToManualModifier(data: EvasionInput, displayedValue: string): string {

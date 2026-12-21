@@ -1,11 +1,17 @@
 import { it, vi, expect, afterEach } from "vitest";
 import { File } from "node:buffer";
 import { zipSync, strToU8 } from "fflate";
-import { readPackage } from "@/card/market/adapter";
+import { readFile } from "@/card/market/archive";
+import type { ResourcePackageLogicalDocument } from "@/card/market/contract";
+import { sheetResourceId } from "@/card/utils/hope-fear-identity";
+import aliases from "@/card/utils/hope-fear-ids.json";
+import fallback from "@/data/cards/preinstalled-hope-fear.json";
+import { convert, readPackage } from "@/card/market/adapter";
 import {
   download,
   publicationId,
   MARKET,
+  HOPE_PACKAGE,
   HOPE_PUBLICATION,
 } from "@/card/market/download";
 import fixture from "../fixtures/pbdh-minimal.json";
@@ -106,4 +112,36 @@ it("accepts grouped JSON and rejects remote images", async () => {
   expect((await read()).data.domain?.[0].名称).toBe("旅人");
   demo.domain[0].imageUrl = "https://example.org/tracker";
   await expect(read()).rejects.toThrow();
+});
+
+it("keeps all fallback card IDs scoped to their package and group", () => {
+  const local = (["profession", "ancestry", "community", "subclass", "domain"] as const)
+    .flatMap(group => fallback[group].map(card => [group, card.id]));
+  expect(Object.values(aliases).sort()).toEqual(local.sort());
+  for (const [id, [group, slug]] of Object.entries(aliases)) {
+    expect(sheetResourceId(HOPE_PACKAGE, group, id)).toBe(slug);
+    expect(sheetResourceId("other", group, id)).toBe(id);
+    expect(sheetResourceId(HOPE_PACKAGE, "variant", id)).toBe(id);
+  }
+});
+
+it("keeps unfamiliar data as readable variants without inventing rules", () => {
+  for (const [id, version, data] of [
+    ["职业", "1.0.1", [false, 0]],
+    ["职业", "1.0.1", { 名称: "缺少数值", 生命点: 0 }],
+    ["武器", "9.0.0", { 名称: "新版", 类型: "主武器", 位阶: 1, 伤害: "1d6" }],
+    ["自由", "1.0.1", null],
+  ]) {
+    const doc = { ...root, resources: [{ ...resources[0], template: { id, version }, data }] };
+    const pack = convert(doc as ResourcePackageLogicalDocument, new Map());
+    expect(pack.data.profession).toHaveLength(0);
+    expect(pack.equipment.weapons).toHaveLength(0);
+    expect(pack.data.variant?.[0]).toMatchObject({ id: resource.id, 效果: expect.any(String) });
+  }
+});
+
+it("limits each archived JSON to 8 MiB", async () => {
+  const large = (mb: number) => archive(path, { ...resource, data: { text: "x".repeat(mb * 1024 * 1024) } });
+  await expect(readFile(large(3))).resolves.toBeDefined();
+  await expect(readFile(large(8))).rejects.toThrow(/大小/);
 });

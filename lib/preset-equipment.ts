@@ -1,3 +1,6 @@
+import type { BatchInfo } from "@/card/stores/store-types"
+import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
+import { getAllWeapons, type CombinedWeapon } from "@/data/list/all-weapons"
 import { getBoneBonus } from "./bone-bonus"
 import type { ArmorItem } from "@/data/list/armor"
 import { primaryWeapons, type Weapon } from "@/data/list/primary-weapon"
@@ -157,6 +160,24 @@ export function resolvePresetWeapon(id: string | undefined, slot: WeaponSlot): W
   }
 
   return slot === "primary" ? primaryWeaponById.get(id) : secondaryWeaponById.get(id)
+}
+
+// Only reuse local effects when every field supplied by the adapter matches.
+// Package resource IDs differ from picker IDs. Neither IDs nor effects are stats.
+const commonFields = ["名称", "等级", "特性名称", "描述"] as const
+const armorFields = [...commonFields, "伤害阈值", "护甲值"] as const
+const weaponFields = [...commonFields, "weaponType", "属性", "伤害类型", "范围", "伤害", "负荷"] as const
+
+export function packArmorSelectionId(batch: BatchInfo, armor: ArmorItem) {
+  const preset = isHopeFearBatch(batch) && resolvePresetArmor(armor.名称)
+  return preset && armorFields.every(key => preset[key] === armor[key])
+    ? preset.名称 : JSON.stringify(armor)
+}
+
+export function packWeaponSelectionId(batch: BatchInfo, weapon: CombinedWeapon) {
+  const preset = isHopeFearBatch(batch) && getAllWeapons(true).find(item =>
+    weaponFields.every(key => item[key] === weapon[key]))
+  return preset ? preset.id : JSON.stringify(weapon)
 }
 
 export function inferArmorSelection(

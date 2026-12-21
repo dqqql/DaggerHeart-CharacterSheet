@@ -40,6 +40,8 @@ export interface StandardCard {
   instanceId?: string
   /** Immutable image storage key; not the printed/catalogue ID. */
   packageImageKey?: string
+  /** Stable across reinstallation and batch replacement. */
+  packageId?: string
   /** Source at selection time, kept even when the catalogue changes. */
   originalCard?: StandardCard
   editedInSheet?: boolean

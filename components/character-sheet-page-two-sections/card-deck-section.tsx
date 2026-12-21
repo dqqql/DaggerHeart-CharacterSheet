@@ -17,7 +17,8 @@ import {
 import { getCardDisplay } from "@/lib/card-display"
 import { isVariantCard, getVariantRealType } from "@/card/card-types"
 import dynamic from "next/dynamic"
-import { holdCard, restoreHeldCard, updateHeldCard } from "@/lib/held-card"
+import { sheetResourceId } from "@/card/utils/hope-fear-identity"
+import { canUpdateHeldCard, holdCard, restoreHeldCard, updateHeldCard } from "@/lib/held-card"
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
 import { useSheetStore } from "@/lib/sheet-store"
 import { confirm } from "@/components/ui/confirm-dialog"
@@ -735,8 +736,9 @@ export function CardDeckSection({
                       onSelect={() => savePrivateCard(editTarget(index, true), restoreHeldCard(card))}>恢复选入时原版</DropdownMenuItem>
                     <DropdownMenuItem onSelect={async () => {
                       const target = editTarget(index, true)
-                      const newest = useUnifiedCardStore.getState().getCardById(card.id)
-                      if (!newest) {
+                      const { getCardById } = useUnifiedCardStore.getState()
+                      const newest = getCardById(sheetResourceId(card.packageId, card.type, card.id)) ?? getCardById(card.id)
+                      if (!newest || !canUpdateHeldCard(card, newest)) {
                         showFadeNotification({ message: "卡库中找不到原卡，当前副本仍保留。", type: "info" }); return
                       }
                       if (await confirm({ title: "更新到卡包最新版？", description: "更新后会清除当前卡片的手动修改。", confirmText: "确认更新" })) {

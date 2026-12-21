@@ -1,4 +1,5 @@
 "use client"
+import { packWeaponSelectionId } from "@/lib/preset-equipment"
 import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
 import { getAllWeapons } from "@/data/list/all-weapons";
 import { isHopeFearPackActive } from "@/data/list/hope-fear-equipment";
@@ -87,8 +88,7 @@ export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponS
     const allWeapons = [
       ...getAllWeapons(!isRhodesIsland && includeHopeFear && !active.some(isHopeFearBatch)),
       ...active.flatMap(b => b.equipment!.weapons.map(w => ({
-        ...w, id: isHopeFearBatch(b) && getAllWeapons(true).some(item => item.名称 === w.名称 && item.weaponType === w.weaponType)
-          ? w.名称 : JSON.stringify(w),
+        ...w, id: packWeaponSelectionId(b, w),
       }))),
     ]
     if (weaponSlotType === "inventory") {
@@ -482,9 +482,9 @@ export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponS
                     </tr>
                   )}
                   {/* Map over displayedWeapons instead of filteredWeapons */}
-                  {displayedWeapons.map((weapon) => (
+                  {displayedWeapons.map((weapon, index) => (
                     <tr
-                      key={weapon.id}
+                      key={`${weapon.weaponType}-${index}-${weapon.id}`}
                       className="border-b border-gray-200 hover:bg-gray-100 cursor-pointer"
                       onClick={() => {
                         setIsCustom(false);

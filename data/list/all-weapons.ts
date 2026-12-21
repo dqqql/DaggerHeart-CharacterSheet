@@ -21,11 +21,14 @@ export const allWeapons: CombinedWeapon[] = [
     })),
 ];
 
+// The base catalog and Hope & Fear both have 血杖 and 蓟弓, with different text.
+// These IDs are only used by the picker. Saves still use the equipment name.
+const withHopeFear: CombinedWeapon[] = [
+    ...allWeapons,
+    ...hopeFearPrimaryWeapons.map(weapon => ({ ...weapon, id: "hope-fear:" + weapon.名称, weaponType: "primary" as const })),
+    ...hopeFearSecondaryWeapons.map(weapon => ({ ...weapon, id: "hope-fear:" + weapon.名称, weaponType: "secondary" as const })),
+];
+
 export function getAllWeapons(includeHopeFear: boolean): CombinedWeapon[] {
-    if (!includeHopeFear) return allWeapons;
-    return [
-        ...allWeapons,
-        ...hopeFearPrimaryWeapons.map(weapon => ({ ...weapon, id: weapon.名称, weaponType: "primary" as const })),
-        ...hopeFearSecondaryWeapons.map(weapon => ({ ...weapon, id: weapon.名称, weaponType: "secondary" as const })),
-    ];
+    return includeHopeFear ? withHopeFear : allWeapons;
 }

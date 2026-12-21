@@ -14,7 +14,8 @@ import { normalizeGrowth } from "./growth-data"
 
 import { normalizeRuleSetId, type SheetData, type AttributeValue } from './sheet-data'
 import { createDefaultSheetData } from './default-sheet-data'
-import { createEmptyCard, type StandardCard } from '@/card/card-types'
+import { STORAGE_KEYS, type CustomCardIndex } from "@/card/stores/store-types"
+import { CardSource, createEmptyCard, type ExtendedStandardCard, type StandardCard } from '@/card/card-types'
 import { inferMixedAncestryEnabled } from '@/lib/ancestry-utils'
 import {
   aggregatePresetEquipmentEffects,
@@ -432,6 +433,27 @@ function migrateMixedAncestryEnabled(data: SheetData): SheetData {
   return migrated
 }
 
+// A preview archive may still identify a custom card only by its installation.
+// Never infer provenance from the name or from a later owner of the same ID.
+function bindPackageIds(data: SheetData) {
+  if (data.ruleSetId !== "daggerheart" || typeof localStorage === "undefined") return data
+  let index: CustomCardIndex | undefined
+  function bind(card: ExtendedStandardCard): ExtendedStandardCard {
+    if (!card) return card
+    const originalCard = card.originalCard && bind(card.originalCard)
+    if (originalCard !== card.originalCard) card = { ...card, originalCard }
+    if (card.packageId || !card.batchId || card.source !== CardSource.CUSTOM) return card
+    index ??= JSON.parse(localStorage.getItem(STORAGE_KEYS.INDEX) ?? "{}")
+    const packageId = index?.batches?.[card.batchId]?.packageId ?? index?.legacyPackages?.[card.batchId]
+    return typeof packageId === "string" && packageId ? { ...card, packageId } : card
+  }
+  try {
+    return { ...data, cards: data.cards.map(bind), inventory_cards: data.inventory_cards?.map(bind) }
+  } catch {
+    return data // A missing or unreadable catalogue must not prevent opening a backup.
+  }
+}
+
 // Older archives may hold a complete special card without a selection reference.
 // Reconcile before the editor synchronizes slots, without consulting the live card pool.
 function restoreMissingCardRefs(data: SheetData): SheetData {
@@ -570,7 +592,7 @@ export function migrateSheetData(
 
   // 混血开关迁移
   migrated = migrateMixedAncestryEnabled(migrated)
-  migrated = restoreMissingCardRefs(migrated)
+  migrated = restoreMissingCardRefs(bindPackageIds(migrated))
 
   // 3. 清理废弃字段（最后执行）
   migrated = cleanupDeprecatedFields(migrated)

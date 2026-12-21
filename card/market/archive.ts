@@ -50,13 +50,9 @@ function unpack(bytes: Uint8Array) {
     if (seen.has(key) || seen.size >= 4096) throw Error("重复路径或文件过多");
     seen.add(key);
     const image = /^assets\/[a-f0-9]{64}\.webp$/.test(file.name);
-    const limit = image
+    const limit = image || file.name.endsWith(".json")
       ? 8 * MB
-      : file.name.endsWith(".json")
-        ? 2 * MB
-        : file.name.endsWith("/")
-          ? 0
-          : -1;
+      : file.name.endsWith("/") ? 0 : -1;
     if (
       limit < 0 ||
       file.originalSize === undefined ||

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { type ArmorItem } from "@/data/list/armor"
 import { armorItems as rhodesIslandArmorItems } from "@/data/list/rhodes-island-armor"
+import { packArmorSelectionId } from "@/lib/preset-equipment"
 import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
 import { getDaggerheartArmorCatalog, isHopeFearPackActive } from "@/data/list/hope-fear-equipment"
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
@@ -60,8 +61,7 @@ export function ArmorSelectionModal({
     return [
       ...presets.map(armor => ({ ...armor, id: armor.名称 })),
       ...active.flatMap(b => b.equipment!.armor.map(armor => ({
-        ...armor, id: isHopeFearBatch(b) && getDaggerheartArmorCatalog(true).some(item => item.名称 === armor.名称)
-          ? armor.名称 : JSON.stringify(armor),
+        ...armor, id: packArmorSelectionId(b, armor),
       }))),
     ]
   }, [isRhodesIsland, includeHopeFear, batches])
@@ -384,9 +384,9 @@ export function ArmorSelectionModal({
                   </tr>
                 )}
 
-                {filteredArmorItems.map((armor) => (
+                {filteredArmorItems.map((armor, index) => (
                   <tr
-                    key={armor.id}
+                    key={`${index}-${armor.id}`}
                     className="cursor-pointer border-b border-gray-200 hover:bg-gray-100"
                     onClick={() => {
                       setIsCustom(false)

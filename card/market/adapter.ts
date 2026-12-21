@@ -1,3 +1,4 @@
+import { sheetResourceId } from "../utils/hope-fear-identity";
 import type { ImportData } from "../card-types";
 import type { ResourcePackageLogicalDocument as Document } from "./contract";
 import type { Weapon } from "@/data/list/primary-weapon";
@@ -23,29 +24,54 @@ function str(value: unknown) {
     ? String(value)
     : "";
 }
+function isObject(value: unknown): value is Fields {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
 function fields(value: unknown): Fields {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!isObject(value))
     throw Error("资源字段格式错误");
   return value as Fields;
 }
 function describe(value: unknown): string {
   if (Array.isArray(value)) return value.map(describe).join("\n\n");
-  if (!value || typeof value !== "object") return str(value);
+  if (typeof value === "boolean" || value === null) return String(value);
+  if (typeof value !== "object") return str(value);
   const data = fields(value);
   if (data.特性名称)
     return "**" + str(data.特性名称) + "** " + str(data.特性描述);
   return Object.entries(data)
-    .filter(([, v]) => v)
+    .filter(([, v]) => v !== "" && v != null)
     .map(([k, v]) => k + "：" + describe(v))
     .join("\n");
 }
-function number(value: unknown) {
-  const n = Number(str(value));
-  if (!Number.isInteger(n) || n < 0 || n > 999) throw Error("卡牌数值无效");
-  return n;
+// These seven PbDH templates share the same fields across these revisions.
+// The envelope contract allows arbitrary JSON, even for familiar template IDs.
+function supportsTemplate(template: Document["resources"][number]["template"], d: Fields) {
+  if (!["1.0.0", "1.0.1", "1.1.0"].includes(template.version) || !str(d.名称).trim()) return false;
+  const numeric = (v: unknown) => /^[0-9]{1,3}$/.test(str(v));
+  const feature = (v: unknown) => isObject(v) && typeof v.特性描述 === "string";
+  switch (template.id) {
+    case "职业":
+      return numeric(d.生命点) && Number(d.生命点) > 0 && numeric(d.闪避值)
+        && Array.isArray(d.领域) && d.领域.length >= 2 && d.领域.every(v => str(v).trim());
+    case "子职业":
+      return !!str(d.主职).trim() && ["基础", "进阶", "精通", "基石", "专精", "大师"].includes(str(d.等级));
+    case "种族":
+      return Array.isArray(d.特性) && d.特性.length > 0 && d.特性.every(feature);
+    case "社群":
+      return feature(d.特性);
+    case "领域卡":
+      return !!str(d.领域).trim() && numeric(d.等级) && numeric(d.回想);
+    case "武器":
+      return numeric(d.位阶) && ["主武器", "副武器"].includes(str(d.类型)) && !!str(d.伤害);
+    case "护甲":
+      return [d.位阶, d.护甲值, d.重度伤害阈值, d.严重伤害阈值].every(numeric);
+    default:
+      return false;
+  }
 }
 
-function convert(doc: Document, media: Map<string, Uint8Array>) {
+export function convert(doc: Document, media: Map<string, Uint8Array>) {
   const rows: Record<string, Fields[]> = {
     profession: [],
     ancestry: [],
@@ -57,7 +83,7 @@ function convert(doc: Document, media: Map<string, Uint8Array>) {
   const images = new Map<string, Blob>();
   const equipment: Equipment = { weapons: [], armor: [] };
   for (const r of doc.resources) {
-    const d = fields(r.data);
+    const d: Fields = isObject(r.data) ? r.data : {};
     const name =
       str(d.名称) ||
       r.path
@@ -67,6 +93,7 @@ function convert(doc: Document, media: Map<string, Uint8Array>) {
     const intro = str(d.简介);
     const asset = r.media.卡图 ?? r.media.图片 ?? Object.values(r.media)[0];
     function add(group: (typeof groups)[number], extra: Fields, id = r.id) {
+      id = sheetResourceId(doc.package.id, group, id);
       if (asset)
         images.set(
           id,
@@ -74,15 +101,16 @@ function convert(doc: Document, media: Map<string, Uint8Array>) {
         );
       rows[group].push({ id, 名称: name, ...extra });
     }
-    switch (r.template.id) {
+    const template = supportsTemplate(r.template, d) ? r.template.id : undefined;
+    switch (template) {
       case "职业": {
         const domains = Array.isArray(d.领域) ? d.领域 : [];
         add("profession", {
           简介: intro,
           领域1: str(domains[0]),
           领域2: str(domains[1]),
-          起始生命: number(d.生命点),
-          起始闪避: number(d.闪避值),
+          起始生命: Number(d.生命点),
+          起始闪避: Number(d.闪避值),
           起始物品: str(d.职业物品),
           希望特性: describe(d.希望特性),
           职业特性: describe(d.特性),
@@ -109,13 +137,11 @@ function convert(doc: Document, media: Map<string, Uint8Array>) {
         break;
       }
       case "种族":
-        if (!Array.isArray(d.特性) || !d.特性.length)
-          throw Error(name + " 缺少种族特性");
-        d.特性.forEach((f, i) =>
+        (d.特性 as Fields[]).forEach((f, i) =>
           add(
             "ancestry",
             {
-              名称: str(fields(f).特性名称) || name,
+              名称: str(f.特性名称) || name,
               种族: name,
               简介: intro,
               效果: str(f.特性描述),
@@ -136,8 +162,8 @@ function convert(doc: Document, media: Map<string, Uint8Array>) {
         add("domain", {
           领域: str(d.领域),
           属性: str(d.属性),
-          等级: number(d.等级),
-          回想: number(d.回想),
+          等级: Number(d.等级),
+          回想: Number(d.回想),
           描述: str(d.特性描述),
         });
         break;
@@ -149,7 +175,7 @@ function convert(doc: Document, media: Map<string, Uint8Array>) {
           特性名称: str(d.特性名称),
           描述: str(d.特性描述),
         };
-        if (r.template.id === "武器")
+        if (template === "武器")
           equipment.weapons.push({
             ...common,
             id: r.id,
@@ -160,16 +186,16 @@ function convert(doc: Document, media: Map<string, Uint8Array>) {
             伤害: str(d.伤害),
             负荷: str(d.负荷),
           } as Equipment["weapons"][number]);
-        if (r.template.id === "护甲")
+        if (template === "护甲")
           equipment.armor.push({
             ...common,
             伤害阈值: str(d.重度伤害阈值) + "/" + str(d.严重伤害阈值),
-            护甲值: number(d.护甲值),
+            护甲值: Number(d.护甲值),
           } as ArmorItem);
         add("variant", {
           类型: kind,
           子类别: r.template.id,
-          效果: describe(d) || name,
+          效果: describe(r.data) || name,
         });
       }
     }

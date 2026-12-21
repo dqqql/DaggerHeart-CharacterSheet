@@ -11,7 +11,7 @@ import {
 } from "@/lib/domain-card-derived-stats"
 import type { SheetData } from "@/lib/sheet-data"
 import { useExpressionInput } from "./use-composed-input"
-import { totalUpgrade } from "@/lib/growth-data"
+import { adjustHpMax, totalUpgrade } from "@/lib/growth-data"
 import { StatSourcePopover } from "@/components/ui/stat-source-popover"
 
 export const HitPointsSection = memo(function HitPointsSection() {
@@ -22,9 +22,9 @@ export const HitPointsSection = memo(function HitPointsSection() {
   const hpMaxBreakdown = useMemo(() => calculateHpMaxBreakdown(resourceInputs), [resourceInputs])
   const stressMaxBreakdown = useMemo(() => calculateStressMaxBreakdown(resourceInputs), [resourceInputs])
   const displayedHpMax = hpMaxBreakdown.total
-  const minDisplayedHpMax = displayedHpMax - hpMaxBreakdown.sources[0].value
+  const minDisplayedHpMax = hpMaxBreakdown.automationBonus
   const displayedStressMax = stressMaxBreakdown.total
-  const minDisplayedStressMax = displayedStressMax - stressMaxBreakdown.sources[0].value
+  const minDisplayedStressMax = stressMaxBreakdown.automationBonus
 
   const minorInput = useExpressionInput(formData.minorThreshold ?? "", value => {
     setSheetData(prev => ({
@@ -59,6 +59,8 @@ export const HitPointsSection = memo(function HitPointsSection() {
           ? convertDisplayedHpMaxToStoredBase(prev, intValue)
           : convertDisplayedStressMaxToStoredBase(prev, intValue)
       const updates: Partial<SheetData> = { [maxField]: nextMaxValue }
+      // SRD finalization trims marks against the actual derived maximum.
+      if (prev.ruleSetId === "daggerheart") return updates
       const currentArray = prev[currentField] || []
       const checkedCount = currentArray.filter(Boolean).length
       const cappedMax = intValue
@@ -210,7 +212,8 @@ export const HitPointsSection = memo(function HitPointsSection() {
         const upgrades = totalUpgrade(resourceInputs.growth, field)
         const vitality = resourceInputs.growth?.vitality?.[field] ?? 0
         const overflow = hp ? resourceInputs.growth?.hpOverflow ?? 0 : 0
-        const manual = breakdown.sources[0].value + overflow - base - upgrades - vitality
+        const automaticBase = base + upgrades + vitality
+        const manual = breakdown.sources[0].value + overflow - automaticBase
         const sources = [
           { label: hp ? "职业基础生命" : "基础压力", value: base },
           { label: "升级选项", value: upgrades },
@@ -223,7 +226,12 @@ export const HitPointsSection = memo(function HitPointsSection() {
           <div className="dh-resource-heading">
             <b>{name}</b>
             <StatSourcePopover title={name + "上限"} value={breakdown.display} sources={sources}
-              onReset={manual ? () => handleMaxChange(field, String(Math.max(min, Math.min(18, max + overflow - manual)))) : undefined} />
+              onReset={manual ? () => {
+                if (!hp) return setSheetData({ stressMax: automaticBase })
+                const growth = { ...resourceInputs.growth }
+                delete growth.hpOverflow
+                setSheetData({ hpMax: adjustHpMax(automaticBase, 0, growth), growth })
+              } : undefined} />
             <span>已标记 {formData[field]?.filter(Boolean).length ?? 0} / {max}</span>
             <div className="dh-limit print:hidden">
               上限

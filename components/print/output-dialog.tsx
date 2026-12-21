@@ -16,6 +16,7 @@ import {
   saveHTML,
   savePDF,
 } from "@/character/print-reference/files";
+import { BackupCancelled } from "@/character/storage/card-image-backup";
 import { exportCharacterData } from "@/lib/storage";
 import "./output-dialog.css";
 
@@ -97,7 +98,7 @@ export default function OutputDialog({
       }
       if (!signal.aborted && format !== "preview") close();
     } catch (e) {
-      if (signal.aborted) return;
+      if (signal.aborted || e instanceof BackupCancelled) return;
       setError(e instanceof Error ? e.message : "导出失败，请重试");
       if (kind === "pdf") setFallback(true);
     } finally {

@@ -30,55 +30,76 @@ async function mapCards(data: SheetData, mapper: (card: StandardCard) => Promise
   return { cards, ...(data.inventory_cards ? { inventory_cards: inventory } : {}) }
 }
 
+export class BackupCancelled extends Error {}
+
 // Attach local card images once per resource, not once per held instance.
 // The archive importer moves the attachment out of localStorage before saving.
 export async function exportCardImageAttachments(data: SheetData): Promise<SheetData> {
   if (data.ruleSetId !== "daggerheart") return data
   // A live object URL cannot be reopened in a new session. Never fetch arbitrary
   // remote addresses from an imported archive while preparing a recovery file.
-  async function portableImage(url?: string) {
+  const missing = new Set<string>()
+  function omit(card: StandardCard, reason: string) {
+    missing.add(card.name + "（" + reason + "）")
+    return { ...card, packageImageKey: undefined, officialImageKey: undefined, hasLocalImage: false }
+  }
+  async function portableImage(url: string, label: string) {
     if (!url?.startsWith("blob:")) return url
     try {
       const image = await (await fetch(url)).blob()
       if (raster.test(image.type) && image.size <= MAX_IMAGE_BYTES) return await blobToDataUrl(image)
     } catch { /* Expired URL. Keep the character and its text. */ }
+    missing.add(label + "（图片失效或过大）")
     return ""
   }
   data = { ...data }
+  delete data.cardImages
   for (const key of ["characterImage", "companionImage"] as const) {
-    if (data[key]) data[key] = await portableImage(data[key])
+    if (data[key]) data[key] = await portableImage(data[key], key === "characterImage" ? "角色头像" : "伙伴头像")
   }
   const indexed = isIndexedDBAvailable()
   const assets: Record<string, string> = {}
   const ids = new Map<string, string>()
   let total = 0
   const cards = await mapCards(data, async card => {
-    if (card.imageUrl?.startsWith("blob:")) card = { ...card, imageUrl: await portableImage(card.imageUrl) }
-    if (!indexed) return card
+    if (card.imageUrl?.startsWith("blob:")) card = { ...card, imageUrl: await portableImage(card.imageUrl, card.name) }
     const ext = card as StandardCard & { batchId?: string; source?: CardSource }
     const table = ext.source === CardSource.BUILTIN && !card.editedInSheet && !card.packageImageKey
       ? db.officialImages : db.images
     const source = card.packageImageKey || (ext.source === CardSource.BUILTIN && !card.editedInSheet || card.hasLocalImage ? card.id : "")
     if (!source || !card.name) return card
+    // Built-in text cards have an official key even when no artwork was installed.
+    const required = !!card.packageImageKey || !!card.hasLocalImage
+    if (!indexed) return required ? omit(card, "无法读取本地图片") : card
     const saved = table === db.officialImages ? officialKey(card) : undefined
     const lookup = table.name + ":" + (saved || source)
     let key = ids.get(lookup)
     if (!key) {
       try {
         const image = (saved && await table.get(saved)) || await table.get(source)
-        if (!image || image.size > MAX_IMAGE_BYTES || total + image.size > MAX_BACKUP_BYTES) return card
+        if (!image) return required ? omit(card, "找不到本地图片") : card
+        if (image.blob.size > MAX_IMAGE_BYTES) return omit(card, "单张超过 5 MiB")
+        if (total + image.blob.size > MAX_BACKUP_BYTES) return omit(card, "累计超过 18 MiB")
         const blob = await typedRaster(image.blob)
-        if (!raster.test(blob.type)) return card
+        if (!raster.test(blob.type)) return omit(card, "图片格式不支持")
         key = "img-" + ids.size
         assets[key] = await blobToDataUrl(blob)
-        total += image.size
+        total += blob.size
         ids.set(lookup, key)
       } catch {
-        return card // Old/missing images never block text export.
+        return omit(card, "图片读取失败")
       }
     }
     return { ...card, officialImageKey: undefined, packageImageKey: key, hasLocalImage: true }
   })
+  if (missing.size) {
+    const message = [
+      "以下图片无法写入角色备份，换设备回导时将缺失。原存档不会改变。",
+      ...missing,
+      "确定要保留文字和其余图片，继续导出吗？",
+    ].join("\n")
+    if (!window.confirm(message)) throw new BackupCancelled("已取消导出")
+  }
   return { ...data, ...cards, ...(Object.keys(assets).length ? { cardImages: assets } : {}) }
 }
 

@@ -1,4 +1,4 @@
-import { exportCardImageAttachments } from "@/character/storage/card-image-backup"
+import { BackupCancelled, exportCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
 /**
  * HTML导出器 - 从打印预览页面提取HTML并导出
@@ -831,6 +831,7 @@ async function generateFullHTML(formData: SheetData, options: HTMLExportOptions 
 
     return options.compressHTML ? compressHTML(html) : html
   } catch (error) {
+    if (error instanceof BackupCancelled) throw error
     throw new Error(`HTML生成失败: ${error instanceof Error ? error.message : '未知错误'}`)
   }
 }
@@ -962,6 +963,7 @@ export async function exportToHTML(formData: SheetData, options: HTMLExportOptio
     }
     
   } catch (error) {
+    if (error instanceof BackupCancelled) return
     console.error('[HTML导出] 导出过程中出错:', error)
     const errorMessage = `HTML导出失败: ${error instanceof Error ? error.message : '未知错误'}`
     throw new Error(errorMessage)
@@ -997,6 +999,7 @@ export async function previewHTML(formData: SheetData, options: HTMLExportOption
       }
     }, 1000)
   } catch (error) {
+    if (error instanceof BackupCancelled) return
     throw new Error(`HTML预览失败: ${error instanceof Error ? error.message : '未知错误'}`)
   }
 }
