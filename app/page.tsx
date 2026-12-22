@@ -137,6 +137,7 @@ function getOfficialImagePackProgressView(progress: OfficialImagePackImportProgr
 }
 
 import { useCharacterManagement } from "@/hooks/use-character-management"
+import { CloudSyncRuntime } from "@/components/cloud-account-panel"
 import { useExportHandlers } from "@/hooks/use-export-handlers"
 import { useSheetAutoSave } from "@/hooks/use-sheet-auto-save"
 
@@ -1045,9 +1046,6 @@ export default function Home() {
 
             </div>
             )}
-            {officialImagePackMetadata?.warnings?.[0] && ruleSet.capabilities.officialImagePack && (
-              <div className="text-xs text-amber-600">{officialImagePackMetadata.warnings[0]}</div>
-            )}
 
             {isImportingOfficialImagePack && officialImagePackProgressView && (
               <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 shadow-sm">
@@ -1154,6 +1152,7 @@ export default function Home() {
         candidate={candidate} count={characterList.length} onClose={() => setCandidate(null)} onSave={importCharacter}
       />}
       {/* 存档管理模态框 */}
+      <CloudSyncRuntime enabled={!isLoading && !loadError} onManage={() => { refreshManagement(); setCharacterManagementModalOpen(true) }} />
       {characterManagementModalOpen && (
         <CharacterManagementModal
           isOpen={characterManagementModalOpen}

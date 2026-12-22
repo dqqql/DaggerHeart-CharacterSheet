@@ -1,3 +1,5 @@
+import { notifyArchivesChanged } from "@/character/cloud/events"
+
 // Compare the exact opened payload, including legacy records without a revision.
 // Reading previews or the shared "active" preference must never advance this tab.
 let opened: { key: string; raw: string | null } | undefined
@@ -42,6 +44,7 @@ export function writeVerified(key: string, value: unknown) {
   localStorage.setItem(key, json)
   if (localStorage.getItem(key) !== json) throw new Error("存档回读不一致")
   if (opened?.key === key) opened = { key, raw: json }
+  notifyArchivesChanged()
 }
 
 export function roomKeys(id: string) {

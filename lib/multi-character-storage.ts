@@ -8,6 +8,10 @@ import { validateSheetData } from "./character-data-validator"
 import { createDefaultSheetData } from "./default-sheet-data"
 import { migrateSheetData } from "./sheet-data-migration"
 import { activateSheetArchive, deactivateSheetArchive, flushPendingSheetSaves } from "./sheet-auto-save-bridge"
+import type { CloudSnapshot } from "@/character/cloud/model"
+import { cloudSnapshotSchema } from "@/character/cloud/model"
+import { CLOUD_APPLIED } from "@/character/cloud/events"
+import { keepLocalImages, textOnlySheet } from "@/character/cloud/text-only"
 
 export const CHARACTER_LIST_KEY = "p10_character_list"
 export const CHARACTER_DATA_PREFIX = "p10_character_"
@@ -24,6 +28,55 @@ const keyOf = (id: string) => {
   return CHARACTER_DATA_PREFIX + id
 }
 export function generateCharacterId() { return crypto.randomUUID() as string }
+
+/** Stage every image before publishing the entire collection in one local commit. */
+export async function applyCloudSnapshot(snapshot: CloudSnapshot, unchanged: () => boolean): Promise<void> {
+  cloudSnapshotSchema.parse(snapshot)
+  for (const item of snapshot.characters) {
+    if (!validateSheetData(item.sheet)) throw new Error("云端角色结构无效，已保留本地存档")
+  }
+  const original = loadCharacterList()
+  const list = emptyList()
+  list.trash = original.trash
+  const reserved = new Set(list.trash.map(item => item.id))
+  const staged: { item: CharacterMetadata; data: SheetData }[] = []
+  async function prepare(index: number): Promise<void> {
+    const source = snapshot.characters[index]
+    if (source) {
+      const id = reserved.has(source.id) ? generateCharacterId() : source.id
+      reserved.add(id)
+      const item: CharacterMetadata = { id, cloudOriginId: source.originId, saveName: source.saveName,
+        ruleSetId: source.ruleSetId, createdAt: source.createdAt, lastModified: source.lastModified, order: index }
+      const local = original.characters.find(entry => entry.id === source.id) ??
+        original.characters.find(entry => (entry.cloudOriginId ?? entry.id) === source.originId)
+      const localData = local ? loadCharacterById(local.id) ?? undefined : undefined
+      const data = migrateSheetData(keepLocalImages(textOnlySheet(structuredClone(source.sheet)), localData))
+      return importCardImageAttachments(data, candidate => stageImages(keyOf(id), candidate, async () => {
+        staged.push({ item, data: candidate })
+        await prepare(index + 1)
+      }))
+    }
+    if (!unchanged()) throw new Error("本地角色已变化，未替换本地存档，请重新同步")
+    list.characters = staged.map(entry => entry.item)
+    for (const rule of ["daggerheart", "rhodes-island"] as const) {
+      const previous = original.activeCharacterIds?.[rule]
+      list.activeCharacterIds![rule] = list.characters.find(item => item.id === previous && item.ruleSetId === rule)?.id ??
+        list.characters.find(item => item.ruleSetId === rule)?.id ?? null
+    }
+    const previousRule = normalizeRuleSetId(original.activeRuleSetId)
+    const rule = list.activeCharacterIds![previousRule] ? previousRule : staged[0]?.item.ruleSetId ?? previousRule
+    const touched = [...indexKeys, ...original.characters.map(item => keyOf(item.id)), ...staged.map(entry => keyOf(entry.item.id))]
+    commitStorage(touched, () => {
+      for (const { item, data } of staged) writePayload(item.id, data, item, item.lastModified)
+      select(list, list.activeCharacterIds![rule] ?? null, rule)
+      for (const old of original.characters) {
+        if (!list.characters.some(item => item.id === old.id)) localStorage.removeItem(keyOf(old.id))
+      }
+    })
+    window.dispatchEvent(new Event(CLOUD_APPLIED))
+  }
+  await prepare(0)
+}
 type TrashItem = CharacterMetadata & { deletedAt: number }
 type Index = CharacterList & { schemaVersion: number; trash: TrashItem[] }
 function emptyList(): Index {
@@ -178,8 +231,7 @@ function updateAttachments(id: string, data?: SheetData) {
   }, 0)
 }
 
-function writePayload(id: string, data: SheetData, item?: CharacterMetadata) {
-  const lastModified = now()
+function writePayload(id: string, data: SheetData, item?: CharacterMetadata, lastModified = now()) {
   const record = { ...data, schemaVersion: CHARACTER_ARCHIVE_SCHEMA_VERSION,
     ruleSetId: normalizeRuleSetId(data.ruleSetId), archiveMeta: { ...item, lastModified } }
   delete record.includePageThreeInExport

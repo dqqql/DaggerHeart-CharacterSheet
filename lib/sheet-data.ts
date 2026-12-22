@@ -12,6 +12,7 @@ export function normalizeRuleSetId(value: unknown): RuleSetId {
 }
 
 export interface CharacterMetadata {
+  cloudOriginId?: string // 合并保留的不同版本共用来源身份，独立复制仍使用新身份
   id: string          // 唯一ID
   saveName: string    // 存档名称（用户为这个存档起的名字）
   lastModified: string // ISO 日期字符串

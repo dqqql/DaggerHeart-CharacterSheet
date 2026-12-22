@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dhsheet",
+  "pages_build_output_dir": "out",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Cloud accounts are enabled on preview deployments only.
+  "d1_databases": [{
+    "binding": "CLOUD_DB",
+    "database_name": "dhsheet-cloud-preview",
+    "database_id": "8f685c3a-a35a-40c8-9b2a-7bf0b7113288",
+    "migrations_dir": "migrations"
+  }],
+  "env": {
+    "production": { "d1_databases": [] },
+    "preview": {
+      "d1_databases": [{
+        "binding": "CLOUD_DB",
+        "database_name": "dhsheet-cloud-preview",
+        "database_id": "8f685c3a-a35a-40c8-9b2a-7bf0b7113288",
+        "migrations_dir": "migrations"
+      }]
+    }
+  }
+}

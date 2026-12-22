@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { confirm, promptDialog } from "@/components/ui/confirm-dialog"
 import type { CharacterMetadata } from "@/lib/sheet-data"
 import { loadCharacterDisplayNameById, MAX_CHARACTERS, TRASH_TTL } from "@/lib/multi-character-storage"
+import { CloudAccountPanel } from "@/components/cloud-account-panel"
 
 interface CharacterManagementModalProps {
   isOpen: boolean
@@ -59,6 +60,7 @@ export function CharacterManagementModal(props: CharacterManagementModalProps) {
     <DialogContent className="max-h-[90dvh] max-w-2xl gap-3 overflow-y-auto p-5">
       <DialogTitle>存档管理</DialogTitle>
       <DialogDescription>每套规则可保存 {MAX_CHARACTERS} 个角色。回收站保留 7 天，不占名额。</DialogDescription>
+      <CloudAccountPanel />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={deleted ? "outline" : "default"} onClick={() => setDeleted(false)}>最近编辑 · {characterList.length}/{MAX_CHARACTERS}</Button>
         <Button size="sm" variant={deleted ? "default" : "outline"} onClick={() => setDeleted(true)}>回收站 · {trash.length}</Button>

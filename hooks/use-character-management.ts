@@ -14,6 +14,7 @@ import { assertArchiveCurrent } from "@/character/storage/commit"
 import { reportFailure, reportLoaded } from "@/character/storage/save-state"
 import { assertImagesSaved } from "@/character/storage/images"
 import { showFadeNotification } from "@/components/ui/fade-notification"
+import { CLOUD_APPLIED } from "@/character/cloud/events"
 
 interface UseCharacterManagementProps {
   isClient: boolean
@@ -58,6 +59,15 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
     flushPendingSheetSaves()
     if (currentCharacterId) assertImagesSaved(CHARACTER_DATA_PREFIX + currentCharacterId)
   }
+
+  useEffect(() => {
+    const reload = () => {
+      try { show(switchToRuleSet(getActiveCharacterRecord().ruleSetId)) }
+      catch (error) { failed(error) }
+    }
+    window.addEventListener(CLOUD_APPLIED, reload)
+    return () => window.removeEventListener(CLOUD_APPLIED, reload)
+  }, [])
 
   useEffect(() => {
     if (!isClient) return
