@@ -1,44 +1,52 @@
 import { describe, expect, it } from "vitest"
-import pack from "../../data/cards/preinstalled-hope-fear.json"
-import builtin from "../../data/cards/builtin-base.json"
-import { useUnifiedCardStore } from "../../card/stores/unified-card-store"
-import { getAllWeapons } from "../../data/list/all-weapons"
-import { getDaggerheartArmorCatalog, isHopeFearPackActive } from "../../data/list/hope-fear-equipment"
-import type { BatchInfo } from "../../card/stores/store-types"
+import builtin from "@/data/cards/builtin-base.json"
+import { readBundledHopeFear } from "@/card/market/bundled"
+import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
+import { aggregatePresetEquipmentEffects, packArmorSelectionId, packWeaponSelectionId } from "@/lib/preset-equipment"
+import { createDefaultSheetData } from "@/lib/default-sheet-data"
+import { HOPE_PACKAGE } from "@/card/market/download"
+import type { BatchInfo } from "@/card/stores/store-types"
+import effects from "@/data/list/hope-fear-effects.json"
 
-describe("希望与恐惧卡包", () => {
-  it.each([[pack, 67]] as const)("imports package %# without built-in ID collisions", async (source, count) => {
+describe("内置 PbDH 快照", () => {
+  it("uses the market converter without built-in ID collisions", async () => {
+    const { data, equipment } = await readBundledHopeFear()
     const store = useUnifiedCardStore.getState()
-    const validation = store._validateImportData(source, "import_relaxed")
-    expect(validation.errors).toEqual([])
-    expect(validation.isValid).toBe(true)
-    const converted = await store._convertImportData(source)
+    expect(store._validateImportData(data, "import_relaxed").errors).toEqual([])
+    const converted = await store._convertImportData(data)
     expect(converted.success).toBe(true)
-    expect(converted.cards).toHaveLength(count)
+    expect(converted.cards).toHaveLength(356)
     const builtInIds = new Set(Object.values(builtin).filter(Array.isArray).flatMap(cards => cards.map(card => card.id)))
     expect(converted.cards.every(card => !builtInIds.has(card.id))).toBe(true)
+    expect(equipment!.weapons.filter(w => w.weaponType === "primary")).toHaveLength(88)
+    expect(equipment!.weapons.filter(w => w.weaponType === "secondary")).toHaveLength(36)
+    expect(equipment!.armor).toHaveLength(35)
   })
 
-  it("keeps the preinstalled delta free of duplicate names", () => {
-    const builtInDomainNames = new Set(builtin.domain.map(card => `${card.领域}:${card.名称}`))
-    expect(pack.domain.every(card => !builtInDomainNames.has(`${card.领域}:${card.名称}`))).toBe(true)
-    for (const key of ["professions", "ancestries", "communities", "domains"] as const) {
-      const builtInNames = new Set(builtin.customFieldDefinitions[key])
-      expect(pack.customFieldDefinitions[key].every(name => !builtInNames.has(name))).toBe(true)
+  it("applies exactly the reviewed modifiers across the entire installed catalog", async () => {
+    const { equipment } = await readBundledHopeFear()
+    const batch = { packageId: HOPE_PACKAGE } as BatchInfo
+    const matched: string[] = []
+    for (const item of [...equipment!.armor, ...equipment!.weapons]) {
+      const sheet = createDefaultSheetData()
+      const weapon = "weaponType" in item
+      const id = weapon ? packWeaponSelectionId(batch, item) : packArmorSelectionId(batch, item)
+      if (!Object.hasOwn(effects, item.名称)) {
+        expect(JSON.parse(id)).toEqual(item)
+        continue
+      }
+      matched.push(item.名称)
+      if (weapon) {
+        expect(id).toBe(item.id)
+        sheet[item.weaponType === "primary" ? "primaryWeaponSelection" : "secondaryWeaponSelection"] =
+          { mode: "preset", id: item.名称, weaponType: item.weaponType }
+      } else {
+        expect(id).toBe(item.名称)
+        sheet.armorSelection = { mode: "preset", id }
+      }
+      const result = aggregatePresetEquipmentEffects(sheet)
+      expect(result.sources.map(s => s.effects)).toEqual([effects[item.名称 as keyof typeof effects]])
     }
-  })
-
-  it("shows additional equipment only while the imported package is enabled", () => {
-    const batch = { packageId:"01a0892f-0e0d-775c-9c85-990bd97c721f", name: "希望与恐惧", version: "V20261026", disabled: false, isSystemBatch: false } as BatchInfo
-    const batches = new Map([["hope-fear", batch]])
-    expect(getAllWeapons(false).some(weapon => weapon.名称 === "武士刀")).toBe(false)
-    expect(getDaggerheartArmorCatalog(false).some(armor => armor.名称 === "法师长袍")).toBe(false)
-    expect(isHopeFearPackActive(batches)).toBe(true)
-    expect(getAllWeapons(isHopeFearPackActive(batches)).some(weapon => weapon.名称 === "武士刀")).toBe(true)
-    expect(getDaggerheartArmorCatalog(isHopeFearPackActive(batches)).some(armor => armor.名称 === "法师长袍")).toBe(true)
-    batch.disabled = true
-    expect(isHopeFearPackActive(batches)).toBe(false)
-    batches.clear()
-    expect(isHopeFearPackActive(batches)).toBe(false)
+    expect(matched.sort()).toEqual(Object.keys(effects).sort())
   })
 })

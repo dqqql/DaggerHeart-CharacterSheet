@@ -1,19 +1,12 @@
-import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
-import equipment from "./hope-fear-equipment.json"
-import type { Weapon } from "./primary-weapon"
-import type { ArmorItem } from "./armor"
-import { armorItems } from "./armor"
-import type { BatchInfo } from "@/card/stores/store-types"
+import { convert } from "@/card/market/convert"
+import modifiers from "./hope-fear-effects.json"
 
-export const hopeFearPrimaryWeapons = equipment["primary-weapon"] as Weapon[]
-export const hopeFearSecondaryWeapons = equipment["secondary-weapon"] as Weapon[]
-export const hopeFearArmorItems = equipment.armor as ArmorItem[]
+declare const __HOPE_PRESETS__: Parameters<typeof convert>[0]
 
-export function getDaggerheartArmorCatalog(includeHopeFear: boolean): ArmorItem[] {
-  return includeHopeFear ? [...armorItems, ...hopeFearArmorItems] : armorItems
-}
-
-/** Only this imported card package unlocks the additional SRD equipment. */
-export function isHopeFearPackActive(batches: Map<string, BatchInfo>): boolean {
-  return Array.from(batches.values()).some(batch => !batch.disabled && isHopeFearBatch(batch))
-}
+// Derived from the same pinned archive as the installer. These are references
+// for saved character calculations, never a second equipment selection list.
+const { data, equipment } = convert(__HOPE_PRESETS__, new Map())
+export const hopeProfessions = data.profession!
+const effects = (name: string) => modifiers[name as keyof typeof modifiers]
+export const hopeFearArmorItems = equipment.armor.map(item => ({ ...item, effects: effects(item.名称) }))
+export const hopeFearWeapons = equipment.weapons.map(item => ({ ...item, effects: effects(item.名称) }))

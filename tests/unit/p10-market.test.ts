@@ -5,7 +5,7 @@ import { readFile } from "@/card/market/archive";
 import type { ResourcePackageLogicalDocument } from "@/card/market/contract";
 import { sheetResourceId } from "@/card/utils/hope-fear-identity";
 import aliases from "@/card/utils/hope-fear-ids.json";
-import fallback from "@/data/cards/preinstalled-hope-fear.json";
+import { readBundledHopeFear } from "@/card/market/bundled";
 import { convert, readPackage } from "@/card/market/adapter";
 import {
   download,
@@ -114,9 +114,10 @@ it("accepts grouped JSON and rejects remote images", async () => {
   await expect(read()).rejects.toThrow();
 });
 
-it("keeps all fallback card IDs scoped to their package and group", () => {
+it("keeps the preset IDs scoped to the bundled package and group", async () => {
+  const {data: fallback} = await readBundledHopeFear();
   const local = (["profession", "ancestry", "community", "subclass", "domain"] as const)
-    .flatMap(group => fallback[group].map(card => [group, card.id]));
+    .flatMap(group => fallback[group]!.map(card => [group, card.id]));
   expect(Object.values(aliases).sort()).toEqual(local.sort());
   for (const [id, [group, slug]] of Object.entries(aliases)) {
     expect(sheetResourceId(HOPE_PACKAGE, group, id)).toBe(slug);

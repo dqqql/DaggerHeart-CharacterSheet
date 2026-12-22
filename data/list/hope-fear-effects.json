@@ -1,0 +1,21 @@
+{
+  "环片甲": {"evasion": -1},
+  "鳞甲": {"attributes": {"finesse": -1}},
+  "改进环片甲": {"evasion": -1},
+  "改进鳞甲": {"attributes": {"finesse": -1}},
+  "蛛丝束腰外衣": {"evasion": 1},
+  "天空守望者鳞甲": {"evasion": 2},
+  "高级环片甲": {"evasion": -1},
+  "高级鳞甲": {"attributes": {"finesse": -1}},
+  "传奇环片甲": {"evasion": -1},
+  "传奇鳞甲": {"attributes": {"finesse": -1}},
+  "附魔橡木棍": {"armorValue": 1},
+  "骑枪": {"attributes": {"finesse": -1}},
+  "断龙爪": {"attributes": {"agility": -1}},
+  "黑火药蛇铳": {"attributes": {"agility": -1}},
+  "符文盾": {"armorValue": 1},
+  "改良符文盾": {"armorValue": 2},
+  "节鞭": {"armorValue": 1},
+  "高级符文盾": {"armorValue": 3},
+  "传奇符文盾": {"armorValue": 4}
+}

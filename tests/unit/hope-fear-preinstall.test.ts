@@ -1,3 +1,4 @@
+import { HOPE_PACKAGE, HOPE_PUBLICATION } from "@/card/market/download"
 import fixture from "../fixtures/pbdh-minimal.json"
 import { convert } from "@/card/market/adapter"
 import type { ResourcePackageLogicalDocument } from "@/card/market/contract"
@@ -47,7 +48,7 @@ function makeStore(ruleSetId: RuleSetId = 'daggerheart') {
 }
 
 function hopeFearBatches(store: ReturnType<typeof makeStore>) {
-  return [...store.getState().batches.values()].filter(batch => batch.name.replace(/\s/g, '') === '希望与恐惧')
+  return [...store.getState().batches.values()].filter(batch => batch.packageId === HOPE_PACKAGE)
 }
 
 describe('希望与恐惧 preinstall', () => {
@@ -68,14 +69,16 @@ describe('希望与恐惧 preinstall', () => {
     expect((await store.getState().initializeSystem()).initialized).toBe(true)
     const [batch] = hopeFearBatches(store)
     expect(batch).toMatchObject({
-      name: '希望与恐惧',
-      fileName: '希望与恐惧dhsheet卡包v1.0.json',
-      cardCount: 67,
+      name: '《匕首之心：希望与恐惧》玩家资源',
+      fileName: HOPE_PUBLICATION + '.pbres',
+      publicationId: HOPE_PUBLICATION,
+      version: '1.2.0',
+      cardCount: 356,
       isSystemBatch: false,
       disabled: false,
-      sourceKind: 'json',
+      sourceKind: 'archive',
     })
-    expect(batch.cardIds).toHaveLength(67)
+    expect(batch.cardIds).toHaveLength(356)
     expect(store.getState().loadCardsByRuleSetAndType('daggerheart', CardType.Profession)
       .filter(card => card.batchId === batch.id)).toHaveLength(4)
     expect(store.getState().loadCardsByRuleSetAndType('rhodes-island', CardType.Profession)
@@ -85,6 +88,20 @@ describe('希望与恐惧 preinstall', () => {
     expect(storedPayload).not.toBeNull()
     expect(store.getState().getBatchManagementRows().find(row => row.id === batch.id)?.storageSize)
       .toBe(new TextEncoder().encode(storedPayload).length)
+  })
+
+  it("keeps the base library usable if the local chunk fails, then retries on restart", async () => {
+    const bundled = await import("@/card/market/bundled")
+    vi.spyOn(bundled, "readBundledHopeFear").mockRejectedValueOnce(new Error("chunk unavailable"))
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const first = makeStore()
+    expect((await first.getState().initializeSystem()).initialized).toBe(true)
+    expect(first.getState().batches.has(BUILTIN_BATCH_ID)).toBe(true)
+    expect(hopeFearBatches(first)).toHaveLength(0)
+    expect(localStorage.getItem(seedKey)).toBeNull()
+    const next = makeStore()
+    await next.getState().initializeSystem()
+    expect(hopeFearBatches(next)).toHaveLength(1)
   })
 
   it('keeps a manual disable across reloads', async () => {
@@ -141,6 +158,8 @@ describe('希望与恐惧 preinstall', () => {
     await reloaded.getState().initializeSystem()
     expect(write.mock.calls.some(([key]) => key === `${STORAGE_KEYS.BATCH_PREFIX}${batch.id}`)).toBe(false)
     expect(write.mock.calls.some(([key]) => key === `${STORAGE_KEYS.BATCH_PREFIX}${BUILTIN_BATCH_ID}`)).toBe(false)
+    expect(hopeFearBatches(reloaded)[0].equipment?.weapons).toHaveLength(124)
+    expect(hopeFearBatches(reloaded)[0].equipment?.armor).toHaveLength(35)
     expect(write.mock.calls.some(([key]) => key === seedKey)).toBe(false)
   })
 })

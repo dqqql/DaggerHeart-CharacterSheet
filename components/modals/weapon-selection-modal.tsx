@@ -1,8 +1,6 @@
 "use client"
 import { packWeaponSelectionId } from "@/lib/preset-equipment"
-import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
-import { getAllWeapons } from "@/data/list/all-weapons";
-import { isHopeFearPackActive } from "@/data/list/hope-fear-equipment";
+import { allWeapons as baseWeapons } from "@/data/list/all-weapons"
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store";
 import { Button } from "@/components/ui/button";
 import { useMemo, useEffect, useState, useRef } from 'react'; // Added useRef
@@ -55,7 +53,6 @@ interface Weapon {
 
 export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponSlotType, isRhodesIsland }: WeaponModalProps) {
   const batches = useUnifiedCardStore(state => state.batches);
-  const includeHopeFear = isHopeFearPackActive(batches);
   useBodyScrollLock(isOpen);
   const [customName, setCustomName] = useState("");
   const [customLevel, setCustomLevel] = useState<Level | "">("");
@@ -86,7 +83,7 @@ export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponS
   const availableWeapons: Weapon[] = useMemo(() => {
     const active = isRhodesIsland ? [] : [...batches.values()].filter(b => !b.disabled && b.equipment)
     const allWeapons = [
-      ...getAllWeapons(!isRhodesIsland && includeHopeFear && !active.some(isHopeFearBatch)),
+      ...baseWeapons,
       ...active.flatMap(b => b.equipment!.weapons.map(w => ({
         ...w, id: packWeaponSelectionId(b, w),
       }))),
@@ -95,7 +92,7 @@ export function WeaponSelectionModal({ isOpen, onClose, onSelect, title, weaponS
       return allWeapons; // Use allWeapons directly
     }
     return allWeapons.filter(w => w.weaponType === weaponSlotType);
-  }, [weaponSlotType, includeHopeFear, batches, isRhodesIsland]);
+  }, [weaponSlotType, batches, isRhodesIsland]);
 
   // 组合筛选逻辑
   const filteredWeapons = useMemo(() => {

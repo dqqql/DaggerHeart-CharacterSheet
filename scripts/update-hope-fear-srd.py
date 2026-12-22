@@ -13,7 +13,6 @@ from bs4 import BeautifulSoup, Tag
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(r"D:\Dql\Desktop")
 OLD = ROOT / "data/cards/builtin-base.json"
-PACK = ROOT / "data/cards/preinstalled-hope-fear.json"
 
 
 def page(name):
@@ -169,12 +168,5 @@ for entry in page("领域卡").select("article.domain-entry"):
 pack["version"] = "V20261026"
 pack["description"] = "系统内置核心卡牌，按希望与恐惧新版 SRD 修订已有条目。"
 OLD.write_bytes((json.dumps(pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-definitions = {}
-for key, category, field in (("professions", "profession", "名称"), ("ancestries", "ancestry", "种族"), ("communities", "community", "名称"), ("domains", "domain", "领域")):
-    # The extension declares only fields absent from the core package. Existing
-    # domains used by new cards are supplied by the built-in definition list.
-    definitions[key] = sorted({card[field] for card in delta[category]} - set(original["customFieldDefinitions"][key]))
-delta_pack = {"name": "希望与恐惧", "version": "V20261026", "description": "希望与恐惧新增职业、种族、社群、子职业和领域卡；导入后解锁对应新装备。", "author": "匕首之心 HTML SRD", "customFieldDefinitions": definitions, **delta}
-PACK.parent.mkdir(parents=True, exist_ok=True)
-PACK.write_bytes((json.dumps(delta_pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+# PbDH is the only source for the expansion. Report additions for review.
 print("new cards:", {k: len(v) for k, v in delta.items()})

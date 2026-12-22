@@ -52,7 +52,6 @@ const builtinLoaders = {
 const builtinRuleSets: RuleSetId[] = ['daggerheart', 'rhodes-island'];
 const PREINSTALLED_PACKS_KEY = 'p10_preinstalled_packs';
 import { HOPE_PACKAGE as HOPE_FEAR_PACK_ID, HOPE_PUBLICATION } from '../market/download'
-const HOPE_FEAR_PACK_FILE = '希望与恐惧dhsheet卡包v1.0.json';
 
 function getSeededPackIds(): string[] {
   const stored = localStorage.getItem(PREINSTALLED_PACKS_KEY);
@@ -546,17 +545,17 @@ export const createStoreActions = (
       const success = await get().setBatchDisabled(existing.id, false);
       return { batchId: existing.id, success, imported: 0, errors: success ? [] : ["启用失败"] };
     }
-    if (typeof window !== 'undefined' && !process.env.VITEST) {
-      try {
-        const { fetchPackage } = await import('../market/adapter')
-        const {data, images, equipment} = await fetchPackage(HOPE_PUBLICATION, 6000)
-        const result = await get().importCards(data, HOPE_PUBLICATION+'.pbres', {images, equipment, publicationId: HOPE_PUBLICATION, requireProfessions: true})
-        if (result.success) return result
-        console.warn(result.errors)
-      } catch { console.warn('市场暂不可用，使用本地预装包') }
+    try {
+      const { readBundledHopeFear } = await import('../market/bundled')
+      const { data, images, equipment } = await readBundledHopeFear()
+      return await get().importCards(data, HOPE_PUBLICATION + ".pbres", {
+        images, equipment, publicationId: HOPE_PUBLICATION, requireProfessions: true,
+      })
+    } catch (error) {
+      // Keep the base library usable and leave the seed marker unset for retry.
+      return { success: false, batchId: "", imported: 0,
+        errors: [error instanceof Error ? error.message : "无法读取内置《希望与恐惧》"] }
     }
-    const { default: pack } = await import('../../data/cards/preinstalled-hope-fear.json');
-    return get().importCards({ ...pack, packageId: HOPE_FEAR_PACK_ID } as ImportData, HOPE_FEAR_PACK_FILE, {publicationId: HOPE_PUBLICATION});
   },
 
   importCards: async (importData: ImportData, batchName?: string, options?: PackageInstallOptions) => {

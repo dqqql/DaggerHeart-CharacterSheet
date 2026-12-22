@@ -1,8 +1,11 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { hopeDefines } from './scripts/hope-fear.mjs'
 
 export default defineConfig({
+  define: hopeDefines,
+  assetsInclude: ["**/*.pbres"],
   plugins: [react()],
   test: {
     environment: 'happy-dom',

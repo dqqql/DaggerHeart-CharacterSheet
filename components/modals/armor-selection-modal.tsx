@@ -5,11 +5,9 @@ import { createPortal } from "react-dom"
 
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
-import { type ArmorItem } from "@/data/list/armor"
+import { armorItems, type ArmorItem } from "@/data/list/armor"
 import { armorItems as rhodesIslandArmorItems } from "@/data/list/rhodes-island-armor"
 import { packArmorSelectionId } from "@/lib/preset-equipment"
-import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
-import { getDaggerheartArmorCatalog, isHopeFearPackActive } from "@/data/list/hope-fear-equipment"
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock"
 
@@ -41,7 +39,6 @@ export function ArmorSelectionModal({
   isRhodesIsland = false,
 }: ArmorModalProps) {
   const batches = useUnifiedCardStore(state => state.batches)
-  const includeHopeFear = isHopeFearPackActive(batches)
   useBodyScrollLock(isOpen)
   const [customName, setCustomName] = useState("")
   const [customLevel, setCustomLevel] = useState<Level | "">("")
@@ -57,14 +54,14 @@ export function ArmorSelectionModal({
   const processedArmorItems = useMemo<ProcessedArmorItem[]>(() => {
     const active = isRhodesIsland ? [] : [...batches.values()].filter(b => !b.disabled && b.equipment)
     const presets = isRhodesIsland ? rhodesIslandArmorItems
-      : getDaggerheartArmorCatalog(includeHopeFear && !active.some(isHopeFearBatch))
+      : armorItems
     return [
       ...presets.map(armor => ({ ...armor, id: armor.名称 })),
       ...active.flatMap(b => b.equipment!.armor.map(armor => ({
         ...armor, id: packArmorSelectionId(b, armor),
       }))),
     ]
-  }, [isRhodesIsland, includeHopeFear, batches])
+  }, [isRhodesIsland, batches])
 
   const filteredArmorItems = useMemo(() => {
     return processedArmorItems.filter((armor) => {

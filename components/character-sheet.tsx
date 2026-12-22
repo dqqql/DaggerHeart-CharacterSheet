@@ -2,7 +2,8 @@
 import { DaggerheartTypeface, Panel, sheetStyle } from "./layout/daggerheart-paper"
 
 import { memo, useCallback, useState, useEffect, useRef } from "react"
-import { getAllWeapons } from "@/data/list/all-weapons"
+import { allWeapons } from "@/data/list/all-weapons"
+import { hopeFearWeapons } from "@/data/list/hope-fear-equipment"
 import {
   CardType, // Import CardType
   getStandardCardsByType,
@@ -492,7 +493,8 @@ export default memo(function CharacterSheet() {
   }
 
   const handleWeaponChange = (field: string, weaponId: string, weaponType: "primary" | "secondary") => {
-    const weapon = getAllWeapons(true).find(item => item.weaponType === weaponType && item.id === weaponId)
+    const weapon = allWeapons.find(item => item.weaponType === weaponType && item.id === weaponId)
+      ?? hopeFearWeapons.find(item => item.weaponType === weaponType && item.id === weaponId)
     const selectionField =
       field === "primaryWeaponName"
         ? "primaryWeaponSelection"

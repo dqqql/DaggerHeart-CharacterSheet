@@ -4,7 +4,7 @@ import { Blob as NodeBlob } from "node:buffer"
 import { typedRaster } from "@/lib/raster-blob"
 import { professionCopy } from "@/character/appearance/profession-copy"
 import builtin from "@/data/cards/builtin-daggerheart.compiled.json"
-import expansion from "@/data/cards/preinstalled-hope-fear.json"
+import { hopeProfessions } from "@/data/list/hope-fear-equipment"
 import SrdProfessionDescription from "@/components/character-sheet-sections/srd-profession-description"
 import type { StandardCard } from "@/card/card-types"
 
@@ -25,7 +25,7 @@ it("uses reference emphasis and compact lists only for unmodified class features
 it("keeps the native print artwork for all 13 stock professions", () => {
   const cards = [
     ...builtin.cards.filter(c => c.type === "profession"),
-    ...expansion.profession.map(c => ({
+    ...hopeProfessions.map(c => ({
       id: c.id, name: c.名称, description: c.职业特性, professionSpecial: { 希望特性: c.希望特性 },
     })),
   ]

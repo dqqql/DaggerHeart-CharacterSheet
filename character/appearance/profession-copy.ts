@@ -1,6 +1,6 @@
 import type { StandardCard } from "@/card/card-types"
 import builtin from "@/data/cards/builtin-daggerheart.compiled.json"
-import expansion from "@/data/cards/preinstalled-hope-fear.json"
+import { hopeProfessions } from "@/data/list/hope-fear-equipment"
 import presets from "@/data/character/profession-presets.json"
 import { resolveProfessionThemeId } from "./theme"
 
@@ -9,7 +9,7 @@ import { resolveProfessionThemeId } from "./theme"
 const originals = new Map([
   ...builtin.cards.filter(c => c.type === "profession").map(c =>
     [c.id.toLowerCase(), { rules: c.description, hope: c.professionSpecial?.希望特性 }] as const),
-  ...expansion.profession.map(c =>
+  ...hopeProfessions.map(c =>
     [c.id.toLowerCase(), { rules: c.职业特性, hope: c.希望特性 }] as const),
 ])
 

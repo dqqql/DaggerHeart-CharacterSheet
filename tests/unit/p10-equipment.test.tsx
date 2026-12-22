@@ -5,8 +5,9 @@ import type { BatchInfo } from "@/card/stores/store-types"
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store"
 import { ArmorSelectionModal } from "@/components/modals/armor-selection-modal"
 import { WeaponSelectionModal } from "@/components/modals/weapon-selection-modal"
-import { getAllWeapons } from "@/data/list/all-weapons"
-import { hopeFearArmorItems } from "@/data/list/hope-fear-equipment"
+import { allWeapons } from "@/data/list/all-weapons"
+import { readBundledHopeFear } from "@/card/market/bundled"
+import { hopeFearArmorItems, hopeFearWeapons } from "@/data/list/hope-fear-equipment"
 import { validateAndProcessCharacterData } from "@/lib/character-data-validator"
 import { createDefaultSheetData } from "@/lib/default-sheet-data"
 import { aggregatePresetEquipmentEffects, packArmorSelectionId, packWeaponSelectionId } from "@/lib/preset-equipment"
@@ -18,7 +19,7 @@ const sheet = () => useSheetStore.getState().sheetData
 const hope = { id: "market", packageId: HOPE_PACKAGE, name: "希望与恐惧" } as BatchInfo
 const other = { ...hope, packageId: "another-package" }
 const { effects: armorEffects, ...armor } = hopeFearArmorItems.find(item => item.名称 === "鳞甲")!
-const { effects: weaponEffects, ...weapon } = getAllWeapons(true).find(item => item.名称 === "符文盾")!
+const { effects: weaponEffects, ...weapon } = hopeFearWeapons.find(item => item.名称 === "符文盾")!
 
 afterEach(() => {
   useUnifiedCardStore.setState({ batches: original })
@@ -30,14 +31,14 @@ describe("P10.1 pack equipment", () => {
     expect(armorEffects).toBeDefined()
     expect(weaponEffects).toBeDefined()
     expect(packArmorSelectionId(hope, armor)).toBe(armor.名称)
-    expect(packWeaponSelectionId(hope, { ...weapon, id: "market-resource" })).toBe(weapon.id)
+    expect(packWeaponSelectionId(hope, weapon)).toBe(weapon.id)
     expect(JSON.parse(packArmorSelectionId(other, armor))).toEqual(armor)
     expect(JSON.parse(packWeaponSelectionId(other, weapon))).toEqual(weapon)
     for (const field of Object.keys(armor)) {
       const modified = { ...armor, [field]: "changed" }
       expect(JSON.parse(packArmorSelectionId(hope, modified))).toEqual(modified)
     }
-    for (const field of Object.keys(weapon).filter(key => key !== "id")) {
+    for (const field of Object.keys(weapon)) {
       const modified = { ...weapon, [field]: "changed" }
       expect(JSON.parse(packWeaponSelectionId(hope, modified))).toEqual(modified)
     }
@@ -75,10 +76,19 @@ describe("P10.1 pack equipment", () => {
     expect(screen.queryByText("市场版说明")).toBeNull()
   })
 
-  it.each(["血杖", "蓟弓"])("distinguishes %s from the same-named base weapon", name => {
-    const [base, extra] = getAllWeapons(true).filter(item => item.名称 === name)
-    expect(base.描述).not.toBe(extra.描述)
-    const chosen = packWeaponSelectionId(hope, { ...extra, id: "market-resource" })
-    expect(getAllWeapons(true).find(item => item.id === chosen)).toEqual(extra)
+  it.each(["血杖", "蓟弓"])("keeps a same-named pack weapon separate from %s", name => {
+    const base = allWeapons.find(item => item.名称 === name)!
+    const extra = { ...base, id: "different", 描述: "自己的说明" }
+    expect(JSON.parse(packWeaponSelectionId(hope, extra))).toEqual(extra)
+  })
+
+  it("uses the actual bundled fields for equipment without automatic modifiers", async () => {
+    const { equipment } = await readBundledHopeFear()
+    const batch = { ...hope, equipment }
+    useUnifiedCardStore.setState({ batches: new Map([[batch.id, batch]]) })
+    const select = vi.fn()
+    render(<ArmorSelectionModal isOpen title="护甲" onClose={vi.fn()} onSelect={select} />)
+    fireEvent.click(screen.getByText("法师长袍"))
+    expect(JSON.parse(select.mock.calls[0][0]).名称).toBe("法师长袍")
   })
 })

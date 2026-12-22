@@ -1,11 +1,11 @@
 import type { BatchInfo } from "@/card/stores/store-types"
 import { isHopeFearBatch } from "@/card/utils/hope-fear-identity"
-import { getAllWeapons, type CombinedWeapon } from "@/data/list/all-weapons"
+import type { CombinedWeapon } from "@/data/list/all-weapons"
 import { getBoneBonus } from "./bone-bonus"
 import type { ArmorItem } from "@/data/list/armor"
 import { primaryWeapons, type Weapon } from "@/data/list/primary-weapon"
 import { secondaryWeapons } from "@/data/list/secondary-weapon"
-import { hopeFearPrimaryWeapons, hopeFearSecondaryWeapons, hopeFearArmorItems } from "@/data/list/hope-fear-equipment"
+import { hopeFearWeapons, hopeFearArmorItems } from "@/data/list/hope-fear-equipment"
 import { getRuleSetModule } from "@/lib/rulesets/registry"
 import {
   normalizeRuleSetId,
@@ -115,8 +115,8 @@ const armorNameAliasesByRuleSet: Partial<
 > = {
   daggerheart: DAGGERHEART_ARMOR_NAME_ALIASES,
 }
-const primaryWeaponById = new Map([...primaryWeapons, ...hopeFearPrimaryWeapons].map((item) => [item.名称, item]))
-const secondaryWeaponById = new Map([...secondaryWeapons, ...hopeFearSecondaryWeapons].map((item) => [item.名称, item]))
+const primaryWeaponById = new Map([...primaryWeapons, ...hopeFearWeapons.filter(w => w.weaponType === "primary")].map((item) => [item.名称, item]))
+const secondaryWeaponById = new Map([...secondaryWeapons, ...hopeFearWeapons.filter(w => w.weaponType === "secondary")].map((item) => [item.名称, item]))
 
 export function createEmptyAttributeModifiers(): Record<CharacterAttributeKey, number> {
   return {
@@ -163,20 +163,20 @@ export function resolvePresetWeapon(id: string | undefined, slot: WeaponSlot): W
 }
 
 // Only reuse local effects when every field supplied by the adapter matches.
-// Package resource IDs differ from picker IDs. Neither IDs nor effects are stats.
+// Unrecognized equipment stays a self-contained custom selection.
 const commonFields = ["名称", "等级", "特性名称", "描述"] as const
 const armorFields = [...commonFields, "伤害阈值", "护甲值"] as const
 const weaponFields = [...commonFields, "weaponType", "属性", "伤害类型", "范围", "伤害", "负荷"] as const
 
 export function packArmorSelectionId(batch: BatchInfo, armor: ArmorItem) {
-  const preset = isHopeFearBatch(batch) && resolvePresetArmor(armor.名称)
+  const preset = isHopeFearBatch(batch) && hopeFearArmorItems.find(a => a.名称 === armor.名称)
   return preset && armorFields.every(key => preset[key] === armor[key])
     ? preset.名称 : JSON.stringify(armor)
 }
 
 export function packWeaponSelectionId(batch: BatchInfo, weapon: CombinedWeapon) {
-  const preset = isHopeFearBatch(batch) && getAllWeapons(true).find(item =>
-    weaponFields.every(key => item[key] === weapon[key]))
+  const preset = isHopeFearBatch(batch) && hopeFearWeapons.find(item =>
+    item.id === weapon.id && weaponFields.every(key => item[key] === weapon[key]))
   return preset ? preset.id : JSON.stringify(weapon)
 }
 
