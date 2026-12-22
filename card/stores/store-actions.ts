@@ -1673,7 +1673,7 @@ export const createStoreActions = (
         try {
           const previous = JSON.parse(existingIndex) as CustomCardIndex;
           const withoutTimestamp = (index: CustomCardIndex) => JSON.stringify({
-            batches: index.batches, legacyPackages: index.legacyPackages, totalCards: index.totalCards, totalBatches: index.totalBatches
+            batches: index.batches, totalCards: index.totalCards, totalBatches: index.totalBatches
           });
           if (withoutTimestamp(previous) === withoutTimestamp(nextIndex)) nextIndex = previous;
         } catch { /* Replace invalid index. */ }
@@ -1828,9 +1828,6 @@ export const createStoreActions = (
           normalizedIndex.batches[batchId] = createBatchIndexEntry(batch);
           customBatchCount++;
 
-          if (batchInfo.packageId && batchData.cards.some(card => !card.packageId)) {
-            normalizedIndex.legacyPackages = { ...normalizedIndex.legacyPackages, [batchId]: batchInfo.packageId };
-          }
           // Add cards to the cards map, ensuring they have the correct batchId
           batchData.cards.forEach(card => {
             const cardWithBatchId = {

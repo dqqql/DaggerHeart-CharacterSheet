@@ -69,7 +69,7 @@ it("reads the upstream 1.1.0 conformance snapshot in both encodings", async () =
     file(strToU8(JSON.stringify(fixture)), "demo.json"),
   ]) {
     const pack = await readPackage(input);
-    expect(pack.data.variant?.[0].id).toBe(resource.id);
+    expect(pack.data.variant?.[0].id).toBe("pb:" + root.package.id + ":0:" + resource.id);
     expect(pack.data.packageId).toBe(root.package.id);
   }
 });
@@ -136,7 +136,7 @@ it("keeps unfamiliar data as readable variants without inventing rules", () => {
     const pack = convert(doc as ResourcePackageLogicalDocument, new Map());
     expect(pack.data.profession).toHaveLength(0);
     expect(pack.equipment.weapons).toHaveLength(0);
-    expect(pack.data.variant?.[0]).toMatchObject({ id: resource.id, 效果: expect.any(String) });
+    expect(pack.data.variant?.[0]).toMatchObject({ id: "pb:" + root.package.id + ":0:" + resource.id, 效果: expect.any(String) });
   }
 });
 
@@ -144,4 +144,13 @@ it("limits each archived JSON to 8 MiB", async () => {
   const large = (mb: number) => archive(path, { ...resource, data: { text: "x".repeat(mb * 1024 * 1024) } });
   await expect(readFile(large(3))).resolves.toBeDefined();
   await expect(readFile(large(8))).rejects.toThrow(/大小/);
+});
+
+it("reads the free-card content array emitted by the PbDH dhsheet JSON exporter", async () => {
+  const doc = {
+    name: "示例",
+    variant: [{ id: "v", 名称: "规则", 类型: "自由", 内容: [{ 文字: "保留段落" }] }],
+  };
+  const pack = await readPackage(file(strToU8(JSON.stringify(doc)), "cards.json"));
+  expect(pack.data.variant?.[0].效果).toContain("保留段落");
 });

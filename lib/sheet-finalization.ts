@@ -38,7 +38,7 @@ export function syncSubclassSpellcasting(
 
   const result = { ...newData }
 
-  if (oldSpellcastingAttr && SPELLCASTING_ATTRIBUTE_MAP[oldSpellcastingAttr]) {
+  if (oldSpellcastingAttr && Object.hasOwn(SPELLCASTING_ATTRIBUTE_MAP, oldSpellcastingAttr)) {
     const oldAttrKey = SPELLCASTING_ATTRIBUTE_MAP[oldSpellcastingAttr]
     const oldAttr = result[oldAttrKey] as AttributeValue
     if (oldAttr && typeof oldAttr === "object" && "spellcasting" in oldAttr) {
@@ -46,10 +46,10 @@ export function syncSubclassSpellcasting(
     }
   }
 
-  if (newSpellcastingAttr && SPELLCASTING_ATTRIBUTE_MAP[newSpellcastingAttr]) {
+  if (newSpellcastingAttr && Object.hasOwn(SPELLCASTING_ATTRIBUTE_MAP, newSpellcastingAttr)) {
     const newAttrKey = SPELLCASTING_ATTRIBUTE_MAP[newSpellcastingAttr]
     const newAttr = result[newAttrKey] as AttributeValue
-    if (newAttr && typeof newAttr === "object" && "spellcasting" in newAttr) {
+    if (newAttr && typeof newAttr === "object") {
       ;(result[newAttrKey] as AttributeValue) = { ...newAttr, spellcasting: true }
     }
   }

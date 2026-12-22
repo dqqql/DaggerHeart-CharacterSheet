@@ -1,3 +1,9 @@
+import fixture from "../fixtures/pbdh-minimal.json"
+import { convert } from "@/card/market/adapter"
+import type { ResourcePackageLogicalDocument } from "@/card/market/contract"
+import { syncSubclassSpellcasting } from "@/lib/sheet-finalization"
+import { createDefaultSheetData } from "@/lib/default-sheet-data"
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
 import { createStoreActions } from '@/card/stores/store-actions'
@@ -152,4 +158,69 @@ it("restores the removable preinstalled pack explicitly after deletion", async (
   } finally {
     localStorage.clear()
   }
+})
+
+describe("PbDH player resources", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers()
+    vi.spyOn(console, "log").mockImplementation(() => {})
+  })
+  afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks() })
+
+  it("assigns the published casting traits for every offline subclass tier", async () => {
+    const store = makeStore()
+    await store.getState().initializeSystem()
+    const expected = {
+      "moon": "instinct", "hedge": "knowledge",
+      "pact-of-the-wrathful": "presence", "pact-of-the-endless": "presence",
+      "executioners-guild": "agility", "poisoners-guild": "knowledge",
+      "martial-artist": null, "juggernaut": null,
+    }
+    const [batch] = hopeFearBatches(store)
+    for (const [id, trait] of Object.entries(expected)) {
+      const cards = batch.cardIds.map(key => store.getState().cards.get(key)!)
+        .filter(card => card.type === "subclass" && card.id.startsWith(id + "-"))
+      expect(cards).toHaveLength(3)
+      for (const card of cards) {
+        const prev = createDefaultSheetData()
+        const next = createDefaultSheetData()
+        next.cards[1] = card
+        const result = syncSubclassSpellcasting(next, prev)
+        expect(Object.entries(result).filter(([,v]) => v?.spellcasting).map(([k]) => k)).toEqual(trait ? [trait] : [])
+      }
+    }
+  })
+
+  it("installs mixed core templates and independent packs with the same resource IDs", async () => {
+    const store = makeStore()
+    await store.getState().initializeSystem()
+    const rows = [
+      ["职业", { 生命点: "6", 闪避值: "9", 领域: ["火", "冰"], 特性: [] }],
+      ["子职业", { 主职: "试验职业", 等级: "基础", 施法属性: "知识或本能", 特性: [] }],
+      ["种族", { 特性: [{ 特性名称: "重击", 特性描述: "命中" }] }],
+      ["社群", { 特性: { 特性名称: "", 特性描述: "" } }],
+      ["领域卡", { 等级: "1", 领域: "火", 回想: "0", 属性: "法术" }],
+      ["武器", { 位阶: "1", 类型: "主武器", 伤害: "1d6", 特性名称: "测试效果" }],
+      ["护甲", { 位阶: "1", 护甲值: "2", 重度伤害阈值: "6", 严重伤害阈值: "12" }],
+      ...["敌人","环境","物品","自由","玩家卡","寻望物资","罗德岛子职","未来模板"].map(name=>[name,{内容:[{文字:"保留内容"}]}] as const),
+    ] as const
+    for (const n of [1,2]) {
+      const doc = {
+        ...fixture, package: {...fixture.package, id: "test-"+n, name: "合成包"+n},
+        resources: rows.map(([id, fields], i) => ({ ...fixture.resources[0],
+          id: i===3 ? "resource-2-1" : "resource-"+i,
+          template: {id, version:"1.1.0"}, data: {名称:"试验"+id, ...fields},
+        })),
+      } as ResourcePackageLogicalDocument
+      const pack = convert(doc, new Map())
+      expect(pack.data.subclass?.[0].施法).toBe("知识或本能")
+      expect(pack.data.variant?.[0].效果).toContain("1d6")
+      expect(pack.equipment.weapons).toHaveLength(1)
+      expect(pack.equipment.armor).toHaveLength(1)
+      const result = await store.getState().importCards(pack.data, n+".pbres", { requireProfessions:true, equipment:pack.equipment })
+      expect(result.errors).toEqual([])
+      expect(result.imported).toBe(rows.length)
+    }
+  })
 })

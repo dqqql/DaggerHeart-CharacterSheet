@@ -4,9 +4,7 @@
  */
 
 import {
-    ATTRIBUTE_CLASS_NAMES,
     SUBCLASS_LEVEL_NAMES,
-    type AttributeClass,
     type SubClassLevel
 } from './card-types';
 import { CustomFieldsForBatch, type CustomFieldNamesStore, type VariantTypesForBatch } from './stores/unified-card-store';
@@ -366,11 +364,12 @@ export function validateSubClassCard(card: any, index: number, tempFields?: Temp
         });
     }
 
-    // 施法属性验证 - 使用 AttributeClass 类型约束
-    if (!card.施法 || !ATTRIBUTE_CLASS_NAMES.includes(card.施法)) {
+    // Keep free-form PbDH spellcasting choices. Only the six fixed attributes
+    // participate in automatic assignment on the sheet.
+    if (typeof card.施法 !== "string" || !card.施法.trim()) {
         errors.push({
             path: `${prefix}.施法`,
-            message: `施法字段必须是有效的属性名称。有效选项: ${ATTRIBUTE_CLASS_NAMES.join(', ')}`,
+            message: '施法字段必须是非空文字',
             value: card.施法
         });
     }

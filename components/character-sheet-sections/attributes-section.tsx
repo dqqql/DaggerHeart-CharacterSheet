@@ -64,7 +64,7 @@ export const AttributesSection = memo(function AttributesSection() {
   const handleSpellcastingToggle = (attribute: keyof SheetData) => {
     setSheetData((prev) => {
       const currentAttribute = prev[attribute]
-      if (typeof currentAttribute === "object" && currentAttribute !== null && "spellcasting" in currentAttribute) {
+      if (isAttributeValue(currentAttribute)) {
         return {
           ...prev,
           [attribute]: {

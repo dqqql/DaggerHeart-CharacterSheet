@@ -1,4 +1,3 @@
-import { migrateSheetData } from "@/lib/sheet-data-migration"
 import { replaceOfficialImages } from "@/lib/official-image-pack"
 import { createArchive, deleteCharacterById, saveEditedCharacterById, trashCharacter } from "@/lib/multi-character-storage"
 import { exportCardImageAttachments, importCardImageAttachments } from "@/character/storage/card-image-backup"
@@ -236,18 +235,6 @@ it("asks once before omitting unavailable artwork and leaves live cards untouche
   expect(copy.cards[5].originalCard?.hasLocalImage).toBe(false)
   expect(data.cards[5].packageImageKey).toBe("missing")
   expect(data.cards[5].originalCard?.hasLocalImage).toBe(true)
-})
-
-it("binds a preview copy only to its own batch, even after replacement", async () => {
-  const { batchId } = await install("1")
-  const data = createDefaultSheetData()
-  const card = { ...catalog(), packageId: undefined }
-  data.cards[5] = { ...card, originalCard: card }
-  expect(migrateSheetData(data).cards[5].packageId).toBe("synthetic.example")
-  localStorage.setItem(STORAGE_KEYS.INDEX, JSON.stringify({ batches: {} }))
-  expect(migrateSheetData(data).cards[5].packageId).toBeUndefined()
-  localStorage.setItem(STORAGE_KEYS.INDEX, JSON.stringify({ batches: {}, legacyPackages: { [batchId]: "synthetic.example" } }))
-  expect(migrateSheetData(data).cards[5].originalCard?.packageId).toBe("synthetic.example")
 })
 
 it("cancels both JSON downloads and offline HTML before an oversized image is lost", async () => {

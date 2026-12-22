@@ -37,7 +37,7 @@ function describe(value: unknown): string {
   if (typeof value === "boolean" || value === null) return String(value);
   if (typeof value !== "object") return str(value);
   const data = fields(value);
-  if (data.特性名称)
+  if (data.特性名称 && Object.keys(data).every(k => ["特性名称", "特性原文", "特性描述"].includes(k)))
     return "**" + str(data.特性名称) + "** " + str(data.特性描述);
   return Object.entries(data)
     .filter(([, v]) => v !== "" && v != null)
@@ -61,7 +61,7 @@ function supportsTemplate(template: Document["resources"][number]["template"], d
     case "社群":
       return feature(d.特性);
     case "领域卡":
-      return !!str(d.领域).trim() && numeric(d.等级) && numeric(d.回想);
+      return !!str(d.领域).trim() && numeric(d.等级) && Number(d.等级) >= 1 && Number(d.等级) <= 10 && numeric(d.回想);
     case "武器":
       return numeric(d.位阶) && ["主武器", "副武器"].includes(str(d.类型)) && !!str(d.伤害);
     case "护甲":
@@ -90,10 +90,18 @@ export function convert(doc: Document, media: Map<string, Uint8Array>) {
         .split("/")
         .pop()!
         .replace(/\.json$/, "");
-    const intro = str(d.简介);
+    const intro = str(d.简介).trim() || "—";
     const asset = r.media.卡图 ?? r.media.图片 ?? Object.values(r.media)[0];
-    function add(group: (typeof groups)[number], extra: Fields, id = r.id) {
-      id = sheetResourceId(doc.package.id, group, id);
+    // Resource IDs are unique only inside their package. Keep split features
+    // separate from ordinary IDs such as "resource-1-1".
+    function resourceId(group: string, ordinal?: number) {
+      const raw = ordinal ? r.id + "-" + ordinal : r.id;
+      const local = sheetResourceId(doc.package.id, group, raw);
+      if (local !== raw) return local;
+      return "pb:" + doc.package.id + ":" + (ordinal ?? 0) + ":" + r.id;
+    }
+    function add(group: (typeof groups)[number], extra: Fields, ordinal?: number) {
+      const id = resourceId(group, ordinal);
       if (asset)
         images.set(
           id,
@@ -111,9 +119,9 @@ export function convert(doc: Document, media: Map<string, Uint8Array>) {
           领域2: str(domains[1]),
           起始生命: Number(d.生命点),
           起始闪避: Number(d.闪避值),
-          起始物品: str(d.职业物品),
-          希望特性: describe(d.希望特性),
-          职业特性: describe(d.特性),
+          起始物品: str(d.职业物品) || "—",
+          希望特性: describe(d.希望特性) || "—",
+          职业特性: describe(d.特性) || "—",
         });
         break;
       }
@@ -131,8 +139,8 @@ export function convert(doc: Document, media: Map<string, Uint8Array>) {
           子职业: name,
           主职: str(d.主职),
           等级: level,
-          施法: str(d.施法属性) || "不可施法",
-          描述: describe(d.特性),
+          施法: str(d.施法属性).trim() || "不可施法",
+          描述: describe(d.特性) || intro,
         });
         break;
       }
@@ -144,31 +152,31 @@ export function convert(doc: Document, media: Map<string, Uint8Array>) {
               名称: str(f.特性名称) || name,
               种族: name,
               简介: intro,
-              效果: str(f.特性描述),
+              效果: str(f.特性描述) || str(f.特性名称) || intro,
               类别: i + 1,
             },
-            r.id + "-" + (i + 1),
+            i + 1,
           ),
         );
         break;
       case "社群":
         add("community", {
           简介: intro,
-          特性: str(fields(d.特性).特性名称),
-          描述: str(fields(d.特性).特性描述),
+          特性: str(fields(d.特性).特性名称) || name,
+          描述: str(fields(d.特性).特性描述) || intro,
         });
         break;
       case "领域卡":
         add("domain", {
           领域: str(d.领域),
-          属性: str(d.属性),
+          属性: str(d.属性) || "—",
           等级: Number(d.等级),
           回想: Number(d.回想),
-          描述: str(d.特性描述),
+          描述: str(d.特性描述) || intro,
         });
         break;
       default: {
-        const kind = str(d.类型) || r.template.id;
+        const kind = str(d.类型).trim() || r.template.id;
         const common = {
           名称: name,
           等级: "T" + str(d.位阶),
@@ -178,7 +186,7 @@ export function convert(doc: Document, media: Map<string, Uint8Array>) {
         if (template === "武器")
           equipment.weapons.push({
             ...common,
-            id: r.id,
+            id: resourceId("variant"),
             weaponType: kind === "副武器" ? "secondary" : "primary",
             属性: str(d.属性),
             伤害类型: str(d.伤害类型),
@@ -252,6 +260,11 @@ export async function readPackage(file: File) {
     if (doc[group] !== undefined && !Array.isArray(doc[group]))
       throw Error("卡牌分组格式无效");
     for (const row of doc[group] ?? []) {
+      // PbDH's dhsheet exporter includes the source blocks alongside 效果.
+      if (group === "variant" && Array.isArray(row?.内容)) {
+        if (!str(row.效果).trim()) row.效果 = describe(row.内容);
+        delete row.内容;
+      }
       for (const [key, value] of Object.entries(fields(row))) {
         if (
           key === "简略信息" &&

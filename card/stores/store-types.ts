@@ -54,8 +54,6 @@ export interface BatchIndexEntry {
 
 // Type definitions (moved from deleted card-storage.ts)
 export interface CustomCardIndex {
-  /** Only batches from the preview before selected cards carried package IDs. */
-  legacyPackages?: Record<string, string>;
   batches: Record<string, BatchIndexEntry>;
   totalCards: number;
   totalBatches: number;
