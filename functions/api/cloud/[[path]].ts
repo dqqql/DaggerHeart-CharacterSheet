@@ -1,32 +1,18 @@
 import type { D1Database, PagesFunction } from "@cloudflare/workers-types"
-import { pbkdf2, randomBytes, timingSafeEqual, createHash } from "node:crypto"
+import { randomBytes, createHash } from "node:crypto"
+import { hashPassword, verifyPassword, DUMMY_PASSWORD_HASH } from "../../../server/cloud-password"
 import { cloudSnapshotSchema, CLOUD_MAX_BYTES } from "../../../character/cloud/model"
 import { textOnlySheet } from "../../../character/cloud/text-only"
 import type { SheetData } from "../../../lib/sheet-data"
 
 interface Env { CLOUD_DB?: D1Database }
 const SESSION_SECONDS = 30 * 24 * 60 * 60
-const ITERATIONS = 600_000
 const CHUNK_LENGTH = 512 * 1024
 const COOKIE = "dh_cloud_session"
 class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
 const digest = (value: string) => createHash("sha256").update(value).digest("hex")
-function derive(password: string, salt: string) {
-  return new Promise<Buffer>((resolve, reject) => {
-    pbkdf2(password, salt, ITERATIONS, 32, "sha256", (error, key) => error ? reject(error) : resolve(key))
-  })
-}
-async function hashPassword(password: string) {
-  const salt = randomBytes(16).toString("hex")
-  return `pbkdf2-sha256$${ITERATIONS}$${salt}$${(await derive(password, salt)).toString("hex")}`
-}
-async function verifyPassword(password: string, stored: string) {
-  const [scheme, rounds, salt, hash] = stored.split("$")
-  if (scheme !== "pbkdf2-sha256" || Number(rounds) !== ITERATIONS || !salt || !/^[a-f0-9]{64}$/.test(hash ?? "")) return false
-  return timingSafeEqual(await derive(password, salt), Buffer.from(hash, "hex"))
-}
 function json(body: unknown, status = 200, extra: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: {
     "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
@@ -121,7 +107,7 @@ export const onRequest: PagesFunction<Env> = async context => {
         const found = await db.prepare("SELECT id,username,password_hash FROM cloud_users WHERE username=?1 COLLATE NOCASE")
           .bind(username.toLowerCase()).first<{ id: string; username: string; password_hash: string }>()
         // Run the same password work for unknown names; never return account existence on login.
-        const valid = await verifyPassword(password, found?.password_hash ?? `pbkdf2-sha256$${ITERATIONS}$00000000000000000000000000000000$${"0".repeat(64)}`)
+        const valid = await verifyPassword(password, found?.password_hash ?? DUMMY_PASSWORD_HASH)
         if (!found || !valid) throw new ApiError(401, "账号或密码不正确")
         user = { id: found.id, username: found.username }
       }

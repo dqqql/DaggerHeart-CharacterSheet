@@ -14,7 +14,7 @@
 
 Cloudflare Pages Functions `/api/cloud/*` 配合独立 D1 数据库 `dhsheet-cloud-preview`。`wrangler.jsonc` 仅给本地和 preview 绑定数据库，production 明确不绑定。主分支和正式域名不在本次发布范围。将来上线账号功能前须另配生产数据库并迁移。
 
-密码通过 Node Crypto 标准 PBKDF2-SHA256（随机盐、600000 次）存储派生值。会话使用随机令牌，数据库仅存令牌摘要，Cookie 为 HttpOnly、SameSite=Strict，HTTPS 下使用 Secure；写请求校验同源。登录和注册按 IP 与账号限流，错误不会返回密码或数据库细节。
+密码通过 Node Crypto 原生 scrypt（随机盐、N=32768、r=8、p=3）存储派生值，使用 [OWASP 的 32 MiB 配置](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt)。Workers 线上会拒绝 600000 次 PBKDF2，即使本地模拟通过，也不能采用该实现。会话使用随机令牌，数据库仅存令牌摘要，Cookie 为 HttpOnly、SameSite=Strict，HTTPS 下使用 Secure；写请求校验同源。登录和注册按 IP 与账号限流，错误不会返回密码或数据库细节。
 
 角色集合整体不超过 16 MiB UTF-8 JSON，分块存入 D1。每次写入用旧版本号和有效会话检查，在同一个 D1 batch 事务中更新版本及全部 JSON 分块；过期版本返回 409，重新让用户选择。更新失败保留上一版集合。
 
