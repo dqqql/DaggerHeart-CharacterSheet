@@ -59,8 +59,9 @@ export function CharacterManagementModal(props: CharacterManagementModalProps) {
   return <Dialog open={props.isOpen} onOpenChange={open => { if (!open) props.onClose() }}>
     <DialogContent className="max-h-[90dvh] max-w-2xl gap-3 overflow-y-auto p-5">
       <DialogTitle>存档管理</DialogTitle>
-      <DialogDescription>每套规则可保存 {MAX_CHARACTERS} 个角色。回收站保留 7 天，不占名额。</DialogDescription>
+      <DialogDescription>可保存 {MAX_CHARACTERS} 个角色。回收站保留 7 天，不占名额。</DialogDescription>
       <CloudAccountPanel />
+      <hr className="my-1 border-0 border-t-2 border-slate-300" />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={deleted ? "outline" : "default"} onClick={() => setDeleted(false)}>最近编辑 · {characterList.length}/{MAX_CHARACTERS}</Button>
         <Button size="sm" variant={deleted ? "default" : "outline"} onClick={() => setDeleted(true)}>回收站 · {trash.length}</Button>
@@ -88,11 +89,6 @@ export function CharacterManagementModal(props: CharacterManagementModalProps) {
               onClick={() => remove(item)}>{deleted ? "永久删除" : "删除"}</Button>
           </div>
         </div>)}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={full} onClick={() => edit("新建")}>新建空白存档</Button>
-        {(["JSON", "HTML"] as const).map(format => <Button key={format} variant="outline"
-          onClick={() => props.onImport?.(format)}>从 {format} 导入</Button>)}
       </div>
     </DialogContent>
   </Dialog>

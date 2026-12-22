@@ -73,7 +73,6 @@ export function CloudAccountPanel() {
         </>}
       </div>
     </div>
-    <p className="mt-2 text-xs leading-relaxed text-slate-500">登录后自动同步所有规则的角色文字 JSON，不上传头像和卡图。退出后停止同步，回收站仅保存在本机。</p>
     {!state.user && mode && <form onSubmit={submit} className="mt-3 space-y-3 border-t border-slate-200 pt-3">
       <label className="block space-y-1"><span>账号</span>
         <Input name="username" autoComplete="username" minLength={3} maxLength={32} required value={username}
