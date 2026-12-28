@@ -24,7 +24,7 @@ describe('dhol-client', () => {
     expect(normalizeDholRoomCode(' ab-c 12! ')).toBe('ABC12')
   })
 
-  it.each(['daggerheart', 'rhodes-island'] as const)('sends the full %s export to only the Room V2 endpoint', async ruleSetId => {
+  it.each(['daggerheart', 'rhodes-island'] as const)('sends %s data without images to only the Room V2 endpoint', async ruleSetId => {
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({
       ok: true,
       action: 'created',
@@ -35,6 +35,8 @@ describe('dhol-client', () => {
     const sheet = {
       ...createDefaultSheetData(ruleSetId),
       name: '测试角色',
+      characterImage: 'data:image/jpeg;base64,AAAA',
+      companionImage: 'data:image/png;base64,BBBB',
       cards: [{ id: 'custom-domain', name: '自定义领域卡', description: '完整正文' }] as unknown as SheetData['cards'],
     }
 
@@ -55,10 +57,11 @@ describe('dhol-client', () => {
         },
         body: JSON.stringify({
           schemaVersion: 2,
-          sheet: { ...sheet, spellcastTrait: null, desktopView: buildDholDesktopView(sheet) },
+          sheet: { ...sheet, characterImage: undefined, companionImage: undefined, spellcastTrait: null, desktopView: buildDholDesktopView(sheet) },
         }),
       }),
     )
+    expect(sheet.characterImage).toBe('data:image/jpeg;base64,AAAA')
     expect(result).toEqual({ ok: true, action: 'created', name: '测试角色', generation: 4, seq: 4 })
   })
 

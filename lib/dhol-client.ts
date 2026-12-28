@@ -54,7 +54,7 @@ function errorMessage(code: unknown): string {
     case 'ROOM_EXPIRED': return '房间已过期，请向主持人获取新房间码'
     case 'INVALID_CHARACTER': return '角色数据无效，请检查角色名和资源栏'
     case 'UNSUPPORTED_SCHEMA': return '角色数据版本不受支持，请刷新建卡器后重试'
-    case 'PAYLOAD_TOO_LARGE': return '角色数据过大，请缩小图片或精简内容'
+    case 'PAYLOAD_TOO_LARGE': return '角色数据过大，请精简内容'
     case 'RATE_LIMITED': return '投递请求过于频繁，请稍候重试'
     case 'PERSISTENCE_FAILED': return '房间保存失败，请使用同一表单重试'
     case 'ORIGIN_NOT_ALLOWED': return '当前建卡器地址未被桌面房间允许'
@@ -100,10 +100,13 @@ export async function sendCharacterToDhol({
         schemaVersion: 2,
         sheet: {
           ...sheetData,
+          characterImage: undefined,
+          companionImage: undefined,
+          avatar: undefined,
           spellcastTrait: resolvedSpellcastTrait,
           desktopView: buildDholDesktopView(sheetData),
         },
-      }),
+      }, (_, value) => typeof value === "string" && /^data:image\//i.test(value) ? undefined : value),
     })
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
