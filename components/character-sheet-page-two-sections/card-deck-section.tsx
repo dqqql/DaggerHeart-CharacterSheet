@@ -448,7 +448,7 @@ export function CardDeckSection({
 
   // 移除：Alt键监听逻辑，已不需要
 
-  // 聚焦卡组的前五个位置，以及规则自动加入的损伤卡，都是只读特殊卡位。
+  // 配置卡组的前五个位置，以及规则自动加入的损伤卡，都是只读特殊卡位。
   const isSpecialSlot = (index: number, card?: StandardCard): boolean => {
     return activeDeck === 'focused' && (index < 5 || isRhodesDamageCard(card));
   }
@@ -644,7 +644,7 @@ export function CardDeckSection({
               }`}
             onClick={() => setActiveDeck('focused')}
           >
-            {daggerheart ? "聚焦" : "配置"}卡组 ({getActualDeckCards('focused').filter(card => !isEmptyCard(card)).length}/20)
+            配置卡组 ({getActualDeckCards('focused').filter(card => !isEmptyCard(card)).length}/20)
           </button>
           <button
             className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${activeDeck === 'inventory'
@@ -653,7 +653,7 @@ export function CardDeckSection({
               }`}
             onClick={() => setActiveDeck('inventory')}
           >
-            {daggerheart ? "库存" : "宝库"}卡组 ({getActualDeckCards('inventory').filter(card => !isEmptyCard(card)).length}/20)
+            宝库卡组 ({getActualDeckCards('inventory').filter(card => !isEmptyCard(card)).length}/20)
           </button>
         </div>
 

@@ -442,7 +442,7 @@ export const useSheetStore = create<SheetState>((set) => ({
 
     // Card management actions
     deleteCard: (index, isInventory) => set((state) => {
-        // 检查特殊卡位保护：聚焦卡组的前5个位置不能删除
+        // 检查特殊卡位保护：配置卡组的前5个位置不能删除
         if (!isInventory && index < 5) {
             console.log('[Store] 特殊卡位不能删除');
             return state;
@@ -503,23 +503,23 @@ export const useSheetStore = create<SheetState>((set) => ({
                 return state; // 空卡不能移动
             }
 
-            // 检查特殊卡位保护：不能从聚焦卡组的特殊卡位(前5位)移动出去
+            // 检查特殊卡位保护：不能从配置卡组的特殊卡位(前5位)移动出去
             if (!fromInventory && fromIndex < 5) {
-                console.log('[Store] 特殊卡位不能移动到库存卡组');
+                console.log('[Store] 特殊卡位不能移动到宝库卡组');
                 success = false;
                 return state;
             }
 
-            // 检查特殊卡位保护：不能移动到聚焦卡组的特殊卡位(前5位)
-            // 从库存移动到聚焦卡组时，不能放入特殊卡位
+            // 检查特殊卡位保护：不能移动到配置卡组的特殊卡位(前5位)
+            // 从库存移动到配置卡组时，不能放入特殊卡位
             if (!toInventory && fromInventory) {
-                console.log('[Store] 从库存移动到聚焦卡组，不能占用特殊卡位');
+                console.log('[Store] 从库存移动到配置卡组，不能占用特殊卡位');
                 // 这种情况下会在后面的逻辑中自动跳过特殊卡位，从第6位开始查找
             }
 
             // 找到目标卡组中第一个空位（跳过特殊卡位）
             let targetIndex = -1;
-            const startIndex = toInventory ? 0 : 5; // 移动到聚焦卡组时从第6位开始查找
+            const startIndex = toInventory ? 0 : 5; // 移动到配置卡组时从第6位开始查找
 
             for (let i = startIndex; i < targetCards.length; i++) {
                 if (!targetCards[i] || targetCards[i].name === '') {

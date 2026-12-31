@@ -19,7 +19,7 @@ for (const deck of ["cards", "inventory_cards"] as const) {
     if (deck === "cards") sheet.cards[5] = holdCard(card)
     else sheet.inventory_cards = [holdCard(card)]
     render(<CardDeckSection formData={sheet} onCardChange={() => {}} onInventoryCardChange={() => {}} />)
-    if (deck === "inventory_cards") fireEvent.click(screen.getByText(/库存卡组/))
+    if (deck === "inventory_cards") fireEvent.click(screen.getByText(/宝库卡组/))
     fireEvent.keyDown(screen.getByLabelText(name + "的副本操作"), { key: "Enter" })
     await screen.findByText("恢复选入时原版")
     expect(Boolean(screen.queryByText("更新到卡包最新版"))).toBe(visible)

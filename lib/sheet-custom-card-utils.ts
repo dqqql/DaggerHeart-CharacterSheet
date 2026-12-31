@@ -39,12 +39,12 @@ export function isSheetCustomCard(card: StandardCard): boolean {
  * @returns 如果ID冲突返回 true，否则返回 false
  */
 export function checkIdConflict(cardId: string, sheetData: SheetData): boolean {
-  // 检查聚焦卡组
+  // 检查配置卡组
   if (sheetData.cards && sheetData.cards.some(card => card.id === cardId)) {
     return true;
   }
 
-  // 检查库存卡组
+  // 检查宝库卡组
   if (sheetData.inventory_cards && sheetData.inventory_cards.some(card => card.id === cardId)) {
     return true;
   }

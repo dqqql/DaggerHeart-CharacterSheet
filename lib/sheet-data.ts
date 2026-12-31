@@ -347,7 +347,7 @@ export interface SheetData {
   cards: StandardCard[]
   /** JSON/HTML transport only. Archive import stages these in IndexedDB. */
   cardImages?: Record<string, string>
-  inventory_cards?: StandardCard[] // 新增：库存卡组
+  inventory_cards?: StandardCard[] // 新增：宝库卡组
   checkedUpgrades?: CheckedUpgrades
   growth?: import("./growth-data").Growth
   inventoryWeapon1Selection?: SheetData["primaryWeaponSelection"]

@@ -889,7 +889,7 @@ export default function Home() {
       setPendingCardIndex(null);
       setPendingCardIsInventory(false);
       showFadeNotification({
-        message: `卡牌已添加到${pendingCardIsInventory ? '库存' : '聚焦'}卡组`,
+        message: `卡牌已添加到${pendingCardIsInventory ? '宝库' : '配置'}卡组`,
         type: "success"
       });
     }

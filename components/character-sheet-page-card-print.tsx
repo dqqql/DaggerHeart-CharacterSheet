@@ -113,7 +113,7 @@ export const CharacterSheetCardPrintPage: React.FC<CardPrintPageProps> = ({
 }
 
 /**
- * 聚焦卡组打印页面
+ * 配置卡组打印页面
  */
 export const CharacterSheetPageFour: React.FC = () => {
     const { sheetData: formData } = useSheetStore()
@@ -133,7 +133,7 @@ export const CharacterSheetPageFour: React.FC = () => {
 }
 
 /**
- * 库存卡组打印页面
+ * 宝库卡组打印页面
  */
 export const CharacterSheetPageFive: React.FC = () => {
     const { sheetData: formData } = useSheetStore()

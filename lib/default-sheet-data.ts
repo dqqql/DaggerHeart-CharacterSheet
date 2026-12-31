@@ -64,8 +64,8 @@ export function createDefaultSheetData(
     characterMotivation: "",
     rhodesIslandRelationshipAnswers: {},
 
-    cards: Array(20).fill(0).map(() => createEmptyCard()),          // 聚焦卡组（20张）
-    inventory_cards: Array(20).fill(0).map(() => createEmptyCard()), // 库存卡组（20张）
+    cards: Array(20).fill(0).map(() => createEmptyCard()),          // 配置卡组（20张）
+    inventory_cards: Array(20).fill(0).map(() => createEmptyCard()), // 宝库卡组（20张）
 
     checkedUpgrades: {
         tier1: {},

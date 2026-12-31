@@ -43,7 +43,7 @@ export const InventorySection = memo(function InventorySection() {
         // 第二行：药水选择
         newInventory[1] = "一瓶次级治疗药水或一瓶次级耐力药水（二选一）";
 
-        // 第三行：检查聚焦卡组第一张（职业卡）的起始物品
+        // 第三行：检查配置卡组第一张（职业卡）的起始物品
         const firstCard = useSheetStore.getState().sheetData.cards?.[0];
         if (firstCard && firstCard.type === "profession" && firstCard.professionSpecial?.["起始物品"]) {
           newInventory[2] = firstCard.professionSpecial["起始物品"];
