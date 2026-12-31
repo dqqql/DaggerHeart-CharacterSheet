@@ -189,6 +189,31 @@ describe("P4 held cards and atomic package changes", () => {
     expect(s().batches.size).toBe(1)
   })
 
+  it("distinguishes grouped and PbDH card packages from legacy character sheets", () => {
+    for (const pack of [{ name: "分组包", domain: [{}] }, { contractVersion: "1.1.0", package: { id: "pb.test" } }]) {
+      expect(validateAndProcessCharacterData(pack).importHint).toBe("card-pack")
+    }
+    const { sheetFormat, ...legacy } = createDefaultSheetData()
+    expect(validateAndProcessCharacterData(legacy).importHint).toBe("legacy")
+    expect(validateAndProcessCharacterData(legacy, "html").importHint).toBe("legacy")
+  })
+
+  it("offers cancellation before a missing card attachment can replace a save", async () => {
+    const data = createDefaultSheetData()
+    data.cards[5] = { ...createEmptyCard("domain"), id: "old", name: "缺图", hasLocalImage: true, packageImageKey: "img-0" }
+    const commit = vi.fn(async (value: typeof data) => value)
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+      await expect(importCardImageAttachments(data, commit)).rejects.toThrow("已取消导入")
+      expect(commit).not.toHaveBeenCalled()
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining("缺图"))
+      confirm.mockReturnValue(true)
+      const result = await importCardImageAttachments(data, commit)
+      expect(result.cards[5].hasLocalImage).toBe(false)
+      expect(commit).toHaveBeenCalledOnce()
+    } finally { confirm.mockRestore() }
+  })
+
   it("restores one staged portable image for both a card and its original, and rolls it back when archive save fails", async () => {
     const data = createDefaultSheetData()
     const card = { ...createEmptyCard("domain"), id: "old", name: "旧牌", hasLocalImage: true, packageImageKey: "img-0" }

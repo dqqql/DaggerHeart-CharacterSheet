@@ -26,7 +26,9 @@ interface BaseOptions {
   variant?: "default" | "destructive"
 }
 
-export interface ConfirmOptions extends BaseOptions {}
+export interface ConfirmOptions extends BaseOptions {
+  link?: { href: string; label: string }
+}
 
 export interface PromptOptions extends BaseOptions {
   defaultValue?: string
@@ -35,6 +37,7 @@ export interface PromptOptions extends BaseOptions {
   label?: string
   /** 若设置，仅当输入完全等于该值时确认按钮才可用（用于高危二次确认） */
   requireMatch?: string
+  maxLength?: number
 }
 
 interface DialogState {
@@ -117,7 +120,8 @@ export function ConfirmDialogHost() {
     }
   }, [open, kind, options.defaultValue])
 
-  const matchOk = !options.requireMatch || value === options.requireMatch
+  const tooLong = options.maxLength !== undefined && value.trim().length > options.maxLength
+  const matchOk = !tooLong && (!options.requireMatch || value === options.requireMatch)
   const isDestructive = options.variant === "destructive"
 
   const handleConfirm = () => {
@@ -131,14 +135,17 @@ export function ConfirmDialogHost() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close(kind === "prompt" ? null : false)}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto break-words">
         <DialogHeader>
           <DialogTitle>{options.title ?? (kind === "prompt" ? "请输入" : "请确认")}</DialogTitle>
           {options.description && (
-            <DialogDescription className="whitespace-pre-line">
+            <DialogDescription className="whitespace-pre-line [overflow-wrap:anywhere]">
               {renderMultiline(options.description)}
             </DialogDescription>
           )}
+          {options.link && <a className="text-sm text-blue-700 underline" href={options.link.href} target="_blank" rel="noopener noreferrer">
+            {options.link.label}（新窗口）
+          </a>}
         </DialogHeader>
 
         {kind === "prompt" && (
@@ -157,13 +164,14 @@ export function ConfirmDialogHost() {
                 }
               }}
             />
+            {tooLong && <p role="alert" className="text-sm text-red-700">最多 {options.maxLength} 个字符，请缩短后重试。</p>}
           </div>
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => close(kind === "prompt" ? null : false)}>
+          {!options.link && <Button variant="outline" onClick={() => close(kind === "prompt" ? null : false)}>
             {options.cancelText ?? "取消"}
-          </Button>
+          </Button>}
           <Button
             variant={isDestructive ? "destructive" : "default"}
             disabled={kind === "prompt" && !matchOk}

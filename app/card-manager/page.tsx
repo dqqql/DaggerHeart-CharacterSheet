@@ -317,6 +317,10 @@ export default function CardManager() {
     e.preventDefault();
     dragDepthRef.current = 0;
     setDragActive(false);
+    if (e.dataTransfer.files.length > 1) {
+      setFeedback({ tone: "error", message: "一次只能导入一个卡包。本次未导入任何文件，请逐个拖入。" });
+      return;
+    }
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) {
       handleLocalFile(dropped);
@@ -340,7 +344,7 @@ export default function CardManager() {
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
               <FileUp className="h-7 w-7" />
             </div>
-            <p className="text-lg font-semibold text-stone-900">松开即可导入卡包</p>
+            <p className="text-lg font-semibold text-stone-900">一次只能导入一个卡包</p>
             <p className="mt-1.5 text-sm text-stone-500">
               支持 PbDH 资源包（.pbres）与分组卡牌 JSON（.json）
             </p>
@@ -524,7 +528,7 @@ export default function CardManager() {
                 {busyKey === "install:file" ? "正在导入…" : "导入本地卡包文件"}
               </span>
               <span className="mt-1 text-xs text-stone-400">
-                点击选择，或拖拽到页面任意位置
+                点击选择或拖入文件，一次一个卡包
               </span>
               <span className="mt-2 text-[11px] text-stone-400">
                 .pbres / .json · ≤ 32 MiB

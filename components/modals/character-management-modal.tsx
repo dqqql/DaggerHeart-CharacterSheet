@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { confirm, promptDialog } from "@/components/ui/confirm-dialog"
 import type { CharacterMetadata } from "@/lib/sheet-data"
 import { loadCharacterDisplayNameById, MAX_CHARACTERS, TRASH_TTL } from "@/lib/multi-character-storage"
+import { MAX_SAVE_NAME } from "@/character/storage/archive-name"
 import { CloudAccountPanel } from "@/components/cloud-account-panel"
 
 interface CharacterManagementModalProps {
@@ -39,7 +40,7 @@ export function CharacterManagementModal(props: CharacterManagementModalProps) {
   async function edit(action: "新建" | "重命名" | "复制", item?: CharacterMetadata) {
     const initial = item ? item.saveName + (action === "复制" ? " 副本" : "") : "存档 " + (characterList.length + 1)
     const name = (await promptDialog({ title: action + "存档", label: "存档名称", defaultValue: initial,
-      description: "存档名称与角色姓名分开保存。", confirmText: action }))?.trim()
+      description: "存档名称与角色姓名分开保存，最多 200 个字符。", maxLength: MAX_SAVE_NAME, confirmText: action }))?.trim()
     if (!name) return
     if (!item) props.onCreateCharacter(name)
     else if (action === "复制") await props.onDuplicateCharacter(item.id, name)
@@ -59,7 +60,11 @@ export function CharacterManagementModal(props: CharacterManagementModalProps) {
   return <Dialog open={props.isOpen} onOpenChange={open => { if (!open) props.onClose() }}>
     <DialogContent className="max-h-[90dvh] max-w-2xl gap-3 overflow-y-auto p-5">
       <DialogTitle>存档管理</DialogTitle>
-      <DialogDescription>可保存 {MAX_CHARACTERS} 个角色。回收站保留 7 天，不占名额。</DialogDescription>
+      <DialogDescription>
+        每套规则可保存 {MAX_CHARACTERS} 个角色。回收站保留 7 天，不占名额。旧版 SRD 存档请在
+        <a href="https://old.dhsheet.top" target="_blank" rel="noopener noreferrer" className="mx-1 text-blue-700 underline">黑白怀旧版</a>
+        打开。
+      </DialogDescription>
       <CloudAccountPanel />
       <hr className="my-1 border-0 border-t-2 border-slate-300" />
       <div className="flex flex-wrap gap-2">

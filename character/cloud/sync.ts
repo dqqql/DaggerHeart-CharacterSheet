@@ -113,18 +113,40 @@ export async function syncNow(checkRemote = false) {
   }
 }
 
-export async function resolveCloudConflict(choice: Resolution) {
+// The dialog may outlive a focus refresh, a cross-tab edit or even a login.
+export function captureCloudDecision() {
+  const { user, conflict } = useCloudSync.getState()
+  const ticket = epoch
+  const account = localStorage.getItem(ACCOUNT_CHANGED)
+  const unchanged = localVersion()
+  return () => {
+    const state = useCloudSync.getState()
+    return current(ticket) && account === localStorage.getItem(ACCOUNT_CHANGED) &&
+      user?.id === state.user?.id && conflict && state.conflict &&
+      conflict.revision === state.conflict.revision && unchanged() &&
+      snapshotContent(conflict.local) === snapshotContent(state.conflict.local)
+  }
+}
+
+const changedMessage = "账号或存档已变化，本次选择已取消，请核对后重新确认。"
+
+export async function resolveCloudConflict(choice: Resolution, stillValid = captureCloudDecision()) {
   const pending = useCloudSync.getState().conflict
-  if (!pending || working || !useCloudSync.getState().user) return
+  if (!pending || !useCloudSync.getState().user) return
+  if (working || !stillValid()) {
+    set({ error: changedMessage })
+    return
+  }
   working = true
   const ticket = epoch
   set({ busy: true, error: "" })
   try {
     const local = await captureLocalSnapshot()
     if (!current(ticket)) return
-    if (snapshotContent(local) !== snapshotContent(pending.local)) {
+    if (!stillValid() || snapshotContent(local) !== snapshotContent(pending.local)) {
       await reconcile(ticket)
-      throw new LocalChanged()
+      if (current(ticket)) set({ error: changedMessage })
+      return
     }
     const target = choice === "local" ? local : choice === "cloud" ? pending.cloud : unionSnapshots(local, pending.cloud)
     if (!canUseUnion(target)) throw new Error("合并后某套规则超过 30 张，请选择一种覆盖方式")
@@ -136,7 +158,10 @@ export async function resolveCloudConflict(choice: Resolution) {
     if (current(ticket)) { synced(target, written.revision); schedule() }
   } catch (error) {
     if (current(ticket) && error instanceof CloudApiError && error.status === 409) {
-      try { await reconcile(ticket) } catch (next) { failed(next, ticket) }
+      try {
+        await reconcile(ticket)
+        if (current(ticket)) set({ error: changedMessage })
+      } catch (next) { failed(next, ticket) }
     } else failed(error, ticket)
   } finally {
     if (ticket === epoch) { working = false; set({ busy: false }) }

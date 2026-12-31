@@ -1,3 +1,4 @@
+import { confirmHTMLSize, HTML_IMPORT_LIMIT } from "@/character/storage/html-size"
 import { BackupCancelled, exportCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
 /**
@@ -915,23 +916,17 @@ export async function exportToHTML(formData: SheetData, options: HTMLExportOptio
     await new Promise(resolve => setTimeout(resolve, 500))
 
     // 检查文件大小并给出警告
-    const fileSizeBytes = new Blob([html]).size
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    const fileSizeBytes = blob.size
     const fileSizeMB = Math.round(fileSizeBytes / 1024 / 1024 * 100) / 100
     
     console.log(`[HTML导出] 生成的HTML文件大小: ${fileSizeMB}MB`)
     
-    if (fileSizeMB > 100) {
+    if (fileSizeBytes > HTML_IMPORT_LIMIT) {
       // 暂时关闭进度条显示警告
       exportStateManager.closeProgressModal()
 
-      const shouldContinue = confirm(
-        `警告：生成的HTML文件大小为 ${fileSizeMB}MB，可能过大。\n\n` +
-        '这主要是由于内嵌了大量图片。文件过大可能导致：\n' +
-        '• 下载时间较长\n' +
-        '• 浏览器打开缓慢\n' +
-        '• 某些设备无法正常加载\n\n' +
-        '是否继续导出？'
-      )
+      const shouldContinue = confirmHTMLSize(fileSizeBytes)
       
       if (!shouldContinue) {
         console.log('[HTML导出] 用户取消导出')
@@ -942,7 +937,6 @@ export async function exportToHTML(formData: SheetData, options: HTMLExportOptio
     // 创建并触发下载
     let blobUrl: string | null = null
     try {
-      const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
       blobUrl = URL.createObjectURL(blob)
       const link = document.createElement('a')
 

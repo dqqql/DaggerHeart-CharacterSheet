@@ -1,6 +1,7 @@
 "use client"
 
 import { CharacterMetadata } from "@/lib/sheet-data"
+import { MAX_SAVE_NAME } from "@/character/storage/archive-name"
 import { promptDialog } from "@/components/ui/confirm-dialog"
 
 interface SaveSwitcherProps {
@@ -20,7 +21,7 @@ export function SaveSwitcher({
   const handleClick = async () => {
     if (!currentCharacterId || !currentSave) return
 
-    const newSaveName = await promptDialog({ title: '重命名存档', label: '新的存档名称', defaultValue: currentSave.saveName, confirmText: '重命名' })
+    const newSaveName = await promptDialog({ title: '重命名存档', label: '新的存档名称', defaultValue: currentSave.saveName, maxLength: MAX_SAVE_NAME, confirmText: '重命名' })
     if (newSaveName && newSaveName.trim() !== currentSave.saveName) {
       onRenameCharacter(currentCharacterId, newSaveName.trim())
     }

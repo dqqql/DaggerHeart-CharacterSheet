@@ -36,6 +36,9 @@ describe('dhol-client', () => {
     const sheet = {
       ...createDefaultSheetData(ruleSetId),
       name: '测试角色',
+      characterImage: 'data:image/jpeg;base64,AAAA',
+      companionImage: 'data:image/png;base64,BBBB',
+      avatar: 'data:image/webp;base64,CCCC',
       cards: [{ id: 'custom-domain', name: '自定义领域卡', description: '完整正文' }] as unknown as SheetData['cards'],
     }
 
@@ -60,6 +63,11 @@ describe('dhol-client', () => {
     const body = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body))
     expect(body).toMatchObject({schemaVersion:2,sheet:{ruleSetId,name:sheet.name,cards:sheet.cards,spellcastTrait:null,desktopView:buildDholDesktopView(sheet)}})
     expect(body.sheet).not.toHaveProperty('adventureNotes')
+    for (const key of ['characterImage', 'companionImage', 'avatar']) expect(body.sheet).not.toHaveProperty(key)
+    expect(JSON.stringify(body)).not.toContain('data:image/')
+    expect(sheet.characterImage).toBe('data:image/jpeg;base64,AAAA')
+    expect(sheet.companionImage).toBe('data:image/png;base64,BBBB')
+    expect(sheet.avatar).toBe('data:image/webp;base64,CCCC')
     expect(result).toEqual({ ok: true, action: 'created', name: '测试角色', generation: 4, seq: 4 })
   })
 

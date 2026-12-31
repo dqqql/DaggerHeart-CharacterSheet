@@ -20,6 +20,7 @@ export interface ValidationResult {
   valid: boolean
   data?: SheetData
   error?: string
+  importHint?: "card-pack" | "legacy"
   warnings: string[]
 }
 
@@ -364,8 +365,15 @@ export function validateAndProcessCharacterData(rawData: any, source: 'json' | '
       }
     }
 
-    if (rawData.ruleSetId !== "rhodes-island" && rawData.sheetFormat !== "dhsheet/10") {
-      return {valid:false, error:"请用旧版车卡器打开旧角色，并在新版重新建卡。", warnings:[]}
+    if (source === "json" && !Array.isArray(rawData.cards) &&
+      (["profession", "ancestry", "community", "subclass", "domain", "variant"].some(key => Array.isArray(rawData[key])) ||
+        (rawData.contractVersion && rawData.package?.id) ||
+        (rawData.packageId && (rawData.resources || rawData.customFieldDefinitions)))) {
+      return { valid: false, importHint: "card-pack", error: "这是卡包 JSON，请到卡包管理器导入。", warnings: [] }
+    }
+    if (rawData.ruleSetId !== "rhodes-island" && rawData.sheetFormat !== "dhsheet/10" &&
+      Array.isArray(rawData.cards) && "level" in rawData) {
+      return { valid: false, importHint: "legacy", error: "请用旧版车卡器打开旧角色，并在新版重新建卡。", warnings: [] }
     }
     // 2. 结构验证
     if (!validateSheetData(rawData)) {

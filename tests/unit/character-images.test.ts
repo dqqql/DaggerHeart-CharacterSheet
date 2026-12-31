@@ -4,10 +4,12 @@ import Dexie from "dexie"
 import { defaultSheetData } from "@/lib/default-sheet-data"
 import {
   CHARACTER_ARCHIVE_SCHEMA_VERSION, CHARACTER_DATA_PREFIX,
-  deleteCharacterById, duplicateCharacter, loadCharacterById, createArchive, importArchive,
+  applyCloudSnapshot, setActiveCharacterId, deleteCharacterById, duplicateCharacter, loadCharacterById, createArchive, importArchive,
   trashCharacter, restoreCharacter, loadCharacterList, getActiveCharacterId, saveCharacterList,
   saveCharacterById, saveEditedCharacterById,
 } from "@/lib/multi-character-storage"
+import { captureLocalSnapshot } from "@/character/cloud/local"
+import { unionSnapshots } from "@/character/cloud/model"
 import { flushImageWrites, prepareImages } from "@/character/storage/images"
 
 const portrait = "data:image/png;base64,YWJj"
@@ -101,6 +103,30 @@ describe("character image archives", () => {
     expect(() => saveEditedCharacterById("test", defaultSheetData)).toThrow()
     expect(await countImages()).toBe(0)
     expect(localStorage.getItem(key)).toBeNull()
+  })
+
+  it("preserves an uncached foreign portrait during a text edit and copies it to both union versions", async () => {
+    const { characterId } = createArchive("other tab", "daggerheart")
+    const archive = CHARACTER_DATA_PREFIX + characterId
+    await prepareImages(CHARACTER_DATA_PREFIX)
+    const db = new Dexie("dh-character-images")
+    await db.open()
+    try {
+      await db.table("images").put({ archive, key: "foreign", field: "characterImage", url: portrait })
+    } finally { db.close() }
+    const raw = JSON.parse(localStorage.getItem(archive)!)
+    localStorage.setItem(archive, JSON.stringify({ ...raw, imageAssets: { characterImage: "foreign" } }))
+    const data = loadCharacterById(characterId)!
+    // Simulate opening the new version before a storage event warmed this tab.
+    setActiveCharacterId(characterId)
+    saveEditedCharacterById(characterId, { ...data, name: "edited" })
+    expect(JSON.parse(localStorage.getItem(archive)!).imageAssets.characterImage).toBe("foreign")
+    const local = await captureLocalSnapshot()
+    const cloud = structuredClone(local)
+    cloud.characters[0].sheet.name = "remote"
+    await applyCloudSnapshot(unionSnapshots(local, cloud), () => true)
+    await flushImageWrites()
+    expect(loadCharacterList().characters.map(item => loadCharacterById(item.id)?.characterImage)).toEqual([portrait, portrait])
   })
 
   it("still loads the full character archive when an IndexedDB image asset is missing", async () => {

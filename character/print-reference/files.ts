@@ -1,5 +1,6 @@
 import type { SheetData } from "@/lib/sheet-data";
-import { exportCardImageAttachments } from "../storage/card-image-backup";
+import { confirmHTMLSize } from "../storage/html-size";
+import { BackupCancelled, exportCardImageAttachments } from "../storage/card-image-backup";
 import { portableSheet } from "../storage/portable";
 import { offlineCSS } from "./document";
 
@@ -37,10 +38,9 @@ export async function saveHTML(
     doc.body.innerHTML,
   );
   signal.throwIfAborted();
-  download(
-    new Blob([html], { type: "text/html;charset=utf-8" }),
-    (sheet.name || "角色卡") + ".html",
-  );
+  const file = new Blob([html], { type: "text/html;charset=utf-8" });
+  if (!confirmHTMLSize(file.size)) throw new BackupCancelled("已取消导出");
+  download(file, (sheet.name || "角色卡") + ".html");
 }
 
 export function preferFile() {

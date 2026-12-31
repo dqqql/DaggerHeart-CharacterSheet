@@ -663,6 +663,17 @@ export default function Home() {
         const result = format === "JSON"
           ? validateJSONCharacterData(await file.text())
           : await (await import("@/lib/html-importer")).importCharacterFromHTMLFile(file)
+        if (!result.data && result.importHint) {
+          const pack = result.importHint === "card-pack"
+          await confirm({
+            title: pack ? "请从卡包管理器导入" : "这是旧版 SRD 角色",
+            description: result.error,
+            link: pack ? { href: "/card-manager", label: "打开卡包管理器" }
+              : { href: "https://old.dhsheet.top", label: "打开黑白怀旧版" },
+            confirmText: "关闭",
+          })
+          return
+        }
         if (!result.data) throw new Error(result.error || "文件无法读取")
         if (result.data.ruleSetId !== activeRuleSetId)
           throw new Error("请通过顶部「切换规则」切换到" + RULE_SET_LABELS[result.data.ruleSetId] + "后再导入")

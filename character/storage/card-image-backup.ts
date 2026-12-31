@@ -105,20 +105,29 @@ export async function exportCardImageAttachments(data: SheetData): Promise<Sheet
 
 export async function importCardImageAttachments<T>(data: SheetData, commit: (data: SheetData) => Promise<T>): Promise<T> {
   const { cardImages, ...clean } = data
-  if (!cardImages || typeof cardImages !== "object" || Array.isArray(cardImages)) return commit(clean)
+  const assets: Record<string, string> = cardImages && typeof cardImages === "object" && !Array.isArray(cardImages) ? cardImages : {}
+  const missing = new Set<string>()
+  function omit(card: StandardCard, reason: string) {
+    missing.add((card.name || card.id) + "（" + reason + "）")
+    return { ...card, packageImageKey: undefined, hasLocalImage: false }
+  }
   const staged = new Map<string, string>()
   const records: import("@/card/stores/image-service/database").ImageRecord[] = []
   let total = 0
   const cards = await mapCards(clean, async card => {
     const key = card.packageImageKey
     if (!key || !/^img-\d+$/.test(key)) return card
-    const encoded = Object.hasOwn(cardImages, key) ? cardImages[key] : undefined
+    const encoded = Object.hasOwn(assets, key) ? assets[key] : undefined
     const m = typeof encoded === "string" ? /^data:(image\/(?:png|webp|jpeg|gif));base64,([\w+/=]+)$/i.exec(encoded) : null
-    if (!m || !isIndexedDBAvailable()) return { ...card, packageImageKey: undefined, hasLocalImage: false }
+    if (!m) return omit(card, "图片附件缺失或格式错误")
+    if (!isIndexedDBAvailable()) return omit(card, "浏览器暂时无法保存图片")
     let stored = staged.get(key)
     if (!stored) {
       if (m[2].length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 4) throw Error("角色卡附件图片过大")
-      const bytes = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))
+      let decoded: string
+      try { decoded = atob(m[2]) } catch { return omit(card, "图片附件格式错误") }
+      if (!decoded) return omit(card, "图片附件为空")
+      const bytes = Uint8Array.from(decoded, c => c.charCodeAt(0))
       total += bytes.byteLength
       if (total > MAX_BACKUP_BYTES) throw Error("角色卡附件图片超过容量上限")
       stored = "held:" + crypto.randomUUID()
@@ -127,6 +136,11 @@ export async function importCardImageAttachments<T>(data: SheetData, commit: (da
     }
     return { ...card, packageImageKey: stored, hasLocalImage: true }
   })
+  if (missing.size && !window.confirm([
+    "以下卡图无法导入，继续后仅保留这些卡牌的文字。",
+    ...missing,
+    "如果选择了覆盖，原存档将被替换。是否继续导入？",
+  ].join("\n"))) throw new BackupCancelled("已取消导入，原存档未改变。")
   if (records.length) await db.transaction("rw", db.images, () => db.images.bulkAdd(records))
   try {
     return await commit({ ...clean, ...cards })

@@ -1,3 +1,4 @@
+import { checkSaveName } from "../storage/archive-name"
 import { flushImageWrites } from "@/character/storage/images"
 import { portableSheet } from "@/character/storage/portable"
 import { useSaveState } from "@/character/storage/save-state"
@@ -27,6 +28,7 @@ export async function captureLocalSnapshot(): Promise<CloudSnapshot> {
   const unchanged = localVersion()
   const characters = []
   for (const item of RULE_SET_IDS.flatMap(getRecentCharacters)) {
+    checkSaveName(item.saveName)
     const data = loadCharacterById(item.id)
     if (!data) throw new Error("无法读取“" + item.saveName + "”，云同步已暂停")
     const sheet = textOnlySheet(portableSheet(data))

@@ -1,7 +1,8 @@
+import { checkSaveName } from "@/character/storage/archive-name"
 import { visitCards } from "@/character/storage/card-references"
 import { importCardImageAttachments } from "@/character/storage/card-image-backup"
 import { portableSheet } from "@/character/storage/portable"
-import { hydrateImages, prepareImages, removeArchive, stageImages, writeArchive } from "@/character/storage/images"
+import { hydrateImages, warmArchiveImages, prepareImages, removeArchive, stageImages, writeArchive } from "@/character/storage/images"
 import { observedArchiveKey, observeArchive, assertArchiveCurrent, commitStorage, roomKeys, writeVerified } from "@/character/storage/commit"
 import { normalizeRuleSetId, type SheetData, type CharacterMetadata, type CharacterList, type RuleSetId, type ActiveCharacterRecord } from "./sheet-data"
 import { validateSheetData } from "./character-data-validator"
@@ -49,6 +50,7 @@ export async function applyCloudSnapshot(snapshot: CloudSnapshot, unchanged: () 
         ruleSetId: source.ruleSetId, createdAt: source.createdAt, lastModified: source.lastModified, order: index }
       const local = original.characters.find(entry => entry.id === source.id) ??
         original.characters.find(entry => (entry.cloudOriginId ?? entry.id) === source.originId)
+      if (local) await warmArchiveImages(keyOf(local.id))
       const localData = local ? loadCharacterById(local.id) ?? undefined : undefined
       const data = migrateSheetData(keepLocalImages(textOnlySheet(structuredClone(source.sheet)), localData))
       return importCardImageAttachments(data, candidate => stageImages(keyOf(id), candidate, async () => {
@@ -145,6 +147,8 @@ export function getCharactersForRuleSet(rule: RuleSetId) {
 }
 
 function add(list: Index, id: string, name: string, rule: RuleSetId) {
+  // Restoring an existing overlong name must still let its owner rename it.
+  if (!list.trash.some(item => item.id === id)) checkSaveName(name)
   const count = list.characters.filter(c => c.ruleSetId === rule).length
   if (count >= MAX_CHARACTERS) throw new Error("此规则已满 30 档，请先移出一个存档")
   const item = metadata(id, name, rule, count)
@@ -347,6 +351,7 @@ export function createArchive(name: string, rule: RuleSetId) {
 export async function importArchive(name: string, data: SheetData, targetId?: string) {
   flushPendingSheetSaves()
   if (!validateSheetData(data)) throw new Error("角色结构无效")
+  if (!targetId) checkSaveName(name)
   const id = targetId ?? generateCharacterId()
   if (targetId) assertArchiveCurrent(keyOf(targetId))
   const sourceId = getActiveCharacterId()
@@ -417,6 +422,7 @@ export function updateCharacterInMetadataList(id: string, updates: { saveName?: 
   const list = loadCharacterList()
   const item = list.characters.find(c => c.id === id)
   if (!item || !updates.saveName?.trim()) throw new Error("请填写存档名")
+  checkSaveName(updates.saveName)
   item.saveName = updates.saveName.trim()
   item.lastModified = now()
   commitStorage([keyOf(id), CHARACTER_LIST_KEY], () => {
@@ -458,6 +464,7 @@ export function restoreCharacter(id: string) {
   const rule = normalizeRuleSetId(item.ruleSetId)
   const added = add(list, id, item.saveName, rule)
   added.createdAt = restored.createdAt
+  if (restored.cloudOriginId) added.cloudOriginId = restored.cloudOriginId
   list.trash = list.trash.filter(c => c.id !== id)
   commitStorage([keyOf(id), CHARACTER_LIST_KEY], () => {
     updateMeta(added)
@@ -515,6 +522,7 @@ export function recoverCharacterListFromDataKeys(): Index | null {
     const count = list.characters.filter(c => c.ruleSetId === rule).length
     const entry = metadata(id, typeof meta?.saveName === "string" ? meta.saveName : record.name || "恢复的存档", rule, count)
     if (typeof meta?.lastModified === "string") entry.lastModified = meta.lastModified
+    if (typeof meta?.cloudOriginId === "string" && meta.cloudOriginId) entry.cloudOriginId = meta.cloudOriginId
     if (typeof meta?.createdAt === "string") entry.createdAt = meta.createdAt
     if (meta?.deletedAt != null) {
       if (Number.isFinite(meta.deletedAt)) list.trash.push({ ...entry, deletedAt: meta.deletedAt })

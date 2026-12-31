@@ -8,6 +8,7 @@
  * 4. 提供数据完整性验证
  */
 
+import { HTML_IMPORT_LIMIT, HTML_SIZE_WARNING } from "@/character/storage/html-size"
 import { SheetData } from './sheet-data'
 import { validateAndProcessCharacterData, ValidationResult } from './character-data-validator'
 import { StandardCard } from '@/card/card-types'
@@ -16,6 +17,7 @@ interface ImportResult {
     success: boolean
     data?: SheetData
     error?: string
+    importHint?: ValidationResult["importHint"]
     warnings?: string[]
     metadata?: {
         exportTime?: string
@@ -136,6 +138,7 @@ export function extractCharacterDataFromHTML(htmlContent: string): ImportResult 
         if (!validation.valid) {
             return {
                 success: false,
+                importHint: validation.importHint,
                 error: validation.error
             }
         }
@@ -194,10 +197,10 @@ export async function importCharacterFromHTMLFile(file: File): Promise<ImportRes
         }
 
         // 检查文件大小（防止过大的文件）
-        if (file.size > 100 * 1024 * 1024) { // 100MB限制
+        if (file.size > HTML_IMPORT_LIMIT) {
             return {
                 success: false,
-                error: '文件过大，请选择小于100MB的HTML文件'
+                error: HTML_SIZE_WARNING
             }
         }
 

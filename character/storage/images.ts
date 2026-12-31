@@ -69,20 +69,38 @@ function readArchive(key: string): ImageFields | null {
   return raw ? JSON.parse(raw) : null
 }
 
+// Another tab may publish an image after this tab has warmed its cache.
+export async function warmArchiveImages(key: string) {
+  if (typeof indexedDB === "undefined") return
+  const refs = readArchive(key)?.imageAssets
+  if (!refs) return
+  for (const field of fields) {
+    const ref = refs[field]
+    if (!ref || cache.has(ref)) continue
+    const asset = await (await images()).get(ref)
+    if (asset?.archive === key && asset.field === field) cache.set(ref, asset)
+  }
+}
+
 export function hydrateImages(key: string, record: ImageFields) {
+  const unresolved: Partial<Record<Field, string>> = {}
   for (const field of fields) {
     const ref = record.imageAssets?.[field]
     if (!ref) continue
     const asset = cache.get(ref)
     if (asset?.archive !== key || asset.field !== field) {
       console.warn(`[CharacterImages] Missing image asset ${ref} for ${key}.${field}; loading character without image`)
-      if (!record[field]) record[field] = ""
+      if (!record[field]) {
+        record[field] = ""
+        unresolved[field] = ref
+      }
       continue
     }
     record[field] = asset.url
   }
   Object.assign(record, currentUpload(key))
-  delete record.imageAssets
+  if (Object.keys(unresolved).length) record.imageAssets = unresolved
+  else delete record.imageAssets
 }
 
 function project(key: string, record: ImageFields) {
@@ -150,7 +168,20 @@ async function reconcile(key: string) {
 }
 
 export function writeArchive(key: string, record: ImageFields) {
+  // An empty placeholder for an unresolved image is not a deletion. Only
+  // carry a reference that still belongs to this exact archive and field.
+  const unresolved = record.imageAssets
   delete record.imageAssets
+  if (unresolved) {
+    const existing = readArchive(key)?.imageAssets
+    for (const field of fields) {
+      const ref = unresolved[field]
+      if (ref && !record[field] && existing?.[field] === ref) {
+        record.imageAssets ??= {}
+        record.imageAssets[field] = ref
+      }
+    }
+  }
   project(key, record)
   if (typeof indexedDB === "undefined") {
     writeVerified(key, record)

@@ -12,7 +12,7 @@ import { useTextModeStore } from "@/lib/text-mode-store"
 import { flushPendingSheetSaves } from "@/lib/sheet-auto-save-bridge"
 import { assertArchiveCurrent } from "@/character/storage/commit"
 import { reportFailure, reportLoaded } from "@/character/storage/save-state"
-import { assertImagesSaved } from "@/character/storage/images"
+import { assertImagesSaved, warmArchiveImages } from "@/character/storage/images"
 import { showFadeNotification } from "@/components/ui/fade-notification"
 import { CLOUD_APPLIED } from "@/character/cloud/events"
 
@@ -106,6 +106,9 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
     if (!currentCharacterId) return
     const key = CHARACTER_DATA_PREFIX + currentCharacterId
     const check = (event?: StorageEvent) => {
+      if (event?.key?.startsWith(CHARACTER_DATA_PREFIX) && event.newValue?.includes('"imageAssets"')) {
+        void warmArchiveImages(event.key).catch(error => console.warn("本机图片暂时无法读取", error))
+      }
       if (event?.key && event.key !== key) return
       try { assertArchiveCurrent(key) } catch (error) { reportFailure(error) }
     }
@@ -176,6 +179,7 @@ export function useCharacterManagement({ isClient, setCurrentTabValue }: UseChar
   async function duplicateCharacterHandler(id: string, name: string) {
     try {
       flush()
+      await warmArchiveImages(CHARACTER_DATA_PREFIX + id)
       const data = loadCharacterById(id)
       if (!data) throw new Error("源存档读取失败")
       await importCharacter(name, data)

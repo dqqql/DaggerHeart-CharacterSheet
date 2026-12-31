@@ -5,8 +5,8 @@ import { Cloud, CloudOff, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { confirm } from "@/components/ui/confirm-dialog"
-import { canUseUnion, unionCounts, unionSnapshots, type Resolution } from "@/character/cloud/model"
-import { resolveCloudConflict, signInCloud, signOutCloud, startCloudSync, syncNow, useCloudSync } from "@/character/cloud/sync"
+import { characterContent, type CloudSnapshot, canUseUnion, unionCounts, unionSnapshots, type Resolution } from "@/character/cloud/model"
+import { captureCloudDecision, resolveCloudConflict, signInCloud, signOutCloud, startCloudSync, syncNow, useCloudSync } from "@/character/cloud/sync"
 
 export function CloudSyncRuntime({ enabled, onManage }: { enabled: boolean; onManage: () => void }) {
   const status = useCloudSync(state => state.status)
@@ -17,6 +17,25 @@ export function CloudSyncRuntime({ enabled, onManage }: { enabled: boolean; onMa
     className="fixed bottom-24 right-4 z-40 max-w-[calc(100vw-2rem)] rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-md print:hidden">
     {status === "conflict" ? "本地与云端存档不同，点击选择同步方式" : "云同步未完成，点击查看"}
   </button>
+}
+
+function describeOverwrite(local: CloudSnapshot, cloud: CloudSnapshot, choice: "local" | "cloud") {
+  const destination = choice === "local" ? "云端" : "本地"
+  const incoming = choice === "local" ? local : cloud
+  const previous = choice === "local" ? cloud : local
+  const kept = new Set(incoming.characters.map(characterContent))
+  const lines = ["两套规则的正常存档将一起覆盖，无法从回收站撤销。"]
+  const localCounts = unionCounts(local)
+  const cloudCounts = unionCounts(cloud)
+  for (const rule of ["daggerheart", "rhodes-island"] as const) {
+    const label = rule === "daggerheart" ? "SRD" : "罗德岛"
+    const lost = previous.characters.filter(item => item.ruleSetId === rule && !kept.has(characterContent(item)))
+    lines.push(label + " · 本地 " + localCounts[rule] + " 张，云端 " + cloudCounts[rule] + " 张")
+    lines.push(destination + "将被替换或移除的版本（" + lost.length + "）：" +
+      (lost.map(item => "「" + item.saveName + "」").join("、") || "无"))
+  }
+  lines.push("图片、卡包和回收站不随账号同步。仅匹配到的本地图片会沿用，重要内容请先导出备份。")
+  return lines.join("\n")
 }
 
 export function CloudAccountPanel() {
@@ -45,13 +64,14 @@ export function CloudAccountPanel() {
   }
   async function resolve(choice: Resolution) {
     if (!pending) return
+    const stillValid = captureCloudDecision()
     if (choice !== "union") {
       const ok = await confirm({ title: choice === "local" ? "用本地覆盖云端" : "用云端覆盖本地",
-        description: choice === "local" ? "云端角色集合将被当前本地集合完整替换。" : "本地正常存档将被云端集合完整替换，本机回收站和已有图片保留。",
+        description: "当前账号：" + state.user?.username + "\n" + describeOverwrite(pending.local, pending.cloud, choice),
         confirmText: "确认覆盖", variant: "destructive" })
       if (!ok) return
     }
-    await resolveCloudConflict(choice)
+    await resolveCloudConflict(choice, stillValid)
   }
   return <section aria-label="账号与云存档" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,7 +93,9 @@ export function CloudAccountPanel() {
         </>}
       </div>
     </div>
+    <p className="mt-2 text-xs leading-relaxed text-slate-600">两套规则的正常存档一起同步。图片、卡包和回收站只保存在本机，退出后本地存档仍保留。</p>
     {!state.user && mode && <form onSubmit={submit} className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+      <p className="text-xs leading-relaxed text-amber-800">正式站与测试站账号独立，测试账号不会迁移。暂不支持找回密码，请妥善保存。注册后会自动上传本机两套规则的正常存档。</p>
       <label className="block space-y-1"><span>账号</span>
         <Input name="username" autoComplete="username" minLength={3} maxLength={32} required value={username}
           onChange={event => setUsername(event.target.value)} placeholder="3–32 位文字、数字、下划线或短横线" disabled={state.busy} />
@@ -94,6 +116,7 @@ export function CloudAccountPanel() {
     </form>}
     {pending && merged && counts && <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
       <p className="font-medium">本地 {pending.local.characters.length} 张 · 云端 {pending.cloud.characters.length} 张</p>
+      <p className="text-xs">SRD 本地 {unionCounts(pending.local).daggerheart} 张，云端 {unionCounts(pending.cloud).daggerheart} 张 · 罗德岛本地 {unionCounts(pending.local)["rhodes-island"]} 张，云端 {unionCounts(pending.cloud)["rhodes-island"]} 张</p>
       <p className="text-xs leading-relaxed text-slate-600">请选择同步方式。并集会保留未修改的角色一份、修改前后各一份，以及两边新增的角色。修改时间和图片变化不计为不同版本。</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <Button className="h-auto whitespace-normal py-3" variant="outline" disabled={state.busy} onClick={() => void resolve("local")}>用本地覆盖云端</Button>

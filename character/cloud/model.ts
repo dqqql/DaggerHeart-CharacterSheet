@@ -1,3 +1,4 @@
+import { MAX_SAVE_NAME } from "../storage/archive-name"
 import { z } from "zod"
 import type { SheetData } from "@/lib/sheet-data"
 
@@ -6,7 +7,7 @@ export const CLOUD_MAX_BYTES = 16 * 1024 * 1024
 export const cloudCharacterSchema = z.object({
   id: z.string().min(1).max(128),
   originId: z.string().min(1).max(128),
-  saveName: z.string().min(1).max(200),
+  saveName: z.string().min(1).max(MAX_SAVE_NAME),
   ruleSetId: z.enum(["daggerheart", "rhodes-island"]),
   createdAt: z.string().max(64),
   lastModified: z.string().max(64),
