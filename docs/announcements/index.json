@@ -1,65 +1,9 @@
 [
   {
-    "id": "2026-12-17-local-characters",
-    "title": "本地存档、选页导出与房间投递",
-    "file": "2026-12-17-local-characters.md",
-    "publishedAt": "2026-12-17",
-    "priority": 1
-  },
-  {
-    "id": "2026-10-26-hope-fear",
-    "title": "希望与恐惧内容更新",
-    "file": "2026-10-26-hope-fear.md",
-    "publishedAt": "2026-10-26",
-    "priority": 1
-  },
-  {
-    "id": "2026-10-15-dagger-port-integration",
-    "title": "V2.4.0",
-    "file": "2026-10-15-dagger-port-integration.md",
-    "publishedAt": "2026-10-15",
-    "priority": 1
-  },
-  {
-    "id": "2026-09-10-zoot-and-rhodes-updates",
-    "title": "V2.3.0",
-    "file": "2026-09-10-zoot-and-rhodes-updates.md",
-    "publishedAt": "2026-09-10",
-    "priority": 1
-  },
-  {
-    "id": "2026-07-25-rhodes-island-mode",
-    "title": "V2.2.0",
-    "file": "2026-07-25-rhodes-island-mode.md",
-    "publishedAt": "2026-07-25",
-    "priority": 1
-  },
-  {
-    "id": "2026-06-03-ancestry-single-mode",
-    "title": "V2.0.1",
-    "file": "2026-06-03-ancestry-single-mode.md",
-    "publishedAt": "2026-06-03",
-    "priority": 1
-  },
-  {
-    "id": "2026-05-14-character-card-stat-automation",
-    "title": "V1.1.1",
-    "file": "2026-05-14-character-card-stat-automation.md",
-    "publishedAt": "2026-05-14",
-    "priority": 1
-  },
-  {
-    "id": "2026-05-11-terminology-update",
-    "title": "V1.1.0",
-    "file": "2026-05-11-terminology-update.md",
-    "publishedAt": "2026-05-11",
-    "priority": 1
-  },
-  {
-    "id": "2026-05-srd-release",
-    "title": "V1.0.0",
-    "file": "2026-05-srd-release.md",
-    "publishedAt": "2026-05-09",
+    "id": "v3-0-0-release",
+    "title": "V3.0.0｜全新版本，正式上线！",
+    "file": "v3-0-0-release.md",
+    "publishedAt": "2026-12-31",
     "priority": 1
   }
 ]

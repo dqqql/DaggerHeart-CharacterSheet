@@ -34,7 +34,7 @@ export function AnnouncementModal({
         <DialogHeader className="shrink-0">
           <DialogTitle>更新公告</DialogTitle>
           <DialogDescription className="sr-only">
-            查看当前版本与历史版本的更新内容。
+            查看车卡器的更新内容。
           </DialogDescription>
         </DialogHeader>
 
