@@ -52,7 +52,8 @@ describe("CharacterManagementModal", () => {
       expect(loadCharacterDisplayNameByIdMock).toHaveBeenCalledWith("character-1")
     })
 
-    expect(screen.getByRole("link", { name: "黑白怀旧版" })).toHaveAttribute("href", "https://old.dhsheet.top")
+    expect(screen.queryByRole("link", { name: "黑白怀旧版" })).not.toBeInTheDocument()
+    expect(screen.queryByText(/两套规则的正常存档一起同步/)).not.toBeInTheDocument()
     expect(loadCharacterByIdMock).not.toHaveBeenCalled()
     expect(screen.getByText(/角色: 测试角色/)).toBeInTheDocument()
   })

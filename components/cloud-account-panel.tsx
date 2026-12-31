@@ -93,9 +93,8 @@ export function CloudAccountPanel() {
         </>}
       </div>
     </div>
-    <p className="mt-2 text-xs leading-relaxed text-slate-600">两套规则的正常存档一起同步。图片、卡包和回收站只保存在本机，退出后本地存档仍保留。</p>
     {!state.user && mode && <form onSubmit={submit} className="mt-3 space-y-3 border-t border-slate-200 pt-3">
-      <p className="text-xs leading-relaxed text-amber-800">正式站与测试站账号独立，测试账号不会迁移。暂不支持找回密码，请妥善保存。注册后会自动上传本机两套规则的正常存档。</p>
+      <p className="text-xs leading-relaxed text-amber-800">暂不支持找回密码，请妥善保存。</p>
       <label className="block space-y-1"><span>账号</span>
         <Input name="username" autoComplete="username" minLength={3} maxLength={32} required value={username}
           onChange={event => setUsername(event.target.value)} placeholder="3–32 位文字、数字、下划线或短横线" disabled={state.busy} />

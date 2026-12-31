@@ -1,7 +1,10 @@
 "use client"
 
-import { useDeferredValue, useEffect, useCallback, useState, useMemo } from "react"
+import { useDeferredValue, useEffect, useCallback, useRef, useState, useMemo } from "react"
 import { StandardCard, createEmptyCard } from "@/card/card-types"
+import { CardType, useUnifiedCardStore } from "@/card/stores/unified-card-store"
+import { getRhodesProfessionDomain } from "@/components/rhodes-island/domain-icon"
+import { useSheetStore } from "@/lib/sheet-store"
 import { BaseCardModal, ModalHeader, ModalFilterBar } from "./base"
 import { ContentStates, InfiniteCardGrid } from "./display"
 import { MultiSelectFilter } from "./filters"
@@ -23,6 +26,51 @@ interface CardSelectionModalProps {
   selectedCardIndex: number
   initialTab?: string
   initialLevels?: string[]
+}
+
+export function resolveMainProfessionDomains(params: {
+  ruleSetId?: string
+  professionRef?: { id?: string; name?: string } | null
+  rhodesSecondaryDomain?: string
+  cards?: Array<StandardCard | null | undefined>
+  professionCards?: StandardCard[]
+  availableDomains: Iterable<string>
+}): string[] {
+  const professionId = params.professionRef?.id?.trim() || ""
+  const professionName = params.professionRef?.name?.trim() || ""
+  if (!professionId && !professionName) return []
+
+  const professionCard =
+    params.cards?.find(
+      (card): card is StandardCard =>
+        Boolean(card) &&
+        card!.type === CardType.Profession &&
+        (professionId ? card!.id === professionId : card!.name === professionName),
+    ) ||
+    params.professionCards?.find((card) =>
+      professionId ? card.id === professionId : card.name === professionName,
+    )
+
+  const candidates: string[] = []
+  const addCandidate = (value?: string | null) => {
+    const trimmed = value?.trim()
+    if (trimmed && !candidates.includes(trimmed)) {
+      candidates.push(trimmed)
+    }
+  }
+
+  addCandidate(professionCard?.cardSelectDisplay?.item1)
+  addCandidate(professionCard?.cardSelectDisplay?.item2)
+
+  if (params.ruleSetId === "rhodes-island") {
+    addCandidate(getRhodesProfessionDomain(professionId, professionName))
+    addCandidate(params.rhodesSecondaryDomain)
+  }
+
+  if (candidates.length === 0) return []
+
+  const availableSet = new Set(params.availableDomains)
+  return candidates.filter((domain) => availableSet.has(domain))
 }
 
 /**
@@ -53,6 +101,53 @@ export function CardSelectionModal({
     loading,
     error,
   } = useCardFiltering(initialTab, isOpen)
+
+  const initialized = useUnifiedCardStore((store) => store.initialized)
+  const ruleSetId = useSheetStore((store) => store.sheetData.ruleSetId)
+  const professionRef = useSheetStore((store) => store.sheetData.professionRef)
+  const rhodesSecondaryDomain = useSheetStore((store) => store.sheetData.rhodesSecondaryDomain)
+  const sheetCards = useSheetStore((store) => store.sheetData.cards)
+  const autoAppliedDomainPresetRef = useRef(false)
+
+  useEffect(() => {
+    if (!isOpen) {
+      autoAppliedDomainPresetRef.current = false
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen || !initialized || loading) return
+    if (initialTab && state.activeTab !== initialTab) return
+    if (state.activeTab !== CardType.Domain) return
+    if (autoAppliedDomainPresetRef.current) return
+
+    const professionCards = useUnifiedCardStore
+      .getState()
+      .loadCardsByRuleSetAndType(ruleSetId, CardType.Profession)
+    const matchedDomains = resolveMainProfessionDomains({
+      ruleSetId,
+      professionRef,
+      rhodesSecondaryDomain,
+      cards: sheetCards,
+      professionCards,
+      availableDomains: classOptions.map((option) => option.value),
+    })
+
+    actions.setClasses(matchedDomains)
+    autoAppliedDomainPresetRef.current = true
+  }, [
+    actions,
+    classOptions,
+    initialTab,
+    initialized,
+    isOpen,
+    loading,
+    professionRef,
+    rhodesSecondaryDomain,
+    ruleSetId,
+    sheetCards,
+    state.activeTab,
+  ])
 
   useEffect(() => {
     if (isOpen && initialLevels) {

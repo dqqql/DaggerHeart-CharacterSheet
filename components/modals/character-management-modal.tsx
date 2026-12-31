@@ -61,9 +61,7 @@ export function CharacterManagementModal(props: CharacterManagementModalProps) {
     <DialogContent className="max-h-[90dvh] max-w-2xl gap-3 overflow-y-auto p-5">
       <DialogTitle>存档管理</DialogTitle>
       <DialogDescription>
-        每套规则可保存 {MAX_CHARACTERS} 个角色。回收站保留 7 天，不占名额。旧版 SRD 存档请在
-        <a href="https://old.dhsheet.top" target="_blank" rel="noopener noreferrer" className="mx-1 text-blue-700 underline">黑白怀旧版</a>
-        打开。
+        每套规则可保存 {MAX_CHARACTERS} 个角色。回收站保留 7 天，不占名额。
       </DialogDescription>
       <CloudAccountPanel />
       <hr className="my-1 border-0 border-t-2 border-slate-300" />
