@@ -25,6 +25,56 @@ import {
   REFERENCE_CHARACTER_PORTRAIT,
   splitReferenceFeature,
 } from "@/character/print-reference/layout";
+import {
+  DHOL_SPELLCAST_TRAITS,
+  DHOL_SPELLCAST_TRAIT_LABELS,
+  legacySpellcastTrait,
+  type DholSpellcastTrait,
+} from "@/lib/spellcast-trait";
+
+type DualSpellcastBadge = {
+  trait: "agility" | "instinct" | "knowledge";
+  label: string;
+  left: number;
+  width: number;
+};
+
+const DUAL_SPELLCAST_BADGES: Partial<
+  Record<ProfessionThemeId, DualSpellcastBadge[]>
+> = {
+  witch: [
+    { trait: "instinct", label: "本能", left: 387.8, width: 49.5 },
+    { trait: "knowledge", label: "知识", left: 518.8, width: 49.5 },
+  ],
+  assassin: [
+    { trait: "agility", label: "敏捷", left: 192.0, width: 49.5 },
+    { trait: "knowledge", label: "知识", left: 518.8, width: 49.5 },
+  ],
+};
+
+export function hiddenDualSpellcastBadges(
+  id: ProfessionThemeId,
+  sheet: SheetData,
+): DualSpellcastBadge[] {
+  const badges = DUAL_SPELLCAST_BADGES[id];
+  if (!badges) return [];
+
+  const active = new Set<DholSpellcastTrait>(
+    DHOL_SPELLCAST_TRAITS.filter((trait) => Boolean(sheet[trait]?.spellcasting)),
+  );
+
+  if (active.size === 0) {
+    const fallback =
+      legacySpellcastTrait(sheet) ??
+      DHOL_SPELLCAST_TRAITS.find((trait) => {
+        const hint = sheet.cards?.[1]?.cardSelectDisplay?.item3?.trim();
+        return hint === trait || hint === DHOL_SPELLCAST_TRAIT_LABELS[trait];
+      });
+    if (fallback) active.add(fallback);
+  }
+
+  return badges.filter((badge) => !active.has(badge.trait));
+}
 
 export interface PrintOverflow {
   key: string;
@@ -477,6 +527,41 @@ export function ReferenceSheet({
             ))}
           {page === 1 && (
             <>
+              {hiddenDualSpellcastBadges(id, sheet).map((badge) => (
+                <g
+                  key={`spellcast-mask-${badge.trait}`}
+                  data-spellcast-mask={badge.trait}
+                >
+                  <rect
+                    x={badge.left - 0.5}
+                    y={59.0}
+                    width={badge.width + 1}
+                    height={8.2}
+                    fill="white"
+                  />
+                  <rect
+                    x={badge.left}
+                    y={66.7}
+                    width={badge.width}
+                    height={8.9}
+                    rx={1.5}
+                    fill="#3d3b3c"
+                  />
+                  <text
+                    x={badge.left + badge.width / 2}
+                    y={71.45}
+                    fill="white"
+                    fontSize="7.2"
+                    fontWeight="700"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    letterSpacing="2.2"
+                    fontFamily='"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif'
+                  >
+                    {badge.label}
+                  </text>
+                </g>
+              ))}
               {(["hp", "stress"] as const).map((kind) => {
                 const max =
                   Number(sheet[kind === "hp" ? "hpMax" : "stressMax"]) || 0;

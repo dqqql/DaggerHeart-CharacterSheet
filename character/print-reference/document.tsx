@@ -49,6 +49,11 @@ footer{position:absolute;bottom:6mm;right:13mm;color:#626865;font:9pt sans-serif
 .card{position:relative;isolation:isolate;min-height:88mm;max-height:88mm;padding:2.2mm;border:1px solid #c8c9c6;border-radius:2mm;font:9pt/1.35 Arial,"Microsoft YaHei",sans-serif;overflow:hidden;overflow-wrap:anywhere}
 .card.text-card:before{content:"";position:absolute;inset:0;z-index:-1;background:center / contain no-repeat url("/image/empty-card.webp");opacity:.065}
 .card.art-card{padding:0;border:0;height:88mm}
+.card.has-art{padding:0;display:flex;flex-direction:column}
+.card.has-art:before{display:none}
+.card.has-art .card-art{width:100%;height:30mm;flex:0 0 auto;overflow:hidden;border-bottom:1px solid #d6d7d4;background:#f4f3ef}
+.card.has-art .card-art img{width:100%;height:100%;object-fit:cover;display:block}
+.card.has-art .card-content{padding:1.8mm 2.2mm 2.2mm;min-height:0}
 .card h2{color:#222;font-size:1.22em}
 .card .card-hint{font-size:.86em;line-height:1.3;margin-top:.6em;color:#53585d;font-style:italic}
 .card-body{white-space:normal}
@@ -230,23 +235,27 @@ async function cards(
       page = newPage();
       page.append(grid);
     }
-    if (
-      !text &&
+    let artSrc = "";
+    const isFullArtCard =
+      (c.ruleset === "rhodes-island" || s.ruleSetId === "rhodes-island") &&
+      c.type === "domain";
+    const canUseFullArt =
+      isFullArtCard &&
       !c.editedInSheet &&
       (!c.originalCard ||
         (c.originalCard.description === c.description &&
-          c.originalCard.name === c.name))
-    ) {
+          c.originalCard.name === c.name));
+    if (!text) {
       let temporary = "";
       const url = await getCardImageUrlAsync(c, false, (value) => {
         temporary = value;
       }).catch(() => "");
-      const src = await raster(url, signal).finally(() => {
+      artSrc = await raster(url, signal).finally(() => {
         if (temporary) URL.revokeObjectURL(temporary);
       });
-      if (src) {
+      if (artSrc && canUseFullArt) {
         const img = doc.createElement("img");
-        img.src = src;
+        img.src = artSrc;
         img.alt = c.name;
         box.classList.add("art-card");
         box.append(img);
@@ -255,7 +264,21 @@ async function cards(
     }
     box.classList.add("text-card");
     const content = cardBody(doc, c);
-    box.append(element(doc, "h2", c.name), content);
+    if (artSrc) {
+      const art = element(doc, "div");
+      art.className = "card-art";
+      const img = doc.createElement("img");
+      img.src = artSrc;
+      img.alt = c.name;
+      art.append(img);
+      const bodyWrap = element(doc, "div");
+      bodyWrap.className = "card-content";
+      bodyWrap.append(element(doc, "h2", c.name), content);
+      box.classList.add("has-art");
+      box.append(art, bodyWrap);
+    } else {
+      box.append(element(doc, "h2", c.name), content);
+    }
     // Compact the card first. Long rows can take more space on the same
     // sheet or move together to the next one before resorting to an appendix.
     for (const pt of [8.5, 8]) {
@@ -275,6 +298,7 @@ async function cards(
       const full = element(doc, "div");
       full.append(element(doc, "strong", c.name), content);
       extra.push([number, full]);
+      box.classList.remove("has-art");
       box.replaceChildren(
         element(doc, "h2", number + " · 见补充页"),
         element(

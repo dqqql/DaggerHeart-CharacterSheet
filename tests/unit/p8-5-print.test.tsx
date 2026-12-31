@@ -165,3 +165,50 @@ it("shares a nine-card sheet across focus and inventory without extra pages", as
   expect(pages[0].querySelector("h2")?.textContent).toBe("漂浮");
   expect(pages[1].querySelector("h2")?.textContent).toBe("库存8");
 });
+
+it("keeps card title and description alongside artwork in image mode for SRD cards", async () => {
+  const sheet = createDefaultSheetData();
+  const dataUrl =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  sheet.cards[1] = {
+    ...sheet.cards[1],
+    type: "domain",
+    name: "凋零一击",
+    level: 1,
+    class: "恐怖",
+    imageUrl: dataUrl,
+    cardSelectDisplay: { item1: "恐怖", item2: "法术", item3: "RC.1", item4: "LV.1" },
+    description: "造成额外魔法伤害。",
+  };
+  const doc = document.implementation.createHTMLDocument();
+  Object.defineProperty(doc, "images", { value: [] });
+  const fonts = { load: async () => [], ready: Promise.resolve() };
+  const originalFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+  Object.defineProperty(doc, "fonts", { value: fonts, configurable: true });
+  Object.defineProperty(document, "fonts", { value: fonts, configurable: true });
+  const decodeSpy = vi
+    .spyOn(HTMLImageElement.prototype, "decode")
+    .mockResolvedValue(undefined);
+  try {
+    let pages!: HTMLElement[];
+    await act(async () => {
+      pages = await renderDocument(
+        doc,
+        sheet,
+        ["focus"],
+        false,
+        new AbortController().signal,
+      );
+    });
+    expect(pages).toHaveLength(1);
+    const card = pages[0].querySelector(".card.has-art");
+    expect(card).toBeTruthy();
+    expect(card?.querySelector(".card-art img")?.getAttribute("src")).toBe(dataUrl);
+    expect(card?.querySelector("h2")?.textContent).toBe("凋零一击");
+    expect(card?.textContent).toContain("造成额外魔法伤害。");
+  } finally {
+    decodeSpy.mockRestore();
+    if (originalFonts) Object.defineProperty(document, "fonts", originalFonts);
+    else Reflect.deleteProperty(document, "fonts");
+  }
+});
