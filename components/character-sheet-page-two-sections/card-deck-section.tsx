@@ -8,7 +8,9 @@ import { createPortal } from "react-dom"
 import { CirclePlus, RotateCcw, RotateCw, Vault } from "lucide-react"
 import { getCardTypeName, convertToStandardCard } from "@/card"
 import {
+  CardSource,
   createEmptyCard,
+  type ExtendedStandardCard,
   StandardCard,
   isEmptyCard,
   type RhodesIslandCounter,
@@ -734,7 +736,7 @@ export function CardDeckSection({
                     <DropdownMenuItem onSelect={() => setPrivateCard(editTarget(index, true))}>编辑当前卡片</DropdownMenuItem>
                     <DropdownMenuItem disabled={!card.originalCard || (!card.editedInSheet && !card.updatedFromLibrary)}
                       onSelect={() => savePrivateCard(editTarget(index, true), restoreHeldCard(card))}>恢复选入时原版</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={async () => {
+                    {(card as ExtendedStandardCard).source !== CardSource.BUILTIN && <DropdownMenuItem onSelect={async () => {
                       const target = editTarget(index, true)
                       const { getCardById } = useUnifiedCardStore.getState()
                       const newest = getCardById(sheetResourceId(card.packageId, card.type, card.id)) ?? getCardById(card.id)
@@ -744,7 +746,7 @@ export function CardDeckSection({
                       if (await confirm({ title: "更新到卡包最新版？", description: "更新后会清除当前卡片的手动修改。", confirmText: "确认更新" })) {
                         savePrivateCard(target, updateHeldCard(card, newest))
                       }
-                    }}>更新到卡包最新版</DropdownMenuItem>
+                    }}>更新到卡包最新版</DropdownMenuItem>}
                     {!isSpecial && <>
                       <DropdownMenuItem onSelect={() => handleMoveCard(index)}>移动到另一卡组</DropdownMenuItem>
                       <DropdownMenuItem className="text-red-700" onSelect={() => handleCardDelete(index)}>删除卡牌</DropdownMenuItem>
