@@ -148,16 +148,9 @@ function formatVariantData(raw: unknown): {
     headerSections.push(subtitleParts.join(" · "));
   }
   if (metaEntries.length > 0) {
-    const metaLines: string[] = [];
-    for (let i = 0; i < metaEntries.length; i += 3) {
-      metaLines.push(
-        metaEntries
-          .slice(i, i + 3)
-          .map(([k, v]) => `**${k}**：${v}`)
-          .join(" · "),
-      );
-    }
-    headerSections.push(metaLines.join("\n"));
+    headerSections.push(
+      metaEntries.map(([k, v]) => `**${k}**：${v}`).join("\n"),
+    );
   }
 
   const bodySections: string[] = [];
@@ -184,7 +177,6 @@ function formatVariantData(raw: unknown): {
 
   const parts: string[] = [];
   if (headerSections.length > 0) parts.push(headerSections.join("\n\n"));
-  if (headerSections.length > 0 && bodySections.length > 0) parts.push("---");
   if (bodySections.length > 0) parts.push(bodySections.join("\n\n"));
 
   const briefItems = metaEntries.slice(0, 3).map(([k, v]) => `${k}：${v}`);

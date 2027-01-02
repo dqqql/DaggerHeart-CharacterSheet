@@ -678,7 +678,7 @@ export function CardDeckSection({
 
             const isSpecial = isSpecialSlot(index, card);
             if (daggerheart && !isSpecial && isEmptyCard(card)) {
-              if (!expanded && index !== firstEmpty) return null
+              if (!expanded) return null
               return <button key={index} type="button" className="dh-add-card print:hidden"
                 onClick={() => handleCardClick(index)}>
                 <span aria-hidden="true">＋</span> 点击添加卡牌
@@ -691,6 +691,7 @@ export function CardDeckSection({
 
             const cardElement = (
               <div
+                className="h-full"
                 ref={(el) => {
                   cardRefs.current[index] = el;
                 }}
@@ -801,6 +802,16 @@ export function CardDeckSection({
               </ContextMenu>
             )
           })}
+        {daggerheart && !expanded && firstEmpty >= 0 && (
+          <button
+            key={`add-card-${firstEmpty}`}
+            type="button"
+            className="dh-add-card print:hidden"
+            onClick={() => handleCardClick(firstEmpty)}
+          >
+            <span aria-hidden="true">＋</span> 点击添加卡牌
+          </button>
+        )}
       </div>
 
       {firstEmpty >= 0 && <button type="button" className="dh-expand print:hidden"

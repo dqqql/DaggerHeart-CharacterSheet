@@ -99,7 +99,8 @@
   [data-dh-reader] .dh-stories section > textarea { min-height: 10lh; }
   [data-dh-reader] .dh-upgrades { border-bottom-color: var(--dh-ink); }
   [data-dh-reader] .dh-deck .border-blue-500 { border-color: var(--dh-ink); color: var(--dh-ink); background: #f5f4f1; }
-  [data-dh-reader] .dh-deck .h-16 { min-height: 64px; height: auto; padding-bottom: 20px; }
+  [data-dh-reader] .dh-deck .h-16 { min-height: 64px; height: 100%; padding-bottom: 20px; }
+  [data-dh-reader] .dh-deck .dh-add-card { min-height: 64px; height: 100%; }
   [data-dh-reader] .dh-deck .truncate { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
   [data-dh-reader] .dh-deck > .grid { gap: 22px 8px; }
   [data-dh-reader] .dh-deck button[aria-label$="副本操作"] { min-width: 28px; line-height: 20px; border: 1px solid #ddd; }
