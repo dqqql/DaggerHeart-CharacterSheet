@@ -11,7 +11,7 @@ import {
 } from "@/components/print/reference-sheet";
 import { ReferenceCompanionSheet } from "@/components/print/reference-companion";
 import { professionCopy } from "../appearance/profession-copy";
-import { cardBody, prefixRange } from "./card-body";
+import { cardBody, markdownBody, prefixRange } from "./card-body";
 import { referenceCSS } from "./style";
 import {
   groups,
@@ -329,6 +329,19 @@ async function template(
     else overflow.delete(name);
   };
   let node: ReactNode;
+  const fallback = () => flow(
+    doc,
+    key,
+    front
+      ? genericFront(s).map(([label, value]): Block | [string, HTMLElement] =>
+          label === "希望特性" || label === "职业特性"
+            ? [label, markdownBody(doc, value)]
+            : [label, value],
+        )
+      : genericBack(s),
+    false,
+    front ? "" : s.characterImage,
+  );
   if (companion) {
     node = <ReferenceCompanionSheet sheet={s} onOverflow={report} />;
   } else if (id) {
@@ -345,13 +358,7 @@ async function template(
       />
     );
   } else {
-    flow(
-      doc,
-      key,
-      front ? genericFront(s) : genericBack(s),
-      false,
-      front ? "" : s.characterImage,
-    );
+    fallback();
     return;
   }
   const page = paper(doc, key);
@@ -374,13 +381,7 @@ async function template(
     if (!src) {
       page.remove();
       if (companion) throw new Error("无法加载伙伴模板，请重试");
-      flow(
-        doc,
-        key,
-        front ? genericFront(s) : genericBack(s),
-        false,
-        front ? "" : s.characterImage,
-      );
+      fallback();
       return;
     }
     bg.src = src;

@@ -27,16 +27,23 @@ function metadata(card: ExtendedStandardCard) {
 
 // Keep a detached, static copy for offline output and layout measurements.
 export function cardBody(doc: Document, card: ExtendedStandardCard) {
+  return markdownBody(
+    doc,
+    [card.description, card.professionSpecial?.希望特性].filter(Boolean).join("\n\n"),
+    metadata(card),
+    card.hint,
+  );
+}
+
+// Character features and printed cards share the same safe, static formatting.
+export function markdownBody(doc: Document, text: string, meta?: string, hint?: string) {
   const host = doc.createElement("div");
   const root = createRoot(host);
-  const text = [card.description, card.professionSpecial?.希望特性]
-    .filter(Boolean)
-    .join("\n\n");
   try {
     flushSync(() =>
       root.render(
         <div className="card-body">
-          <div className="card-meta">{metadata(card)}</div>
+          {meta && <div className="card-meta">{meta}</div>}
           {splitMarkdownRenderSections(normalizeLegacyHtmlToMarkdown(text)).map(
             ({ content, isCentered }, i) => (
               <CardMarkdown
@@ -63,7 +70,7 @@ export function cardBody(doc: Document, card: ExtendedStandardCard) {
               </CardMarkdown>
             ),
           )}
-          {card.hint && <div className="card-hint">{card.hint}</div>}
+          {hint && <div className="card-hint">{hint}</div>}
         </div>,
       ),
     );

@@ -135,7 +135,7 @@ export function genericFront(s: SheetData): Block[] {
       ),
     ]);
   }
-  return rows;
+  return rows.filter(([, value]) => value.trim());
 }
 
 export function genericBack(s: SheetData): Block[] {

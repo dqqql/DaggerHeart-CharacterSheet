@@ -84,6 +84,16 @@ describe("P6 output independent of mounted editor pages", () => {
     expect(deck(a, "focus").map((c) => c.name)).toEqual(["另一张"]);
     expect(deck(a, "inventory")).toEqual([card]);
   });
+  it("omits empty custom-front sections without dropping populated equipment", () => {
+    const sheet = createDefaultSheetData();
+    sheet.primaryWeaponName = "刻刀";
+    sheet.primaryWeaponFeature = "**精准**：保留特性。";
+    expect(genericFront(sheet).map(([label]) => label)).toEqual([
+      "角色", "属性", "防御与资源", "主武器",
+    ]);
+    expect(genericFront(sheet).find(([label]) => label === "主武器")?.[1])
+      .toContain("**精准**：保留特性。");
+  });
   it("round-trips private pages and extensions as data without executing markup", () => {
     const sheet = {
       ...createDefaultSheetData(),

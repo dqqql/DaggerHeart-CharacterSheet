@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { ReferenceSheet } from "@/components/print/reference-sheet";
 import { renderDocument } from "@/character/print-reference/document";
 import { createDefaultSheetData } from "@/lib/default-sheet-data";
+import { standaloneHTML } from "@/character/print-reference/files";
 
 it("prints all 15 used HP of 16 and stress through slot 18 in the SRD form", () => {
   const sheet = createDefaultSheetData();
@@ -23,6 +24,46 @@ it("prints all 15 used HP of 16 and stress through slot 18 in the SRD form", () 
   expect(slots[14].querySelector(".reference-tick")).toBeTruthy();
   expect(slots[15].querySelector(".reference-tick")).toBeNull();
   expect(slots[33].querySelector(".reference-tick")).toBeTruthy();
+});
+
+it("formats custom-profession features in the preview and offline body without empty panels", async () => {
+  const sheet = createDefaultSheetData();
+  sheet.name = "自定义职业导出测试";
+  sheet.cards[0] = {
+    ...sheet.cards[0], id: "pb:synthetic:artificer", type: "profession", name: "魔器师",
+    description: "**工具箱**\n\n- 保留 *工具*\n- 保留列表\n\n[center]工匠[/center]",
+    professionSpecial: { 起始生命: 6, 起始闪避: 10, 起始物品: "工具箱", 希望特性: "**奇迹工具**：花费 3 希望点。[checkbox:2]" },
+  };
+  const doc = document.implementation.createHTMLDocument();
+  Object.defineProperty(doc, "images", { value: [] });
+  const fonts = { load: async () => [], ready: Promise.resolve() };
+  const original = Object.getOwnPropertyDescriptor(document, "fonts");
+  Object.defineProperty(document, "fonts", { value: fonts, configurable: true });
+  Object.defineProperty(doc, "fonts", { value: fonts, configurable: true });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, 200, this.classList.contains("paper") ? 1000 : 100);
+  });
+  try {
+    let pages!: HTMLElement[];
+    await act(async () => {
+      pages = await renderDocument(doc, sheet, ["front"], true, new AbortController().signal);
+    });
+    expect(pages).toHaveLength(1);
+    expect(Array.from(pages[0].querySelectorAll("h2"), (heading) => heading.textContent))
+      .toEqual(["角色", "属性", "防御与资源", "希望特性", "职业特性"]);
+    expect(pages[0].querySelectorAll("li")).toHaveLength(2);
+    expect(pages[0].querySelector("em")?.textContent).toBe("工具");
+    expect(pages[0].querySelector(".centered")?.textContent).toBe("工匠");
+    expect(pages[0].textContent).not.toMatch(/\*\*|\[center\]|\[checkbox/);
+    const offline = new DOMParser().parseFromString(standaloneHTML(sheet, "", doc.body.innerHTML), "text/html");
+    expect(offline.body.innerHTML).toBe(doc.body.innerHTML);
+    expect(offline.querySelector("strong")?.textContent).toBe("奇迹工具");
+    expect(sheet.cards[0].description).toContain("**工具箱**");
+  } finally {
+    vi.restoreAllMocks();
+    if (original) Object.defineProperty(document, "fonts", original);
+    else Reflect.deleteProperty(document, "fonts");
+  }
 });
 
 async function printCard(
