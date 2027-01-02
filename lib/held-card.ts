@@ -16,8 +16,9 @@ export function holdCard(card: StandardCard): StandardCard {
 export function reviseHeldCard(card: StandardCard, changes: Pick<StandardCard, "name" | "description" | "level" | "imageUrl"> & {
   realType?: string
   recall?: number
+  tags?: string[]
 }): StandardCard {
-  const { realType, recall, ...display } = changes
+  const { realType, recall, tags, ...display } = changes
   const original = card.originalCard ?? holdCard(card).originalCard!
   const next: StandardCard = {
     ...card, ...display, originalCard: original, editedInSheet: true, instanceId: card.instanceId ?? uuid(),
@@ -28,12 +29,20 @@ export function reviseHeldCard(card: StandardCard, changes: Pick<StandardCard, "
     Reflect.deleteProperty(next, "realType")
     next.variantSpecial = { ...next.variantSpecial, realType }
   }
+  if (tags !== undefined) {
+    next.cardSelectDisplay = {
+      ...next.cardSelectDisplay,
+      item1: tags[0] ?? "",
+      item2: tags[1] ?? "",
+      ...(next.type === "domain" ? {} : { item3: tags[2] ?? "" }),
+    }
+  }
   if (recall !== undefined || next.type === "domain" || (next.type === "variant" && displayCost(next.cardSelectDisplay?.item4) !== undefined)) {
     next.cardSelectDisplay = { ...next.cardSelectDisplay, ...(next.type === "domain"
       ? { item3: recall === undefined ? "" : "RC." + recall, item4: changes.level === undefined ? "" : "LV." + changes.level }
       : { item4: recall === undefined ? "" : "RC." + recall }) }
   }
-  if (next.type === "variant" && !isSheetCustomCard(card) && displayCost(next.cardSelectDisplay?.item3) !== undefined) {
+  if (tags === undefined && next.type === "variant" && !isSheetCustomCard(card) && displayCost(next.cardSelectDisplay?.item3) !== undefined) {
     next.cardSelectDisplay = { ...next.cardSelectDisplay, item3: "" }
   }
   if (changes.imageUrl !== undefined && changes.imageUrl !== card.imageUrl) {

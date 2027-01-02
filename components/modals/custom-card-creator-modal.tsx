@@ -47,7 +47,9 @@ export function CustomCardCreatorModal({
   const [currentCardId, setCurrentCardId] = useState<string>("")
   const [previewMode, setPreviewMode] = useState<'image' | 'selectable'>('image')
   const [tags, setTags] = useState<string[]>([])
+  const [initialTags, setInitialTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState("")
+  const maxTags = editCard?.type === "domain" ? 2 : 3
 
   const form = useForm<CustomCardFormValues>({
     resolver: zodResolver(customCardFormSchema),
@@ -85,14 +87,16 @@ export function CustomCardCreatorModal({
         level: display?.level?.toString() ?? "",
         recall: display?.recallCost?.toString() ?? "",
       } : undefined)
-      setTags([])
+      const loadedTags = display ? display.tags.slice(0, editCard?.type === "domain" ? 2 : 3) : []
+      setTags(loadedTags)
+      setInitialTags(loadedTags)
       setTagInput("")
     }
   }, [isOpen, characterId, form, editCard])
 
   const addTag = () => {
     const trimmed = tagInput.trim()
-    if (trimmed && tags.length < 3 && !tags.includes(trimmed)) {
+    if (trimmed && tags.length < maxTags && !tags.includes(trimmed)) {
       setTags([...tags, trimmed])
       setTagInput("")
     }
@@ -104,7 +108,10 @@ export function CustomCardCreatorModal({
 
   const handleClose = useCallback(async () => {
     // 检测是否有未保存的内容
-    const formHasContent = form.formState.isDirty || tags.length > 0
+    const tagsChanged =
+      tags.length !== initialTags.length ||
+      tags.some((tag, index) => tag !== initialTags[index])
+    const formHasContent = form.formState.isDirty || tagsChanged
 
     if (formHasContent) {
       const confirmed = await confirm({
@@ -120,14 +127,14 @@ export function CustomCardCreatorModal({
     } else {
       onClose()
     }
-  }, [form, onClose, tags.length])
+  }, [form, onClose, tags, initialTags])
 
   const onSubmit = (data: CustomCardFormValues) => {
     const level = data.level ? Number(data.level) : undefined
     const recall = data.recall ? Number(data.recall) : undefined
     if (editCard) {
       onCreate(reviseHeldCard(editCard, { name: data.name, description: data.description,
-        imageUrl: data.imageUrl, realType: data.realType, level, recall }))
+        imageUrl: data.imageUrl, realType: data.realType, level, recall, tags }))
       return
     }
     const card: ExtendedStandardCard = {
@@ -222,8 +229,8 @@ export function CustomCardCreatorModal({
             </div>
 
             {/* 简略信息 */}
-            {!editCard && <div className="space-y-3">
-              <FormLabel>简略信息（最多3个）</FormLabel>
+            <div className="space-y-3">
+              <FormLabel>简略信息（最多{maxTags}个）</FormLabel>
 
                 {/* 已添加的标签 */}
                 {tags.length > 0 && (
@@ -253,7 +260,7 @@ export function CustomCardCreatorModal({
                 )}
 
               {/* 添加新标签 */}
-              {tags.length < 3 && (
+              {tags.length < maxTags && (
                 <div className="flex gap-2">
                   <Input
                     placeholder="输入标签内容"
@@ -276,7 +283,7 @@ export function CustomCardCreatorModal({
                   </Button>
                 </div>
               )}
-            </div>}
+            </div>
 
             <FormField
               control={form.control}

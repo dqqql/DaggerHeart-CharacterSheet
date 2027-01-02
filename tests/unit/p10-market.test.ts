@@ -206,11 +206,7 @@ it("formats PbDH free cards cleanly without duplicating header fields or raw con
 
   expect(beast.名称).toBe("盯盯鸮（初始）");
   expect(beast.类型).toBe("刃契兽");
-  expect(beast.简略信息).toEqual({
-    item1: "位阶：1/新手",
-    item2: "指挥属性：敏捷",
-    item3: "唤出费用：0",
-  });
+  expect(beast.简略信息).toBeUndefined();
   expect(beast.效果).not.toContain("名称：");
   expect(beast.效果).not.toContain("类型：");
   expect(beast.效果).not.toContain("内容：");
@@ -223,11 +219,7 @@ it("formats PbDH free cards cleanly without duplicating header fields or raw con
   expect(beast.效果).toContain("**追猎：** 花费 1 希望点");
 
   expect(enchant.名称).toBe("壁垒附魔");
-  expect(enchant.简略信息).toEqual({
-    item1: "位阶：2",
-    item2: "归属职业：魔器师",
-    item3: "额外备注：自定义保留字段",
-  });
+  expect(enchant.简略信息).toBeUndefined();
   expect(enchant.效果).toContain("魔法附魔附表 · Bulwark Enchantment");
   expect(enchant.效果).toContain("**位阶**：2\n**归属职业**：魔器师\n**额外备注**：自定义保留字段");
   expect(enchant.效果).toContain("**规则**\n你可以将此附魔施加于一面盾牌或一件护甲上。");

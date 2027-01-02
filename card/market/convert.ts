@@ -303,13 +303,7 @@ function formatVariantData(raw: unknown): {
   if (headerSections.length > 0) parts.push(headerSections.join("\n\n"));
   if (bodySections.length > 0) parts.push(bodySections.join("\n\n"));
 
-  const briefItems = metaEntries.slice(0, 3).map(([k, v]) => `${k}：${v}`);
-  const brief =
-    briefItems.length > 0
-      ? Object.fromEntries(briefItems.map((value, index) => [`item${index + 1}`, value]))
-      : undefined;
-
-  return { effect: parts.join("\n\n"), brief };
+  return { effect: parts.join("\n\n") };
 }
 
 export function describe(value: unknown): string {
