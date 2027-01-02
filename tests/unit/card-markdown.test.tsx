@@ -40,4 +40,14 @@ describe("CardMarkdown", () => {
     rerender(<CardMarkdown>{"**普通强调**、*规则词*、***重要规则***"}</CardMarkdown>)
     expect(container.innerHTML).toBe(firstMarkup)
   })
+
+  it("renders CJK bold text when punctuation immediately precedes closing asterisks", () => {
+    const { container } = render(
+      <CardMarkdown>{"**啄击（利刃）：**近战范围；**追猎：**花费 1 希望点。"}</CardMarkdown>,
+    )
+
+    const strongTexts = Array.from(container.querySelectorAll("strong")).map(el => el.textContent)
+    expect(strongTexts).toEqual(["啄击（利刃）：", "追猎："])
+    expect(container.textContent).not.toContain("**")
+  })
 })

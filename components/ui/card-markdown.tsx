@@ -75,6 +75,7 @@ const DEFAULT_COMPONENTS: Components = {
             {children}
         </blockquote>
     ),
+    hr: () => <hr className="my-2 border-gray-200" />,
     strong: MarkdownStrong,
     em: MarkdownEm,
 }

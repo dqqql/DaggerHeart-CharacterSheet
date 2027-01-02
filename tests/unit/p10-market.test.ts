@@ -155,3 +155,78 @@ it("reads the free-card content array emitted by the PbDH dhsheet JSON exporter"
   const pack = await readPackage(file(strToU8(JSON.stringify(doc)), "cards.json"));
   expect(pack.data.variant?.[0].效果).toContain("保留段落");
 });
+
+it("formats PbDH free cards cleanly without duplicating header fields or raw content prefixes", () => {
+  const freeCards = [
+    {
+      ...resources[0],
+      id: "beast-1",
+      template: { id: "自由", version: "1.1.0" },
+      data: {
+        不谐: "奥术/利刃",
+        位阶: "1/新手",
+        内容: [
+          {
+            描述: "**啄击（利刃）：**近战范围；d8+2 物理伤害。\n\n**追猎：**花费 1 希望点。",
+          },
+        ],
+        同谐: "贤者/辉耀/勇气",
+        名称: "盯盯鸮（初始）",
+        唤出费用: "0",
+        指挥属性: "敏捷",
+        类型: "刃契兽",
+      },
+    },
+    {
+      ...resources[0],
+      id: "enchant-1",
+      template: { id: "自由", version: "1.1.0" },
+      data: {
+        位阶: "2",
+        内容: [
+          {
+            名称: "规则",
+            描述: "你可以将此附魔施加于一面盾牌或一件护甲上。",
+          },
+        ],
+        原文: "Bulwark Enchantment",
+        名称: "壁垒附魔",
+        归属职业: "魔器师",
+        简介: "魔法附魔附表",
+        类型: "特殊卡牌",
+        额外备注: "自定义保留字段",
+      },
+    },
+  ];
+  const doc = { ...root, resources: freeCards };
+  const pack = convert(doc as unknown as ResourcePackageLogicalDocument, new Map());
+  const [beast, enchant] = pack.data.variant ?? [];
+
+  expect(beast.名称).toBe("盯盯鸮（初始）");
+  expect(beast.类型).toBe("刃契兽");
+  expect(beast.简略信息).toEqual({
+    item1: "位阶：1/新手",
+    item2: "指挥属性：敏捷",
+    item3: "唤出费用：0",
+  });
+  expect(beast.效果).not.toContain("名称：");
+  expect(beast.效果).not.toContain("类型：");
+  expect(beast.效果).not.toContain("内容：");
+  expect(beast.效果).not.toContain("描述：");
+  expect(beast.效果).toContain("**位阶**：1/新手 · **指挥属性**：敏捷 · **唤出费用**：0");
+  expect(beast.效果).toContain("**同谐**：贤者/辉耀/勇气 · **不谐**：奥术/利刃");
+  expect(beast.效果).toContain("**啄击（利刃）：** 近战范围");
+  expect(beast.效果).toContain("**追猎：** 花费 1 希望点");
+
+  expect(enchant.名称).toBe("壁垒附魔");
+  expect(enchant.简略信息).toEqual({
+    item1: "位阶：2",
+    item2: "归属职业：魔器师",
+    item3: "额外备注：自定义保留字段",
+  });
+  expect(enchant.效果).toContain("魔法附魔附表 · Bulwark Enchantment");
+  expect(enchant.效果).toContain("**规则**\n你可以将此附魔施加于一面盾牌或一件护甲上。");
+  expect(enchant.效果).toContain("自定义保留字段");
+  expect(enchant.效果).not.toContain("内容：");
+  expect(enchant.效果).not.toContain("名称：规则");
+});

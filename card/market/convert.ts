@@ -3,6 +3,7 @@ import type { ImportData } from "../card-types";
 import type { ResourcePackageLogicalDocument as Document } from "./contract";
 import type { Weapon } from "@/data/list/primary-weapon";
 import type { ArmorItem } from "@/data/list/armor";
+import { normalizeCjkBold } from "@/lib/md-component";
 
 export type Equipment = {
   weapons: (Weapon & { weaponType: "primary" | "secondary"; id: string })[];
@@ -30,13 +31,180 @@ export function fields(value: unknown): Fields {
     throw Error("资源字段格式错误");
   return value as Fields;
 }
+const CONTENT_BLOCK_KEYS = new Set(["名称", "标题", "原文", "描述", "文字", "内容"]);
+const FEATURE_KEYS = new Set(["特性名称", "特性原文", "特性描述"]);
+const VARIANT_META_ORDER = [
+  "位阶",
+  "等级",
+  "归属职业",
+  "主职",
+  "子职业",
+  "指挥属性",
+  "属性",
+  "唤出费用",
+  "回想",
+  "距离",
+  "负荷",
+  "伤害",
+  "伤害类型",
+  "护甲值",
+  "重度伤害阈值",
+  "严重伤害阈值",
+  "同谐",
+  "不谐",
+  "掷骰",
+];
+const VARIANT_SKIP_KEYS = new Set([
+  "名称",
+  "类型",
+  "简介",
+  "原文",
+  "内容",
+  "特性",
+  "特性名称",
+  "特性原文",
+  "特性描述",
+]);
+
+function formatContentBlock(data: Fields): string | null {
+  const keys = Object.keys(data);
+  if (keys.length === 0 || !keys.every((k) => CONTENT_BLOCK_KEYS.has(k))) return null;
+  const title = str(data.名称 ?? data.标题).trim();
+  const orig = str(data.原文).trim();
+  const rawBody = data.描述 ?? data.文字 ?? data.内容;
+  const body =
+    typeof rawBody === "string" || typeof rawBody === "number"
+      ? normalizeCjkBold(String(rawBody).trim())
+      : rawBody != null
+        ? describe(rawBody)
+        : "";
+  if (!title && !body) return null;
+  if (title && body) {
+    const heading = orig ? `**${title}**（${orig}）` : `**${title}**`;
+    return `${heading}\n${body}`;
+  }
+  if (body) return body;
+  return orig ? `**${title}**（${orig}）` : `**${title}**`;
+}
+
+function isShortMetaValue(value: unknown): boolean {
+  if (typeof value === "number" || typeof value === "boolean") return true;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return !!trimmed && !trimmed.includes("\n") && trimmed.length <= 40;
+  }
+  if (Array.isArray(value)) {
+    return (
+      value.length > 0 &&
+      value.every((v) => typeof v === "string" || typeof v === "number") &&
+      value.map(String).join("/").length <= 40
+    );
+  }
+  return false;
+}
+
+function formatMetaValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(str).filter(Boolean).join("/");
+  return str(value).trim();
+}
+
+function formatVariantData(raw: unknown): {
+  effect: string;
+  brief?: { item1?: string; item2?: string; item3?: string };
+} {
+  if (!isObject(raw)) {
+    return { effect: describe(raw) };
+  }
+
+  const subtitleParts: string[] = [];
+  const intro = str(raw.简介).trim();
+  const orig = str(raw.原文).trim();
+  if (intro) subtitleParts.push(intro);
+  if (orig) subtitleParts.push(orig);
+
+  const metaEntries: Array<[string, string]> = [];
+  const extraBodySections: string[] = [];
+
+  const remainingKeys = Object.keys(raw).filter((k) => !VARIANT_SKIP_KEYS.has(k));
+  const orderedKeys = [
+    ...VARIANT_META_ORDER.filter((k) => remainingKeys.includes(k)),
+    ...remainingKeys.filter((k) => !VARIANT_META_ORDER.includes(k)),
+  ];
+
+  for (const key of orderedKeys) {
+    const value = raw[key];
+    if (value === "" || value == null) continue;
+    if (isShortMetaValue(value)) {
+      const formatted = formatMetaValue(value);
+      if (formatted) metaEntries.push([key, formatted]);
+    } else {
+      const body = describe(value);
+      if (body) extraBodySections.push(`**${key}**\n${body}`);
+    }
+  }
+
+  const headerSections: string[] = [];
+  if (subtitleParts.length > 0) {
+    headerSections.push(subtitleParts.join(" · "));
+  }
+  if (metaEntries.length > 0) {
+    const metaLines: string[] = [];
+    for (let i = 0; i < metaEntries.length; i += 3) {
+      metaLines.push(
+        metaEntries
+          .slice(i, i + 3)
+          .map(([k, v]) => `**${k}**：${v}`)
+          .join(" · "),
+      );
+    }
+    headerSections.push(metaLines.join("\n"));
+  }
+
+  const bodySections: string[] = [];
+  if (raw.内容 != null && raw.内容 !== "") {
+    const contentText = describe(raw.内容);
+    if (contentText) bodySections.push(contentText);
+  }
+  if (raw.特性 != null && raw.特性 !== "") {
+    const traitText = describe(raw.特性);
+    if (traitText) bodySections.push(traitText);
+  }
+  const featureName = str(raw.特性名称).trim();
+  const featureDesc = normalizeCjkBold(str(raw.特性描述).trim());
+  const featureOrig = str(raw.特性原文).trim();
+  if (featureName && featureDesc) {
+    const heading = featureOrig ? `**${featureName}**（${featureOrig}）` : `**${featureName}**`;
+    bodySections.push(`${heading}\n${featureDesc}`);
+  } else if (featureDesc) {
+    bodySections.push(featureDesc);
+  } else if (featureName) {
+    bodySections.push(featureOrig ? `**${featureName}**（${featureOrig}）` : `**${featureName}**`);
+  }
+  bodySections.push(...extraBodySections);
+
+  const parts: string[] = [];
+  if (headerSections.length > 0) parts.push(headerSections.join("\n\n"));
+  if (headerSections.length > 0 && bodySections.length > 0) parts.push("---");
+  if (bodySections.length > 0) parts.push(bodySections.join("\n\n"));
+
+  const briefItems = metaEntries.slice(0, 3).map(([k, v]) => `${k}：${v}`);
+  const brief =
+    briefItems.length > 0
+      ? Object.fromEntries(briefItems.map((value, index) => [`item${index + 1}`, value]))
+      : undefined;
+
+  return { effect: parts.join("\n\n"), brief };
+}
+
 export function describe(value: unknown): string {
-  if (Array.isArray(value)) return value.map(describe).join("\n\n");
+  if (Array.isArray(value)) return value.map(describe).filter(Boolean).join("\n\n");
   if (typeof value === "boolean" || value === null) return String(value);
-  if (typeof value !== "object") return str(value);
+  if (typeof value !== "object") return normalizeCjkBold(str(value));
   const data = fields(value);
-  if (data.特性名称 && Object.keys(data).every(k => ["特性名称", "特性原文", "特性描述"].includes(k)))
-    return "**" + str(data.特性名称) + "** " + str(data.特性描述);
+  if (data.特性名称 && Object.keys(data).every((k) => FEATURE_KEYS.has(k)))
+    return "**" + str(data.特性名称) + "** " + normalizeCjkBold(str(data.特性描述));
+  const block = formatContentBlock(data);
+  if (block !== null) return block;
   return Object.entries(data)
     .filter(([, v]) => v !== "" && v != null)
     .map(([k, v]) => k + "：" + describe(v))
@@ -198,10 +366,12 @@ export function convert(doc: Pick<Document, "package" | "resources">, media: Map
             伤害阈值: str(d.重度伤害阈值) + "/" + str(d.严重伤害阈值),
             护甲值: Number(d.护甲值),
           } as ArmorItem);
+        const formatted = formatVariantData(r.data);
         add("variant", {
           类型: kind,
           子类别: r.template.id,
-          效果: describe(r.data) || name,
+          效果: formatted.effect || name,
+          ...(formatted.brief ? { 简略信息: formatted.brief } : {}),
         });
       }
     }
