@@ -35,45 +35,53 @@ export function cardBody(doc: Document, card: ExtendedStandardCard) {
   );
 }
 
-// Character features and printed cards share the same safe, static formatting.
+export function PrintMarkdown({
+  text,
+  meta,
+  hint,
+}: {
+  text: string;
+  meta?: string;
+  hint?: string;
+}) {
+  return (
+    <div className="card-body">
+      {meta && <div className="card-meta">{meta}</div>}
+      {splitMarkdownRenderSections(normalizeLegacyHtmlToMarkdown(text)).map(
+        ({ content, isCentered }, i) => (
+          <CardMarkdown
+            key={i}
+            className={isCentered ? "centered" : ""}
+            customComponents={{
+              img: ({ alt }) => <>{alt}</>,
+              a: ({ children }) => <>{children}</>,
+              em: ({ children }) => <em>{children}</em>,
+              code: ({ children }) => {
+                const syntax = /^card-(input|box|checkbox)(?::(\d+))?$/.exec(
+                  String(children),
+                );
+                if (!syntax) return <code>{children}</code>;
+                const count = Math.min(100, Number(syntax[2]) || 1);
+                return syntax[1] === "input"
+                  ? "_".repeat(count)
+                  : "□".repeat(syntax[1] === "box" ? 1 : count);
+              },
+            }}
+          >
+            {content}
+          </CardMarkdown>
+        ),
+      )}
+      {hint && <div className="card-hint">{hint}</div>}
+    </div>
+  );
+}
+
 export function markdownBody(doc: Document, text: string, meta?: string, hint?: string) {
   const host = doc.createElement("div");
   const root = createRoot(host);
   try {
-    flushSync(() =>
-      root.render(
-        <div className="card-body">
-          {meta && <div className="card-meta">{meta}</div>}
-          {splitMarkdownRenderSections(normalizeLegacyHtmlToMarkdown(text)).map(
-            ({ content, isCentered }, i) => (
-              <CardMarkdown
-                key={i}
-                className={isCentered ? "centered" : ""}
-                customComponents={{
-                  img: ({ alt }) => <>{alt}</>,
-                  a: ({ children }) => <>{children}</>,
-                  em: ({ children }) => <em>{children}</em>,
-                  code: ({ children }) => {
-                    const syntax =
-                      /^card-(input|box|checkbox)(?::(\d+))?$/.exec(
-                        String(children),
-                      );
-                    if (!syntax) return <code>{children}</code>;
-                    const count = Math.min(100, Number(syntax[2]) || 1);
-                    return syntax[1] === "input"
-                      ? "_".repeat(count)
-                      : "□".repeat(syntax[1] === "box" ? 1 : count);
-                  },
-                }}
-              >
-                {content}
-              </CardMarkdown>
-            ),
-          )}
-          {hint && <div className="card-hint">{hint}</div>}
-        </div>,
-      ),
-    );
+    flushSync(() => root.render(<PrintMarkdown text={text} meta={meta} hint={hint} />));
     return host.firstElementChild!.cloneNode(true) as HTMLElement;
   } finally {
     root.unmount();

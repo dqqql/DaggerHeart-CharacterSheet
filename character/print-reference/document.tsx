@@ -42,6 +42,10 @@ article{border-left:2pt solid #c3ae86;padding:1.5mm 3mm;margin-bottom:3mm;overfl
 article:last-of-type{margin-bottom:0}
 article>div{min-height:5mm}
 footer{position:absolute;bottom:6mm;right:13mm;color:#626865;font:9pt sans-serif}
+.flow.reference-neutral{color:#292929}
+.flow.reference-neutral h1,.flow.reference-neutral h2{color:#292929;border-color:#555}
+.flow.reference-neutral article{border-color:#888}
+.flow.reference-neutral footer{color:#666}
 .card-sheet{padding:5mm}
 .card-sheet h1{display:flex;align-items:center;gap:3mm;margin:0 0 3mm;padding:0;border:0;font:500 11pt/6mm sans-serif;color:#374151}
 .card-sheet h1:before,.card-sheet h1:after{content:"";height:1px;background:#9ca3af;flex:1}
@@ -110,13 +114,13 @@ function flow(
   doc: Document,
   group: Group,
   blocks: (Block | [string, HTMLElement])[],
-  extra = false,
-  portrait = "",
+  { extra = false, portrait = "", neutral = false } = {},
 ) {
   const title = groups[group] + (extra ? " · 补充页" : "");
   function start() {
     const page = paper(doc, group);
     page.classList.add("flow");
+    if (neutral) page.classList.add("reference-neutral");
     page.append(element(doc, "h1", title));
     if (portrait) {
       const image = doc.createElement("img");
@@ -311,7 +315,7 @@ async function cards(
       );
     }
   }
-  if (extra.length) flow(doc, key, extra, true);
+  if (extra.length) flow(doc, key, extra, { extra: true });
 }
 
 async function template(
@@ -339,27 +343,23 @@ async function template(
             : [label, value],
         )
       : genericBack(s),
-    false,
-    front ? "" : s.characterImage,
+    { portrait: front ? "" : s.characterImage, neutral: !id },
   );
   if (companion) {
     node = <ReferenceCompanionSheet sheet={s} onOverflow={report} />;
-  } else if (id) {
+  } else {
     const card = s.cards[0];
-    const { customRules, customHope } = professionCopy(card);
+    const copy = id ? professionCopy(card) : undefined;
     node = (
       <ReferenceSheet
         sheet={s}
         id={id}
         page={front ? 1 : 2}
-        customRules={customRules}
-        customHope={customHope}
+        customRules={copy?.customRules}
+        customHope={copy?.customHope}
         onOverflow={report}
       />
     );
-  } else {
-    fallback();
-    return;
   }
   const page = paper(doc, key);
   const root = createRoot(page);
@@ -367,11 +367,15 @@ async function template(
   try {
     // Layout effects run against the isolated document with the font already loaded.
     flushSync(() => root.render(node));
-    const result = page.firstElementChild?.cloneNode(true);
+    const result = page.firstElementChild?.cloneNode(true) as Element | undefined;
     if (!result) throw new Error("模板渲染失败");
+    result
+      .querySelectorAll(".reference-field > [hidden]")
+      .forEach((element) => element.remove());
     const fields = Array.from(
       overflow.values(),
-      (x) => [x.label, x.text] as Block,
+      (x): Block | [string, HTMLElement] =>
+        x.markdown ? [x.label, markdownBody(doc, x.text)] : [x.label, x.text],
     );
     root.unmount();
     mounted = false;
@@ -385,7 +389,7 @@ async function template(
       return;
     }
     bg.src = src;
-    if (fields.length) flow(doc, key, fields, true);
+    if (fields.length) flow(doc, key, fields, { extra: true, neutral: !id && !companion });
   } finally {
     if (mounted) root.unmount();
   }

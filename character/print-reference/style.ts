@@ -80,6 +80,23 @@ export const referenceCSS = `
   justify-content: flex-start;
   line-height: 1.4;
 }
+.reference-neutral [data-reference-field$=":profession.name"] {
+  color: white;
+  font-family: Arial, "Microsoft YaHei", sans-serif;
+  font-weight: 700;
+}
+.reference-neutral [data-reference-field="2:name"] {
+  text-align: right !important;
+}
+.reference-neutral [data-reference-field="1:profession.evasion"] {
+  padding-inline: 0;
+}
+.reference-neutral .card-body :is(h1,h2,h3,h4,h5,h6) {
+  color: inherit;
+}
+.reference-neutral .card-body blockquote {
+  border-color: #888;
+}
 .reference-story-mask {
   position: absolute;
   inset: 0;

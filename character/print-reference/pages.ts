@@ -9,6 +9,7 @@ import {
   createProfessionStory,
   storyWritingModes,
 } from "../profession-setup/story";
+import { resolveProfessionThemeId } from "../appearance/theme";
 
 export const groups = {
   front: "正面",
@@ -139,7 +140,9 @@ export function genericFront(s: SheetData): Block[] {
 }
 
 export function genericBack(s: SheetData): Block[] {
-  const story = s.professionStory ?? createProfessionStory(s.cards[0]);
+  const card = s.cards[0];
+  const story =
+    s.professionStory ?? createProfessionStory(resolveProfessionThemeId(card) ? card : undefined);
   const modes = storyWritingModes(s);
   const rows: Block[] = [];
   for (const group of ["background", "connections"] as const) {

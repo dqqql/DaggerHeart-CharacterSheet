@@ -27,6 +27,7 @@ function checkStaticOutput() {
     required("profession-headers/" + id + ".webp")
     for (const side of [1, 2]) required("print-templates/" + id + "-" + side + ".webp")
   }
+  for (const side of [1, 2]) required("print-templates/neutral-" + side + ".webp")
   for (const file of ["export-styles.css", "print-templates/form-ink.woff2", "print-templates/ranger-companion.webp"])
     required(file)
   const dir = path.join(root, "docs/announcements")

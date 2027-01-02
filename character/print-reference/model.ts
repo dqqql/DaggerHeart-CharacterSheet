@@ -128,6 +128,8 @@ export function referenceFieldLabel(name: string): string {
     "total.instinct": "本能",
     "total.presence": "风度",
     "total.knowledge": "知识",
+    "profession.name": "职业名称",
+    "profession.evasion": "起始闪避",
     "profession.rules": "职业特性（全文）",
     "profession.hope": "希望特性（全文）",
     "story.background": "背景故事（全文）",
@@ -139,6 +141,7 @@ export function referenceFieldLabel(name: string): string {
   if (parts[0] === "exp") return `经历 ${parts[1]}`;
   if (parts[0] === "background") return `背景回答 ${parts[1]}`;
   if (parts[0] === "relationship") return `关系回答 ${parts[1]}`;
+  if (clean.startsWith("guide.")) return parts[1];
   if (name.startsWith("question:"))
     return name.includes("background") ? "背景问题描述" : "关系描述";
   return `${({ main: "主武器", off: "副武器", reserve1: "库存武器一", reserve2: "库存武器二", armor: "护甲" } as Record<string, string>)[parts[0]] ?? "角色"}补充内容`;

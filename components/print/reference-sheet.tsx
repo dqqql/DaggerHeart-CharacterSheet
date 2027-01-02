@@ -25,6 +25,7 @@ import {
   REFERENCE_CHARACTER_PORTRAIT,
   splitReferenceFeature,
 } from "@/character/print-reference/layout";
+import { PrintMarkdown } from "@/character/print-reference/card-body";
 import {
   DHOL_SPELLCAST_TRAITS,
   DHOL_SPELLCAST_TRAIT_LABELS,
@@ -80,9 +81,15 @@ export interface PrintOverflow {
   key: string;
   label: string;
   text: string;
+  markdown?: boolean;
 }
 const width = REFERENCE_PAGE_WIDTH,
   height = REFERENCE_PAGE_HEIGHT;
+const box = (rect: number[], fontSize = 10): ReferenceFieldBox => ({
+  rect,
+  fontSize,
+  checkbox: false,
+});
 
 function CharacterPortrait({ image }: { image: string }) {
   const portraitUrl = image;
@@ -126,6 +133,7 @@ export function Field({
   fit = true,
   minFontSize = 7.5,
   prose = false,
+  markdown = false,
   onOverflow,
 }: {
   box: ReferenceFieldBox;
@@ -135,6 +143,7 @@ export function Field({
   fit?: boolean;
   minFontSize?: number;
   prose?: boolean;
+  markdown?: boolean;
   onOverflow: (entry: PrintOverflow | undefined, key: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -147,7 +156,12 @@ export function Field({
 
     const element = ref.current;
     if (!element) return;
-    element.textContent = value;
+    const content = markdown ? (element.firstElementChild as HTMLElement) : null;
+    const notice = content?.nextElementSibling as HTMLElement | undefined;
+    if (content && notice) {
+      content.hidden = false;
+      notice.hidden = true;
+    } else element.textContent = value;
     const initial = ((box.fontSize || 10) * 4) / 3;
     let size = initial;
     element.style.fontSize = `${size}px`;
@@ -162,14 +176,17 @@ export function Field({
     const overflow =
       element.scrollHeight > element.clientHeight + 1 ||
       element.scrollWidth > element.clientWidth + 1;
-    if (overflow) element.textContent = "见补充页";
+    if (content && notice) {
+      content.hidden = overflow;
+      notice.hidden = !overflow;
+    } else if (overflow) element.textContent = "见补充页";
     onOverflow(
       overflow
-        ? { key: name, label: referenceFieldLabel(name), text: value }
+        ? { key: name, label: referenceFieldLabel(name), text: value, markdown }
         : undefined,
       name,
     );
-  }, [box, value, name, onOverflow, fit, minFontSize]);
+  }, [box, value, name, onOverflow, fit, minFontSize, markdown]);
   useLayoutEffect(() => () => onOverflow(undefined, name), [name, onOverflow]);
   const [x, y, x2, y2] = box.rect;
   return (
@@ -192,7 +209,14 @@ export function Field({
         } as CSSProperties
       }
     >
-      {value}
+      {markdown ? (
+        <>
+          <PrintMarkdown text={value} />
+          <span hidden>见补充页</span>
+        </>
+      ) : (
+        value
+      )}
     </div>
   );
 }
@@ -329,6 +353,119 @@ export function Tick({ rect, checked }: { rect: number[]; checked: boolean }) {
     />
   );
 }
+
+function NeutralProfessionFields({
+  sheet,
+  name,
+  page,
+  values,
+  onOverflow,
+}: {
+  sheet: SheetData;
+  name: string;
+  page: 1 | 2;
+  values: ReturnType<typeof referenceValues>;
+  onOverflow: Parameters<typeof Field>[0]["onOverflow"];
+}) {
+  const card = sheet.cards?.[0];
+  const starting = card?.professionSpecial;
+  const startingEvasion = starting?.起始闪避;
+  const startingItems = starting?.起始物品 ?? "";
+  const rules = card?.description?.trim();
+  const hope = starting?.希望特性?.trim();
+  const identity = [
+    ["子职业", values.subclass],
+    ["种族", values.ancestry],
+    ["社群", values.community],
+  ]
+    .filter(([, value]) => value)
+    .map(([label, value]) => label + "　" + value)
+    .join("\n");
+  const stats = [
+    starting?.起始生命 != null && "起始生命 " + starting.起始生命,
+    startingEvasion != null && "起始闪避 " + startingEvasion,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const summary = sheet.characterImage
+    ? [identity, stats].filter(Boolean).join("\n")
+    : identity;
+
+  return (
+    <>
+      <Field
+        key={page}
+        box={page === 1 ? box([9, 3, 164, 51], 23) : box([26, 4, 171, 33], 16)}
+        name={`${page}:profession.name`}
+        value={name}
+        onOverflow={onOverflow}
+      />
+      {page === 1 ? (
+        <>
+          {startingEvasion != null && (
+            <Field
+              box={box([18, 125, 66, 139], 6)}
+              name="1:profession.evasion"
+              minFontSize={6}
+              value={"起始闪避" + startingEvasion}
+              onOverflow={onOverflow}
+            />
+          )}
+          {hope && (
+            <Field
+              box={box([12, 315, 252, 350], 8)}
+              name="1:profession.hope"
+              prose
+              markdown
+              minFontSize={7}
+              value={hope}
+              onOverflow={onOverflow}
+            />
+          )}
+          {rules && (
+            <Field
+              box={box([12, 622, 252, 804], 9)}
+              name="1:profession.rules"
+              prose
+              markdown
+              value={rules}
+              onOverflow={onOverflow}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          {sheet.name && (
+            <Field
+              box={box([216, 8, 580, 45], 12)}
+              name="2:name"
+              value={sheet.name}
+              onOverflow={onOverflow}
+            />
+          )}
+          {([
+            [25, 209, "起始数值", sheet.characterImage ? "" : stats],
+            [221, 392, "起始物品", startingItems],
+            [403, 574, "角色信息", summary],
+          ] as const).map(([left, right, label, value]) => {
+            if (!value) return null;
+            return (
+              <Field
+                key={label}
+                box={box([left, 63, right, 204], 9)}
+                name={`2:guide.${label}`}
+                value={`${label}\n${value}`}
+                prose
+                onOverflow={onOverflow}
+              />
+            );
+          })}
+        </>
+      )}
+    </>
+  );
+}
+
 export function ReferenceSheet({
   sheet,
   id,
@@ -338,45 +475,55 @@ export function ReferenceSheet({
   onOverflow,
 }: {
   sheet: SheetData;
-  id: ProfessionThemeId;
+  id?: ProfessionThemeId;
   page: 1 | 2;
   customRules?: boolean;
   customHope?: boolean;
   onOverflow: (entry: PrintOverflow | undefined, key: string) => void;
 }) {
-  const preset = PROFESSION_PRESETS[id];
+  // The neutral backgrounds reuse the warrior form's field coordinates.
+  const preset = PROFESSION_PRESETS[id ?? "warrior"];
   const fields = preset.pages[page - 1].fields as unknown as Record<
     string,
     ReferenceFieldBox
   >;
   const values = referenceValues(sheet);
+  const profession = id
+    ? preset.name
+    : sheet.cards?.[0]?.name || sheet.professionRef?.name || sheet.profession || "职业";
 
   const story =
-    sheet.professionStory ?? createProfessionStory(sheet.cards?.[0]);
+    sheet.professionStory ?? createProfessionStory(id ? sheet.cards?.[0] : undefined);
   const modes = storyWritingModes(sheet);
-  const box = (rect: number[], fontSize = 10): ReferenceFieldBox => ({
-    rect,
-    fontSize,
-    checkbox: false,
-  });
+  const spellcast = !id && legacySpellcastTrait(sheet);
   return (
     <section
-      className="a4-page reference-sheet"
-      aria-label={`${preset.name}原版模板第${page}页`}
+      className={`a4-page reference-sheet${id ? "" : " reference-neutral"}`}
+      aria-label={`${profession}${id ? "原版模板" : "角色卡"}第${page}页`}
       style={
         {
-          "--reference-ink": preset.ink,
-          "--reference-primary":
-            DOMAIN_COLORS[PROFESSION_THEMES[id].domains[0]],
+          "--reference-ink": id ? preset.ink : "#292929",
+          "--reference-primary": id
+            ? DOMAIN_COLORS[PROFESSION_THEMES[id].domains[0]]
+            : "#555",
         } as CSSProperties
       }
     >
       <div className="reference-canvas">
         <ReferenceBackground
-          asset={`${id}-${page}`}
-          alt={`${preset.name}第${page}页原版版式`}
+          asset={`${id ?? "neutral"}-${page}`}
+          alt={`${profession}第${page}页${id ? "原版" : ""}版式`}
         />
-        {page === 1 && (customRules || customHope) && (
+        {!id && (
+          <NeutralProfessionFields
+            sheet={sheet}
+            name={profession}
+            page={page}
+            values={values}
+            onOverflow={onOverflow}
+          />
+        )}
+        {id && page === 1 && (customRules || customHope) && (
           <>
             <svg
               className="reference-story-mask"
@@ -474,7 +621,7 @@ export function ReferenceSheet({
           (["background", "connections"] as const).flatMap((group, column) =>
             modes[group] !== "questions"
               ? []
-              : story[group].map((entry, i) => (
+              : story[group].map((entry, i) => entry.question && (
                   <Field
                     key={`${group}${i}`}
                     box={box(
@@ -527,7 +674,7 @@ export function ReferenceSheet({
             ))}
           {page === 1 && (
             <>
-              {hiddenDualSpellcastBadges(id, sheet).map((badge) => (
+              {id && hiddenDualSpellcastBadges(id, sheet).map((badge) => (
                 <g
                   key={`spellcast-mask-${badge.trait}`}
                   data-spellcast-mask={badge.trait}
@@ -562,6 +709,26 @@ export function ReferenceSheet({
                   </text>
                 </g>
               ))}
+              {!id &&
+                DHOL_SPELLCAST_TRAITS.filter(
+                  (trait) => sheet[trait]?.spellcasting || spellcast === trait,
+                ).map((trait) => {
+                  const x = fields[`total.${trait}`].rect[0] + 15;
+                  return (
+                    <text
+                      key={trait}
+                      x={x}
+                      y={64}
+                      fill="#555"
+                      fontFamily="sans-serif"
+                      fontSize="7.2"
+                      fontWeight="700"
+                      textAnchor="middle"
+                    >
+                      施法属性
+                    </text>
+                  );
+                })}
               {(["hp", "stress"] as const).map((kind) => {
                 const max =
                   Number(sheet[kind === "hp" ? "hpMax" : "stressMax"]) || 0;
@@ -628,7 +795,7 @@ export function ReferenceSheet({
               {(sheet.hopeMax ?? 6) > 6 && (
                 <path
                   d="M33.36 292.88H230.67L237.01 299.22V302.92L230.67 309.26H33.36L27.01 302.92V299.22Z"
-                  fill="#e3dcd3"
+                  fill={id ? "#e3dcd3" : "#dedede"}
                 />
               )}
               {Array.from(
