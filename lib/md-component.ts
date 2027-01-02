@@ -5,23 +5,23 @@ export interface MarkdownRenderSection {
 
 const CENTER_BLOCK_PATTERN = /\[center\]([\s\S]*?)\[\/center\]/gi;
 
-const CJK_BOLD_PATTERN = /(?<!\*)\*\*([^*\n]+?)\*\*(?!\*)/g;
+const CJK_EMPHASIS_PATTERN = /(?<!\*)(\*{1,3})(?!\s)([^*\n]+?)(?<!\s)\1(?!\*)/g;
 const PUNCT_OR_SYMBOL_START = /^[\p{P}\p{S}]/u;
 const PUNCT_OR_SYMBOL_END = /[\p{P}\p{S}]$/u;
 const WORD_CHAR = /^[^\s\p{P}\p{S}]/u;
 
 /**
- * CommonMark rejects closing `**` preceded by punctuation (e.g. `：`, `）`) when
- * immediately followed by a non-whitespace, non-punctuation character (e.g. CJK).
- * Insert a single space at those boundaries so `**追猎：**花费` renders as bold
- * consistently across SRD and external Markdown renderers such as 匕首港.
+ * CommonMark rejects closing `*`/`**`/`***` preceded by punctuation (e.g. `：`, `）`)
+ * when immediately followed by a non-whitespace, non-punctuation character (e.g. CJK).
+ * Insert a single space at those boundaries so `**追猎：**花费` and `*无畏：*若在攻击`
+ * render consistently with PbDH and 匕首港's SafeMarkdown.
  */
 export function normalizeCjkBold(text: string): string {
-    if (!text || !text.includes("**")) {
+    if (!text || !text.includes("*")) {
         return text;
     }
 
-    return text.replace(CJK_BOLD_PATTERN, (match, inner: string, offset: number, source: string) => {
+    return text.replace(CJK_EMPHASIS_PATTERN, (match, stars: string, inner: string, offset: number, source: string) => {
         const prev = offset > 0 ? source[offset - 1] : "";
         const next = source[offset + match.length] ?? "";
         const needLeadingSpace =
@@ -31,7 +31,7 @@ export function normalizeCjkBold(text: string): string {
         if (!needLeadingSpace && !needTrailingSpace) {
             return match;
         }
-        return `${needLeadingSpace ? " " : ""}**${inner}**${needTrailingSpace ? " " : ""}`;
+        return `${needLeadingSpace ? " " : ""}${stars}${inner}${stars}${needTrailingSpace ? " " : ""}`;
     });
 }
 

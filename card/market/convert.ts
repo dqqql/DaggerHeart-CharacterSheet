@@ -108,9 +108,133 @@ function formatMetaValue(value: unknown): string {
   return str(value).trim();
 }
 
+function makeBrief(items: Array<string | undefined>): Record<string, string> | undefined {
+  const clean = items.map((v) => (v ?? "").trim()).filter(Boolean).slice(0, 3);
+  if (clean.length === 0) return undefined;
+  return Object.fromEntries(clean.map((value, index) => [`item${index + 1}`, value]));
+}
+
+function tierTag(value: unknown): string | undefined {
+  const raw = str(value).trim();
+  if (!raw) return undefined;
+  return /^[0-9]{1,3}$/.test(raw) ? `T${raw}` : raw;
+}
+
+function numericLevel(value: unknown): number | undefined {
+  const raw = str(value).trim();
+  return /^[0-9]{1,3}$/.test(raw) ? Number(raw) : undefined;
+}
+
+function formatInlineFeature(name: unknown, desc: unknown, fallbackLabel = "特性"): string | undefined {
+  const n = str(name).trim();
+  const body = normalizeCjkBold(str(desc).trim());
+  if (n && body) return `***${n}：*** ${body}`;
+  if (body) return fallbackLabel ? `***${fallbackLabel}：*** ${body}` : body;
+  if (n) return `***${n}***`;
+  return undefined;
+}
+
+function formatInlineContentItems(content: unknown): string[] {
+  if (!Array.isArray(content)) return [];
+  const lines: string[] = [];
+  for (const item of content) {
+    if (!isObject(item)) {
+      const text = describe(item);
+      if (text) lines.push(text);
+      continue;
+    }
+    const title = str(item.名称 ?? item.标题).trim();
+    const rawBody = item.描述 ?? item.文字 ?? item.内容;
+    const body =
+      typeof rawBody === "string" || typeof rawBody === "number"
+        ? normalizeCjkBold(String(rawBody).trim())
+        : rawBody != null
+          ? describe(rawBody)
+          : "";
+    if (title && body) lines.push(`***${title}：*** ${body}`);
+    else if (body) lines.push(body);
+    else if (title) lines.push(`***${title}***`);
+  }
+  return lines;
+}
+
+function formatBuiltInVariant(
+  supportedTemplate: string | undefined,
+  templateId: string,
+  kind: string,
+  d: Fields,
+): { effect: string; brief?: Record<string, string>; level?: number } | null {
+  if (supportedTemplate === "护甲") {
+    const lines: string[] = [
+      `***护甲值：*** ${str(d.护甲值).trim()}`,
+      `***伤害阈值：*** ${str(d.重度伤害阈值).trim()} / ${str(d.严重伤害阈值).trim()}`,
+    ];
+    const feat = formatInlineFeature(d.特性名称, d.特性描述);
+    if (feat) lines.push(feat);
+    return {
+      effect: lines.join("\n\n"),
+      brief: makeBrief([tierTag(d.位阶)]),
+      level: numericLevel(d.位阶),
+    };
+  }
+
+  if (supportedTemplate === "武器") {
+    const attackSummary = [d.距离, d.属性, d.伤害, d.伤害类型]
+      .map((v) => str(v).trim())
+      .filter(Boolean)
+      .join(" ");
+    const lines: string[] = [];
+    if (attackSummary) lines.push(`***攻击掷骰：*** ${attackSummary}`);
+    const feat = formatInlineFeature(d.特性名称, d.特性描述);
+    if (feat) lines.push(feat);
+    return {
+      effect: lines.join("\n\n"),
+      brief: makeBrief([tierTag(d.位阶), str(d.负荷), str(d.属性)]),
+      level: numericLevel(d.位阶),
+    };
+  }
+
+  if (templateId === "物品") {
+    const lines: string[] = [];
+    const intro = str(d.简介).trim();
+    if (intro) lines.push(intro);
+    const feat = formatInlineFeature(d.特性名称, d.特性描述, "");
+    if (feat) lines.push(feat);
+    const roll = str(d.掷骰).trim();
+    return {
+      effect: lines.join("\n\n"),
+      brief: makeBrief([roll ? `掷骰 ${roll}` : undefined]),
+    };
+  }
+
+  if (templateId === "自由" && kind === "武术架势") {
+    const lines = formatInlineContentItems(d.内容);
+    return {
+      effect: lines.join("\n\n"),
+      brief: makeBrief([tierTag(d.位阶), str(d.职业), str(d.子职业)]),
+      level: numericLevel(d.位阶),
+    };
+  }
+
+  if (templateId === "自由" && kind === "转变卡") {
+    const lines: string[] = [];
+    const intro = str(d.简介).trim();
+    if (intro) lines.push(intro);
+    lines.push(...formatInlineContentItems(d.内容));
+    return {
+      effect: lines.join("\n\n"),
+      brief: makeBrief([tierTag(d.位阶)]),
+      level: numericLevel(d.位阶),
+    };
+  }
+
+  return null;
+}
+
 function formatVariantData(raw: unknown): {
   effect: string;
-  brief?: { item1?: string; item2?: string; item3?: string };
+  brief?: Record<string, string>;
+  level?: number;
 } {
   if (!isObject(raw)) {
     return { effect: describe(raw) };
@@ -358,11 +482,14 @@ export function convert(doc: Pick<Document, "package" | "resources">, media: Map
             伤害阈值: str(d.重度伤害阈值) + "/" + str(d.严重伤害阈值),
             护甲值: Number(d.护甲值),
           } as ArmorItem);
-        const formatted = formatVariantData(r.data);
+        const formatted =
+          formatBuiltInVariant(template, r.template.id, kind, d) ??
+          formatVariantData(r.data);
         add("variant", {
           类型: kind,
           子类别: r.template.id,
           效果: formatted.effect || name,
+          ...(formatted.level !== undefined ? { 等级: formatted.level } : {}),
           ...(formatted.brief ? { 简略信息: formatted.brief } : {}),
         });
       }

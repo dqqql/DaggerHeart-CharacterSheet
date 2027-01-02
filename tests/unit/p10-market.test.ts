@@ -234,3 +234,109 @@ it("formats PbDH free cards cleanly without duplicating header fields or raw con
   expect(enchant.效果).not.toContain("名称：规则");
   expect(enchant.效果).not.toContain("---");
 });
+
+it("beautifies built-in variant templates (armor, weapon, item, martial stance, transformation) in beast-form style", () => {
+  const builtIns = [
+    {
+      ...resources[0],
+      id: "armor-1",
+      template: { id: "护甲", version: "1.1.0" },
+      data: {
+        严重伤害阈值: "12",
+        位阶: "1",
+        原文: "Brigandine Armor",
+        名称: "夹层甲",
+        护甲值: "3",
+        特性原文: "Lined",
+        特性名称: "衬垫",
+        特性描述: "**标记 1 压力点**，免受轻度伤害。",
+        简介: "",
+        类型: "护甲",
+        重度伤害阈值: "6",
+      },
+    },
+    {
+      ...resources[0],
+      id: "weapon-1",
+      template: { id: "武器", version: "1.1.0" },
+      data: {
+        伤害: "d8",
+        伤害类型: "物理",
+        位阶: "1",
+        原文: "Offhand Brass Knuckles",
+        名称: "副手指虎",
+        属性: "力量",
+        特性原文: "Paired",
+        特性名称: "成对",
+        特性描述: "用主武器攻击近战范围内的目标时，伤害骰获得 +2 加值。",
+        简介: "",
+        类型: "副武器",
+        负荷: "单手",
+        距离: "近战",
+      },
+    },
+    {
+      ...resources[0],
+      id: "item-1",
+      template: { id: "物品", version: "1.1.0" },
+      data: {
+        原文: "Bundle of Spiderlegs",
+        名称: "一束蜘蛛腿",
+        掷骰: "17",
+        特性描述: "你可以吃掉这些蜘蛛腿，从而能在墙壁上行走。",
+        简介: "",
+        类型: "消耗品",
+      },
+    },
+    {
+      ...resources[0],
+      id: "stance-1",
+      template: { id: "自由", version: "1.1.0" },
+      data: {
+        位阶: "1",
+        内容: [
+          { 原文: "Favored", 名称: "应手", 描述: "你的伤害掷骰获得加值。" },
+          { 原文: "Quick", 名称: "迅捷", 描述: "额外攻击另一个生物。" },
+        ],
+        名称: "武术架势-位阶1",
+        子职业: "武艺达人",
+        类型: "武术架势",
+        职业: "格斗家",
+      },
+    },
+    {
+      ...resources[0],
+      id: "transform-1",
+      template: { id: "自由", version: "1.1.0" },
+      data: {
+        内容: [
+          { 原文: "Gifted", 名称: "神之所赐", 描述: "动作掷骰获得+1加值。" },
+        ],
+        原文: "DEMIGOD",
+        名称: "半神",
+        简介: "体内流淌着神祇之血的生物。",
+        类型: "转变卡",
+      },
+    },
+  ];
+  const doc = { ...root, resources: builtIns };
+  const pack = convert(doc as unknown as ResourcePackageLogicalDocument, new Map());
+  const [armor, weapon, item, stance, transform] = pack.data.variant ?? [];
+
+  expect(armor.简略信息).toEqual({ item1: "T1" });
+  expect(armor.等级).toBe(1);
+  expect(armor.效果).toBe("***护甲值：*** 3\n\n***伤害阈值：*** 6 / 12\n\n***衬垫：*** **标记 1 压力点**，免受轻度伤害。");
+  expect(armor.效果).not.toContain("Brigandine");
+  expect(armor.效果).not.toContain("Lined");
+
+  expect(weapon.简略信息).toEqual({ item1: "T1", item2: "单手", item3: "力量" });
+  expect(weapon.效果).toBe("***攻击掷骰：*** 近战 力量 d8 物理\n\n***成对：*** 用主武器攻击近战范围内的目标时，伤害骰获得 +2 加值。");
+
+  expect(item.简略信息).toEqual({ item1: "掷骰 17" });
+  expect(item.效果).toBe("你可以吃掉这些蜘蛛腿，从而能在墙壁上行走。");
+
+  expect(stance.简略信息).toEqual({ item1: "T1", item2: "格斗家", item3: "武艺达人" });
+  expect(stance.效果).toBe("***应手：*** 你的伤害掷骰获得加值。\n\n***迅捷：*** 额外攻击另一个生物。");
+
+  expect(transform.效果).toBe("体内流淌着神祇之血的生物。\n\n***神之所赐：*** 动作掷骰获得+1加值。");
+});

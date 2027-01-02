@@ -41,13 +41,15 @@ describe("CardMarkdown", () => {
     expect(container.innerHTML).toBe(firstMarkup)
   })
 
-  it("renders CJK bold text when punctuation immediately precedes closing asterisks", () => {
+  it("renders CJK bold and italic text when punctuation immediately precedes closing asterisks", () => {
     const { container } = render(
-      <CardMarkdown>{"**啄击（利刃）：**近战范围；**追猎：**花费 1 希望点。"}</CardMarkdown>,
+      <CardMarkdown>{"**啄击（利刃）：**近战范围；*无畏：*若在攻击掷骰中；***重要：***立即生效。"}</CardMarkdown>,
     )
 
     const strongTexts = Array.from(container.querySelectorAll("strong")).map(el => el.textContent)
-    expect(strongTexts).toEqual(["啄击（利刃）：", "追猎："])
-    expect(container.textContent).not.toContain("**")
+    expect(strongTexts).toEqual(["啄击（利刃）："])
+    expect(container.querySelector(".text-amber-900")).toHaveTextContent("「无畏：」")
+    expect(container.querySelector(".text-amber-800")).toHaveTextContent("重要：")
+    expect(container.textContent).not.toContain("*")
   })
 })
