@@ -43,3 +43,76 @@ export async function download(id: string, timeout = 30000) {
   }
   return new File(chunks, id + ".pbres");
 }
+
+export interface PublicationMeta {
+  publicationId: string;
+  packageId?: string;
+  packageVersion?: string;
+  updatedAt?: string;
+  title?: string;
+  status?: string;
+}
+
+function cleanVersion(value?: string): string {
+  return (value ?? "").trim().replace(/^v/i, "");
+}
+
+export function isNewerVersion(installed?: string, remote?: string): boolean {
+  const cur = cleanVersion(installed);
+  const next = cleanVersion(remote);
+  if (!next) return false;
+  if (!cur) return true;
+  if (cur === next) return false;
+
+  const parse = (v: string) => {
+    const match = /^(\d+(?:\.\d+)*)(?:-(.+))?$/.exec(v);
+    if (!match) return null;
+    return {
+      nums: match[1].split(".").map(Number),
+      pre: match[2] ?? "",
+    };
+  };
+
+  const a = parse(cur);
+  const b = parse(next);
+  if (a && b) {
+    const len = Math.max(a.nums.length, b.nums.length);
+    for (let i = 0; i < len; i++) {
+      const av = a.nums[i] ?? 0;
+      const bv = b.nums[i] ?? 0;
+      if (bv !== av) return bv > av;
+    }
+    if (a.pre && !b.pre) return true;
+    if (!a.pre && b.pre) return false;
+    return b.pre > a.pre;
+  }
+
+  return cur !== next;
+}
+
+export async function fetchPublicationMeta(
+  id: string,
+  timeout = 8000,
+): Promise<PublicationMeta | null> {
+  if (publicationId(MARKET + "/publications/" + id) !== id) return null;
+  try {
+    const response = await fetch(`/api/market/publications/${id}`, {
+      credentials: "omit",
+      redirect: "error",
+      signal: AbortSignal.timeout(timeout),
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as Partial<PublicationMeta> | null;
+    if (!data || data.publicationId !== id) return null;
+    return {
+      publicationId: id,
+      packageId: typeof data.packageId === "string" ? data.packageId : undefined,
+      packageVersion: typeof data.packageVersion === "string" ? data.packageVersion : undefined,
+      updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : undefined,
+      title: typeof data.title === "string" ? data.title : undefined,
+      status: typeof data.status === "string" ? data.status : undefined,
+    };
+  } catch {
+    return null;
+  }
+}

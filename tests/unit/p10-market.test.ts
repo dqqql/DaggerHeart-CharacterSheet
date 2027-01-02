@@ -9,6 +9,8 @@ import { readBundledHopeFear } from "@/card/market/bundled";
 import { convert, readPackage } from "@/card/market/adapter";
 import {
   download,
+  fetchPublicationMeta,
+  isNewerVersion,
   publicationId,
   MARKET,
   HOPE_PACKAGE,
@@ -339,4 +341,39 @@ it("beautifies built-in variant templates (armor, weapon, item, martial stance, 
   expect(stance.效果).toBe("***应手：*** 你的伤害掷骰获得加值。\n\n***迅捷：*** 额外攻击另一个生物。");
 
   expect(transform.效果).toBe("体内流淌着神祇之血的生物。\n\n***神之所赐：*** 动作掷骰获得+1加值。");
+});
+
+it("compares package versions and reads publication metadata safely for update checks", async () => {
+  expect(isNewerVersion("1.2.0", "1.2.1")).toBe(true);
+  expect(isNewerVersion("v1.2.0", "1.10.0")).toBe(true);
+  expect(isNewerVersion("1.2.0-beta.1", "1.2.0")).toBe(true);
+  expect(isNewerVersion(undefined, "1.0.0")).toBe(true);
+  expect(isNewerVersion("1.2.0", "1.2.0")).toBe(false);
+  expect(isNewerVersion("1.3.0", "1.2.0")).toBe(false);
+  expect(isNewerVersion("1.2.0", "")).toBe(false);
+
+  const fetcher = vi.fn(async () =>
+    new Response(
+      JSON.stringify({
+        publicationId: HOPE_PUBLICATION,
+        packageId: HOPE_PACKAGE,
+        packageVersion: "1.3.0",
+        status: "published",
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+
+  const meta = await fetchPublicationMeta(HOPE_PUBLICATION);
+  expect(meta).toMatchObject({
+    publicationId: HOPE_PUBLICATION,
+    packageId: HOPE_PACKAGE,
+    packageVersion: "1.3.0",
+    status: "published",
+  });
+  expect(fetcher).toHaveBeenCalledWith(
+    `/api/market/publications/${HOPE_PUBLICATION}`,
+    expect.objectContaining({ credentials: "omit", redirect: "error" }),
+  );
 });

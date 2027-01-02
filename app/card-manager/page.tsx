@@ -31,7 +31,13 @@ import { cn, navigateToPage } from "@/lib/utils";
 import { useUnifiedCardStore } from "@/card/stores/unified-card-store";
 import type { BatchInfo } from "@/card/stores/store-types";
 import { isHopeFearBatch } from "@/card/utils/hope-fear-identity";
-import { MARKET, publicationId } from "@/card/market/download";
+import {
+  MARKET,
+  fetchPublicationMeta,
+  isNewerVersion,
+  publicationId,
+  type PublicationMeta,
+} from "@/card/market/download";
 import { fetchPackage, readPackage } from "@/card/market/adapter";
 
 type FeedbackTone = "info" | "success" | "error";
@@ -100,12 +106,24 @@ export default function CardManager() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [availableUpdates, setAvailableUpdates] = useState<Record<string, PublicationMeta>>({});
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const targetBatchRef = useRef<BatchInfo | undefined>(undefined);
   const dragDepthRef = useRef(0);
 
   const isBusy = initializing || busyKey !== null;
+
+  const marketPackSignature = useMemo(
+    () =>
+      packs
+        .filter((b) => !!b.publicationId)
+        .map((b) => `${b.id}:${b.publicationId}:${b.version ?? ""}`)
+        .sort()
+        .join("|"),
+    [packs],
+  );
 
   useEffect(() => {
     async function init() {
@@ -121,6 +139,44 @@ export default function CardManager() {
       )
       .finally(() => setInitializing(false));
   }, []);
+
+  useEffect(() => {
+    if (initializing) return;
+    const marketPacks = packs.filter((b) => !!b.publicationId);
+    if (marketPacks.length === 0) {
+      setAvailableUpdates({});
+      setCheckingUpdates(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCheckingUpdates(true);
+
+    void Promise.all(
+      marketPacks.map(async (b) => {
+        const meta = await fetchPublicationMeta(b.publicationId!);
+        if (!meta || meta.status === "unpublished") return null;
+        if (meta.packageId && b.packageId && meta.packageId !== b.packageId) return null;
+        if (!isNewerVersion(b.version, meta.packageVersion)) return null;
+        return [b.id, meta] as const;
+      }),
+    )
+      .then((entries) => {
+        if (cancelled) return;
+        const next: Record<string, PublicationMeta> = {};
+        for (const entry of entries) {
+          if (entry) next[entry[0]] = entry[1];
+        }
+        setAvailableUpdates(next);
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingUpdates(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initializing, marketPackSignature]);
 
   const linkValidation = useMemo(() => {
     const trimmed = link.trim();
@@ -585,6 +641,12 @@ export default function CardManager() {
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-stone-200/80 px-1.5 text-xs font-semibold text-stone-700">
                 {packs.length}
               </span>
+              {checkingUpdates && (
+                <span className="inline-flex items-center gap-1 text-xs text-stone-400">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  检查更新中…
+                </span>
+              )}
             </div>
 
             {packs.length > 1 && (
@@ -640,6 +702,20 @@ export default function CardManager() {
               </div>
             )}
           </div>
+
+          {!initializing && Object.keys(availableUpdates).length > 0 && (
+            <div
+              role="status"
+              className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Sparkles className="h-4 w-4 shrink-0 text-amber-700" />
+                <p className="break-words">
+                  检测到 <strong>{Object.keys(availableUpdates).length}</strong> 个卡包有新版本可用，可点击对应卡包的「更新」按钮升级。
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Loading Skeleton */}
           {initializing ? (
@@ -707,6 +783,7 @@ export default function CardManager() {
                 const isToggling = busyKey === `toggle:${b.id}`;
                 const isUpdating = busyKey === `update:${b.id}`;
                 const isDeleting = busyKey === `delete:${b.id}`;
+                const updateMeta = availableUpdates[b.id];
                 const marketUrl = b.publicationId
                   ? `${MARKET}/publications/${b.publicationId}`
                   : null;
@@ -732,6 +809,11 @@ export default function CardManager() {
                           {b.version && (
                             <span className="text-xs text-stone-400">
                               v{b.version.replace(/^v/i, "")}
+                            </span>
+                          )}
+                          {updateMeta?.packageVersion && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-300/80">
+                              有新版 v{updateMeta.packageVersion.replace(/^v/i, "")}
                             </span>
                           )}
                           <span
@@ -819,15 +901,22 @@ export default function CardManager() {
 
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant={updateMeta ? "default" : "ghost"}
                           disabled={isBusy}
                           aria-label={b.publicationId ? "更新卡包" : "本地更新卡包"}
                           title={
-                            b.publicationId
-                              ? "从 PbDH 市场检查并下载最新版本"
-                              : "选择本地文件替换更新此卡包"
+                            updateMeta?.packageVersion
+                              ? `发现新版本 v${updateMeta.packageVersion.replace(/^v/i, "")}，点击更新`
+                              : b.publicationId
+                                ? "从 PbDH 市场检查并下载最新版本"
+                                : "选择本地文件替换更新此卡包"
                           }
-                          className="h-8 w-8 rounded-lg p-0 text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                          className={cn(
+                            "h-8 rounded-lg text-xs font-medium",
+                            updateMeta
+                              ? "gap-1.5 bg-amber-600 px-2.5 text-white hover:bg-amber-700"
+                              : "w-8 p-0 text-stone-500 hover:bg-stone-100 hover:text-stone-900",
+                          )}
                           onClick={() =>
                             b.publicationId
                               ? void runAction(
@@ -843,12 +932,13 @@ export default function CardManager() {
                           }
                         >
                           {isUpdating ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <Loader2 className={cn("animate-spin", updateMeta ? "h-3.5 w-3.5" : "h-4 w-4")} />
                           ) : b.publicationId ? (
-                            <RefreshCw className="h-4 w-4" />
+                            <RefreshCw className={updateMeta ? "h-3.5 w-3.5" : "h-4 w-4"} />
                           ) : (
                             <Upload className="h-4 w-4" />
                           )}
+                          {updateMeta && "更新"}
                         </Button>
 
                         <Button
